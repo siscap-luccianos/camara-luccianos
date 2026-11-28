@@ -1,9 +1,9 @@
-// Práctica (antes del 30/11): «Guardar definitivo» cambia el stock pero NO cierra el rubro: se puede volver a contar.
+// «Guardar definitivo» en la cámara cambia el stock pero NO cierra el rubro: se puede volver a contar hasta que se guarde el conteo inicial (cámara + local).
 const { chromium } = require("playwright");
 (async () => {
   const b = await chromium.launch();
   const page = await (await b.newContext({ viewport: { width: 390, height: 900 } })).newPage();
-  await page.clock.setFixedTime(new Date("2026-11-28T15:00:00-03:00")); // práctica: todavía no rige el candado
+  await page.clock.setFixedTime(new Date("2026-12-02T15:00:00-03:00")); // el candado ya rige: igual la cámara no cierra el rubro
   const err = []; page.on("pageerror", e => err.push(e.message));
   let fallas = 0; const ok = (c, m) => { console.log((c ? "OK   " : "FALLA") + " " + m); if (!c) fallas++ };
   let msg = ""; page.on("dialog", d => { msg = d.message(); d.accept() });
@@ -22,13 +22,13 @@ const { chromium } = require("playwright");
   const revisar = async () => { await page.click("#go"); await page.waitForTimeout(400); for (let i = 0; i < 10 && await page.$(".rcOk:not(.on)"); i++) { await page.click(".rcOk:not(.on)"); await page.waitForTimeout(100) } };
   const stock4 = () => page.evaluate(() => stockMap()["4"]);
   const acla0 = await page.innerText(".cntAcla");
-  ok(/Hasta el 30\/11 es práctica/.test(acla0) && !/ya no se puede volver a contar/.test(acla0), "el aviso dice que en práctica se puede volver a contar");
+  ok(/Podés volver a contar la cámara hasta que guardes el conteo inicial/.test(acla0) && !/ya no se puede volver a contar/.test(acla0), "el aviso dice que se puede recontar hasta guardar el conteo inicial");
   const antes = await stock4();
   await cargar(4, 30, "117"); await revisar();
   await page.click("#ok"); await page.waitForTimeout(1500);
   ok(!/no vas a poder volver a contar/.test(msg), "la confirmación no promete cerrar el rubro");
   ok(await stock4() === 30, "el stock de Banana Split quedó en 30");
-  ok(await page.evaluate(() => !(S.rubrosCerrados || []).includes("vasquetas")), "Vasquetas NO queda cerrado en práctica");
+  ok(await page.evaluate(() => !(S.rubrosCerrados || []).includes("vasquetas")), "Vasquetas NO queda cerrado al guardar la cámara");
   await page.click("#tabs [data-t='stock']"); await page.waitForTimeout(300);
   await (await page.$("#conteoInicialBtn"))?.click(); await page.click("#conteoBtn"); await page.waitForTimeout(500);
   ok(!/cerrado este mes/.test(await page.innerText("main")) && await page.$("[data-c='4']") !== null, "al volver, Vasquetas se puede contar de nuevo");

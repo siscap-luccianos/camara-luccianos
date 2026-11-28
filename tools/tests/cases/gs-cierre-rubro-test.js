@@ -46,4 +46,10 @@ const antesN=cierres.length;
 r=run(`cerrarConteoRubro("Obelisco CABA",["vasquetas"],emp)`); ok(r.ok&&r.rubrosCerrados.length===0&&cierres.length===antesN,"práctica: cerrar no escribe ningún cierre");
 ok(JSON.stringify(run(`_rubrosCerrados("Local prueba")`))==="[]","práctica: aunque haya un cierre viejo, el rubro figura abierto");
 r=run(`conteoParcial("a7","Local prueba","vasquetas",{"4":8},emp)`); ok(r.ok,"práctica: el encargado puede volver a contar el rubro");
+// (1.126.0) La cámara ya contada NO se bloquea: se puede recontar hasta que se guarde el conteo inicial (cámara + local)
+sb._candadoActivo=()=>true; sb._camaraContadaMes=()=>({ts:1,empleado:"x"}); sb._coberturaMes=()=>null;
+ok(run(`_conteoSueltoBloqueado("Local prueba",{rol:"encargado"})`)===false,"cámara contada pero sin conteo inicial: el responsable puede recontar");
+sb._coberturaMes=()=>({tipo:"inicial",ts:2});
+ok(run(`_conteoSueltoBloqueado("Local prueba",{rol:"encargado"})`)===true,"con el conteo inicial guardado la cámara queda cerrada");
+ok(run(`_conteoSueltoBloqueado("Local prueba",{rol:"supervisor"})`)===false,"supervisión puede seguir contando");
 console.log(f?"FALLAS "+f:"FALLAS 0"); process.exit(f?1:0);

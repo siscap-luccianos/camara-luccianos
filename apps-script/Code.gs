@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.125.0";
+const BACKEND_VERSION = "1.126.0";
 
 function doPost(e) {
   let resultado;
@@ -2443,8 +2443,8 @@ function _camaraRecerrar(local) {
 function _conteoSueltoBloqueado(local, empleado) {
   if (empleado && (empleado.rol === "admin" || empleado.rol === "supervisor")) return false;
   if (!_candadoActivo()) return false;
-  if (_coberturaMes(local)) return true;
-  return !!_camaraContadaMes(local) && _camaraDesbloqueadaHasta(local) <= Date.now();
+  // (1.126.0) La cámara se puede volver a contar hasta que se guarde el conteo inicial completo (cámara + local): recién ahí queda cerrada.
+  return !!_coberturaMes(local);
 }
 const MSJ_CONTEO_SUELTO = "El conteo suelto ya no se usa: el stock de la cámara lo controla supervisión con el conteo parcial o de cierre.";
 
@@ -2982,7 +2982,7 @@ function inventarios(local, empleado) {
   const lista = todos.filter((r) => _visibleParaResponsable(r, verTodo)).map((r) => _inventarioPublico(r, verValor));
   // Lo que todavía no se le muestra al responsable: solo que existe (tipo, fecha y si se libera sola), sin kilos.
   const ocultos = todos.filter((r) => !_visibleParaResponsable(r, verTodo)).map((r) => ({ id: r.id, empleado: r.empleado || "", tipo: String(r.tipo) === "final" ? "final" : "parcial", rubro: String(r.rubro || ""), ts: Number(r.ts) || 0, libera_ts: String(r.tipo) === "final" ? _liberaCierreTs(r.ts) : 0 }));
-  return { ok: true, rubrosCerrados: _rubrosCerrados(local), inventarios: lista, ocultos: ocultos, verValor: verValor, conteoBloqueado: _candadoActivo() && !_soloSupervision(empleado) && !!_coberturaMes(local), camaraBloqueada: _conteoSueltoBloqueado(local, empleado), cobertura: _coberturaMes(local), verDiferencias: _soloSupervision(empleado) || _esVerdadero(filaLocal && filaLocal.ver_diferencias) === true };
+  return { ok: true, rubrosCerrados: _rubrosCerrados(local), inventarios: lista, ocultos: ocultos, verValor: verValor, conteoBloqueado: _candadoActivo() && !_soloSupervision(empleado) && !!_coberturaMes(local), camaraBloqueada: _conteoSueltoBloqueado(local, empleado), camaraContada: !!_camaraContadaMes(local), cobertura: _coberturaMes(local), verDiferencias: _soloSupervision(empleado) || _esVerdadero(filaLocal && filaLocal.ver_diferencias) === true };
 }
 
 
