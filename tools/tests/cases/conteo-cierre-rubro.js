@@ -3,6 +3,7 @@ const { chromium } = require("playwright");
 (async () => {
   const b = await chromium.launch();
   const page = await (await b.newContext({ viewport: { width: 390, height: 900 } })).newPage();
+  await page.clock.setFixedTime(new Date("2026-12-02T15:00:00-03:00")); // el candado por rubro rige desde el 30/11
   const err = []; page.on("pageerror", e => err.push(e.message));
   let fallas = 0; const ok = (c, m) => { console.log((c ? "OK   " : "FALLA") + " " + m); if (!c) fallas++ };
   let msg = ""; page.on("dialog", d => { msg = d.message(); d.accept() });

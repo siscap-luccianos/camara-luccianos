@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.124.0";
+const BACKEND_VERSION = "1.125.0";
 
 function doPost(e) {
   let resultado;
@@ -2941,6 +2941,7 @@ function _hojaCierres() {
 function _mesClave(ts) { return Utilities.formatDate(new Date(ts), "America/Argentina/Buenos_Aires", "yyyy-MM"); }
 /** Rubros con el conteo cerrado este mes en ese local. */
 function _rubrosCerrados(local) {
+  if (!_candadoActivo()) return []; // práctica: hasta CANDADO_DESDE «Guardar definitivo» no cierra el rubro
   const mes = _mesClave(Date.now()), out = [];
   let filas = [];
   try { if (SpreadsheetApp.getActiveSpreadsheet().getSheetByName("CierresConteo")) filas = _leerCrudo("CierresConteo"); } catch (e) { filas = []; } // sin la hoja (todavía nadie cerró) no hay cierres
@@ -2957,6 +2958,7 @@ function cerrarConteoRubro(local, rubros, empleado) {
   lock.tryLock(10000);
   try {
     _hojaCierres();
+    if (!_candadoActivo()) return { ok: true, rubrosCerrados: [] }; // práctica: no se cierra
     const ya = _rubrosCerrados(local), ts = Date.now();
     lista.forEach((rb) => { if (ya.indexOf(rb) === -1) { _escribirCrudo("CierresConteo", { ts: ts, local: local, rubro: rb, mes: _mesClave(ts), empleadoId: empleado.id, empleado: empleado.nombre }); ya.push(rb); } });
     _auditar("cerrar_conteo_rubro", empleado.id, empleado.nombre, local + ": conteo cerrado de " + lista.join(", "));

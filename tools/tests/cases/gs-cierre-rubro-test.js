@@ -15,6 +15,7 @@ sb._puedeVerLocal=()=>true;
 sb._escribirCrudo=(h,o)=>{ if(h==="CierresConteo") cierres.push(o); else escritos.push(o); return {id:String(cierres.length+escritos.length)} };
 sb._invalidarCacheDatos=()=>{}; sb._auditar=(...a)=>audit.push(a); sb._leerUltimasFilas=()=>[];
 sb._datosSinCache=()=>({stock:{base:{"4":10,"49":9},ts:1},registros:[],sabores});
+sb._candadoActivo=()=>true; // el candado rige desde CANDADO_DESDE; acá se prueba ya vigente
 const run=c=>vm.runInContext(c,sb);
 const E=rol=>{ sb.emp={id:"1",nombre:"Lucía",rol} };
 let f=0; const ok=(c,m)=>{console.log((c?"OK   ":"FALLA")+" "+m); if(!c)f++};
@@ -39,4 +40,10 @@ ok(r.ok,"otro local no se ve afectado");
 sb.emp={id:"2",nombre:"Sup",rol:"supervisor"}; r=run(`conteoParcial("a6","Local prueba","vasquetas",{"4":9},emp)`);
 ok(r.ok,"supervisión puede seguir contando un rubro cerrado");
 cierres[0].mes="2020-01"; ok(JSON.stringify(run(`_rubrosCerrados("Local prueba")`))==="[]","un cierre de otro mes no cuenta");
+// Práctica (antes de CANDADO_DESDE): «Guardar definitivo» no cierra el rubro y los cierres viejos no cuentan
+cierres[0].mes=sb._mesClave(Date.now()); sb._candadoActivo=()=>false; E("encargado");
+const antesN=cierres.length;
+r=run(`cerrarConteoRubro("Obelisco CABA",["vasquetas"],emp)`); ok(r.ok&&r.rubrosCerrados.length===0&&cierres.length===antesN,"práctica: cerrar no escribe ningún cierre");
+ok(JSON.stringify(run(`_rubrosCerrados("Local prueba")`))==="[]","práctica: aunque haya un cierre viejo, el rubro figura abierto");
+r=run(`conteoParcial("a7","Local prueba","vasquetas",{"4":8},emp)`); ok(r.ok,"práctica: el encargado puede volver a contar el rubro");
 console.log(f?"FALLAS "+f:"FALLAS 0"); process.exit(f?1:0);
