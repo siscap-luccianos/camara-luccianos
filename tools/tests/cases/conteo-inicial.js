@@ -14,7 +14,7 @@ const { chromium } = require("playwright");
   await page.fill("#local", "Local prueba"); await page.press("#local", "Enter"); await page.waitForTimeout(1500);
   const bannerVisible = async () => (await page.$(".avisoNovedad")) !== null;
   ok(await bannerVisible(), "el aviso de novedad se ve al abrir la app");
-  ok(/Stock definitivo pasa a ser el «Conteo inicial»/.test(await page.innerText("#main")) && /Hasta el 30\/11 es de práctica/.test(await page.innerText("#main")), "el aviso explica el cambio y la fecha");
+  ok(/Desde hoy la aplicación trabaja en kilos/.test(await page.innerText("#main")) && /stock inicial del próximo mes/.test(await page.innerText("#main")), "el aviso explica los kilos y el stock inicial");
   await page.click("#tabs [data-t='stock']"); await page.waitForTimeout(400);
   ok(await bannerVisible(), "se ve también en Stock");
   ok(!(await page.$("#avisoConteoOk")), "no tiene botón «Entendido»: queda fijo");
