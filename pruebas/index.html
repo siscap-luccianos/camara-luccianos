@@ -764,7 +764,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .laSeg[aria-pressed="true"] .n{color:var(--accent)}
 .laBusca{flex:1;min-width:150px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 12px;font:600 .95rem var(--body)}
 .laBusca::placeholder{color:var(--muted)}
-.laSel{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px;font:600 .88rem var(--body)}
+.laSelTodos{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 10px}.laSel{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px;font:600 .88rem var(--body)}
 .laChips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .laChip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 13px;font:700 .78rem var(--body);cursor:pointer;white-space:nowrap;flex:none}
 .laChip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -1883,7 +1883,7 @@ body.invBlur .invProt>*:not(.invMarca){filter:blur(16px)}
 .ctlLockTag{padding:5px 12px;border-radius:99px;background:#E3EFE0;color:#2F5A2A;font-weight:800;font-size:.72rem;letter-spacing:.05em}.ctlLockTag.abierto{background:#FFF1CC;color:#8A5A00}
 .ctlSub{font-size:.84rem;color:var(--muted);margin-bottom:10px}
 .ctlCandado{display:flex;align-items:center;gap:12px;border-radius:16px;background:var(--surface);border:1px solid var(--line);padding:12px 16px;margin:0 0 12px;font-size:.84rem;line-height:1.45}.ctlCandado>span{font-size:1.2rem}.ctlCandado>div{flex:1}
-.ctlSel small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.1em;color:var(--muted);margin-bottom:6px}.ctlSel{margin-bottom:12px}
+.cgSelTodos{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.ctlSel small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.1em;color:var(--muted);margin-bottom:6px}.ctlSel{margin-bottom:12px}
 .ctlFranja{display:flex;gap:18px;align-items:center;flex-wrap:wrap;border-radius:20px;background:#2A201A;color:#F8F1E6;padding:16px 22px;margin:0 0 12px}
 .ctlTot{text-align:center}.ctlTot small{display:block;font-size:.68rem;letter-spacing:.1em;color:#E7DAC6}.ctlTot b{font-family:var(--display);font-size:2rem}.ctlTot span{display:block;font-size:.78rem;color:#E7DAC6}
 .ctlKpis{flex:1;display:flex;gap:8px;min-width:280px}.ctlKpi{flex:1;border-radius:14px;background:#3E342C;padding:8px 6px;text-align:center}.ctlKpi small{display:block;font-size:.64rem;letter-spacing:.08em;color:#C9A961;font-weight:800}.ctlKpi b{font-family:var(--display);font-size:1.15rem;font-weight:600}.ctlKpi i{display:block;font-size:.68rem;font-style:normal;opacity:.8}
@@ -2028,7 +2028,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.238.3";
+const FRONTEND_VERSION = "1.239.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4361,6 +4361,7 @@ function controlView(){
      <main class="cgMain">
       <div class="cgCab"><div><h2>${esc(titulo)}${C.reg?" · #"+esc(C.reg):""}</h2><div class="cgSubT">${vis.length} local${vis.length===1?"":"es"}${grupo&&grupo.virtual?" · a los que les pediste el último conteo":""}${grupo&&!grupo.propio?" · grupo de "+esc(grupo.owner||"otro supervisor")+" (solo lectura)":""}</div></div>${grupo&&vis.length?`<button type="button" class="cgBtn noPrint" data-cg-pedirg>Solicitar conteo a los ${vis.length}</button>`:""}${grupo&&grupo.virtual?`<button type="button" class="cgLink noPrint" data-ctl-gultimo-quitar>Quitar de la lista</button>`:""}${grupo&&grupo.propio&&!grupo.virtual?`<button type="button" class="cgLink noPrint" data-cg-borrarg>Borrar grupo</button>`:""}</div>
       <input type="search" id="ctlQ" class="cgBuscar noPrint" placeholder="Buscar local" aria-label="Buscar local" value="${esc(C.q)}" autocomplete="off">
+      ${vis.length?`<div class="cgSelTodos noPrint"><button type="button" class="cgBtn" data-ctl-todos>Marcar los ${vis.length} de esta lista</button>${marcados.length?`<button type="button" class="cgLink" data-ctl-nada>Desmarcar todos</button>`:""}</div>`:""}
       <div class="cgFilas">${vis.map(fila).join("")||`<div class="cgVacio">${grupo?"Este grupo está vacío. Arrastrá locales desde «Todos» o usá «Mover a…».":"Ningún local coincide."}</div>`}</div>
       ${barra}
      </main>
@@ -4869,6 +4870,7 @@ function localesAdmView(){
       <div class="laCentro">
         <h2 class="laH2 grande">${esc(titulo)}</h2>
         <p class="laCuenta">${vis.length} local${vis.length===1?"":"es"}${L.g?" en el grupo":""}</p>
+        ${vis.length?`<div class="laSelTodos"><button type="button" class="laTodo" data-la-todos>Marcar los ${vis.length} de esta lista</button>${marcados.length?`<button type="button" class="laTodo" data-la-nada>Desmarcar todos</button>`:""}</div>`:""}
         <input id="laQ" class="laBusca" type="search" placeholder="Buscar local" aria-label="Buscar local" value="${esc(L.q)}" autocomplete="off">
         <div class="laLista">${filas||`<div class="laVacio">Ningún local coincide.</div>`}</div>
         <p class="laNota">Tocá un local para ver sus opciones; tocá el círculo para marcarlo y cambiar varios juntos. Cada cambio queda en la bitácora (quién, qué y cuándo). «Dar de baja» solo apaga el local: no borra movimientos ni historial, y se puede volver a dar de alta. Los grupos son los mismos de Control.</p>
@@ -5031,6 +5033,7 @@ function laClick(t){
   if(t.dataset.laGnuevo!==undefined){ ctlNuevoGrupoVacio(); return true }
   if(t.dataset.laNuevo!==undefined){ laAbrir(null); return true }
   if(t.dataset.laNada!==undefined){ C.sel={}; renderApp(); return true }
+  if(t.dataset.laTodos!==undefined){ C.sel=C.sel||{}; laVisibles().forEach(l=>{ C.sel[l.nombre]=true }); renderApp(); return true }
   if(t.dataset.laAgrupar!==undefined){ ctlMoverA(Object.keys(C.sel).filter(n=>C.sel[n])); return true }
   if(t.dataset.laMasivo!==undefined){ laMasivo(); return true }
   return false;
@@ -6180,7 +6183,7 @@ function conteoInicialHubHTML(){
   const ini=S.inicialMes, camOff=!!(S.camaraBloqueada||S.conteoBloqueado), locOff=!!S.conteoBloqueado;
   const camHecho=camOff||!!ini||!!S.camaraContada, locHecho=locOff||!!ini; // «hecho» = ya guardado; «cerrado 🔒» = además bloqueado (solo desde el 1/12)
   const fch=ts=>new Date(ts).toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit"});
-  const nota=S.cobertura&&S.conteoBloqueado?`<div class="note" style="margin:0 0 12px"><b>${S.cobertura.tipo==="final"?"Arranca con el cierre del "+fch(S.cobertura.ts):"Este mes ya tiene su conteo inicial ("+fch(S.cobertura.ts)+")"} 🔒</b> Otro conteo: lo pide supervisión.</div>`:(!S.conteoBloqueado?`<div class="note" style="margin:0 0 12px"><b>Período de práctica.</b> Podés contar y volver a contar las veces que quieras. Desde el 1/12 cada conteo guardado queda cerrado 🔒.</div>`:"");
+  const nota=S.cobertura&&S.conteoBloqueado?`<div class="note" style="margin:0 0 12px"><b>${S.cobertura.tipo==="final"?"Arranca con el cierre del "+fch(S.cobertura.ts):"Este mes ya tiene su conteo inicial ("+fch(S.cobertura.ts)+")"} 🔒</b> Otro conteo: lo pide supervisión.</div>`:(!S.conteoBloqueado?"":"");
   const kg=v=>`<span class="hkg">${v?kgTxt(v):"—"} <small>kg</small></span>`;
   const quien=ts=>ini&&ts&&!(S.camaraBloqueada&&!S.inicialMes)?`<span class="htWho">Contada el ${fch(ts)}${ini.emp?" por "+esc(ini.emp):""}</span>`:"";
   const tile=(hecho,cerrado,id,tit,icono,pend,v,paso,desc,verbo,ts,espera)=>{
