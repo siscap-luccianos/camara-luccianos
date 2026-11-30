@@ -1665,6 +1665,7 @@ tr.gvdRub td{font-weight:700;border-top:1px solid var(--line)}tr.gvdProd td{back
 .defin{background:#2A1E17;color:#F6F0E6;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:.82rem;line-height:1.4}.defin b{color:#E9D094}
 .invBadgeDef{display:inline-block;background:#2A1E17;color:#E9D094;font-weight:800;font-size:.62rem;letter-spacing:.07em;text-transform:uppercase;border-radius:99px;padding:3px 9px;margin-left:8px;vertical-align:middle;font-family:var(--body)}
 .invDet th{font-size:.58rem;letter-spacing:0;white-space:normal;line-height:1.15}.invDet td{font-size:.72rem}.invDet th:first-child,.invDet td:first-child{width:30%}
+@media print{.avisoNovedad,.avisoActualizacion,.timerInact{display:none!important}}
 @media print{
   /* Inventario del local: el PDF muestra solo la tabla completa (lo de pantalla va con noPrint) */
   main .invPrint{display:block!important}
@@ -2007,7 +2008,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.235.0";
+const FRONTEND_VERSION = "1.236.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -7292,18 +7293,22 @@ function histView(){
         if(kg||und) filas.push({ts:r.ts, id, kg, und});
       }
     filas.sort((a,b)=>a.ts-b.ts);
+    const total=S.prodVista==="total";
+    let filasV=filas;
+    if(total){ const m={}; for(const f of filas){ const x=m[f.id]=m[f.id]||{ts:f.ts,id:f.id,kg:0,und:0}; x.kg+=f.kg; x.und+=f.und } filasV=Object.values(m).sort((a,b)=>nombre(a.id).localeCompare(nombre(b.id),"es")) }
     const dia=ts=>new Date(jornadaDe(ts)).toLocaleDateString("es-AR",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"});
     const grupos=GRUPO_PRODUCTO_ORDEN.map(g=>{
-      const gf=filas.filter(f=>grupoProductoDe(S.saboresPorId[f.id]||{tipo:"v"})===g);
+      const gf=filasV.filter(f=>grupoProductoDe(S.saboresPorId[f.id]||{tipo:"v"})===g);
       if(!gf.length) return "";
       const totalKg=gf.reduce((a,f)=>a+f.kg,0), totalUnd=gf.reduce((a,f)=>a+f.und,0);
       return `<p class="sec" style="margin:16px 0 6px;font-size:.88rem">${esc(GRUPO_PRODUCTO_LABEL[g])}</p>
-      <div class="tbl"><table><thead><tr><th>Sabor</th><th>Día</th><th>Kilos</th><th>Unidades</th></tr></thead><tbody>
-        ${gf.map(f=>`<tr><td>${esc(nombre(f.id))}</td><td>${esc(dia(f.ts))}</td><td>${kgLabel(f.kg)}</td><td>${f.und||"·"}</td></tr>`).join("")}
-        <tr class="totalFila"><td><b>Total</b></td><td></td><td><b>${kgLabel(totalKg)}</b></td><td><b>${totalUnd}</b></td></tr>
+      <div class="tbl"><table><thead><tr><th>Sabor</th>${total?"":"<th>Día</th>"}<th>Kilos</th><th>Unidades</th></tr></thead><tbody>
+        ${gf.map(f=>`<tr><td>${esc(nombre(f.id))}</td>${total?"":`<td>${esc(dia(f.ts))}</td>`}<td>${kgLabel(f.kg)}</td><td>${f.und||"·"}</td></tr>`).join("")}
+        <tr class="totalFila"><td><b>Total</b></td>${total?"":"<td></td>"}<td><b>${kgLabel(totalKg)}</b></td><td><b>${totalUnd}</b></td></tr>
       </tbody></table></div>`;
     }).join("");
-    tabla = grupos || `<div class="empty">Sin producción en este período.</div>`;
+    const selProd=`<div class="noPrint" style="display:flex;gap:8px;justify-content:center;margin:0 0 10px"><button type="button" class="chip" data-prod-vista="dia" aria-pressed="${!total}">Por día</button><button type="button" class="chip" data-prod-vista="total" aria-pressed="${total}">Total del período</button></div>`;
+    tabla = selProd+(grupos || `<div class="empty">Sin producción en este período.</div>`);
   } else {
     tituloTabla = S.categoriaHist==="vasquetas" ? "Salidas — Vasquetas" : S.categoriaHist==="icepops" ? "Salidas — Icepops" : S.categoriaHist==="chocolateria" ? "Salidas — Chocolatería" : S.categoriaHist==="pasteleria" ? "Salidas — Pastelería" : S.categoriaHist==="bolleria" ? "Salidas — Bollería" : "Salidas por sabor (todas las categorías)";
     const sem={}, kgSab={};
@@ -8800,6 +8805,7 @@ document.addEventListener("click", async e=>{
   if(t.dataset.movAbrir){ const k=t.dataset.movAbrir; if(S.histAbierto[k]) delete S.histAbierto[k]; else S.histAbierto[k]=true; renderApp(); return }
   if(t.dataset.movDia){ const k=t.dataset.movDia; if(S.histDiaMas[k]) delete S.histDiaMas[k]; else S.histDiaMas[k]=true; renderApp(); return }
   if(t.dataset.categoriaHist){ S.categoriaHist=t.dataset.categoriaHist; renderApp(); return }
+  if(t.dataset.prodVista){ S.prodVista=t.dataset.prodVista; renderApp(); return }
   if(t.dataset.tipoHist){ S.tipoHist=t.dataset.tipoHist; renderApp(); return }
   if(t.dataset.rangoMenu){ S.rangoMenu=!S.rangoMenu; renderApp(); return }
   if(t.dataset.rangoHist){ S.rangoHist=t.dataset.rangoHist; S.calHist=null; S.rangoMenu=false; renderApp(); return }
