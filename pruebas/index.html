@@ -1665,8 +1665,26 @@ tr.gvdRub td{font-weight:700;border-top:1px solid var(--line)}tr.gvdProd td{back
 .defin{background:#2A1E17;color:#F6F0E6;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:.82rem;line-height:1.4}.defin b{color:#E9D094}
 .invBadgeDef{display:inline-block;background:#2A1E17;color:#E9D094;font-weight:800;font-size:.62rem;letter-spacing:.07em;text-transform:uppercase;border-radius:99px;padding:3px 9px;margin-left:8px;vertical-align:middle;font-family:var(--body)}
 .invDet th{font-size:.58rem;letter-spacing:0;white-space:normal;line-height:1.15}.invDet td{font-size:.72rem}.invDet th:first-child,.invDet td:first-child{width:30%}
-.prodKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 10px}.prodKpis div{background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:10px;text-align:center}.prodKpis small{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;opacity:.7}.prodKpis b{font-family:Fraunces,serif;font-size:1.35rem}.prodRes tbody tr:nth-child(even) td{background:rgba(120,90,60,.06)}.prodRes tbody tr.totalFila td{background:none}.prodBar{display:block;height:9px;border-radius:5px;background:#5A3825}
-@media print{.prodRes tbody tr:nth-child(even) td{background:#F3EFEA!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.prodRes tbody tr.totalFila td{background:#fff!important}.prodKpis div{border:1px solid #bbb;background:#fff}.prodBar{background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.prodKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 10px}.prodKpis div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:10px;text-align:center}.prodKpis small{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;opacity:.7}.prodKpis b{font-family:Fraunces,serif;font-size:1.35rem}.prodRes tbody tr:nth-child(even) td{background:rgba(120,90,60,.06)}.prodRes tbody tr.totalFila td{background:none}.prodBar{display:block;height:9px;border-radius:5px;background:#5A3825}
+@media print{
+  main .prodKpis{display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:3mm!important;margin:0 0 6mm!important}
+  main .prodKpis div{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2mm!important;height:19mm!important;padding:0 2mm!important;border:1px solid #d6d6d6!important;border-radius:3mm!important;background:#fff!important;box-shadow:none!important;text-align:center!important}
+  main .prodKpis small{display:block!important;font-size:6.5pt!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase!important;color:#6b6b6b!important;line-height:1!important;white-space:nowrap!important;opacity:1!important}
+  main .prodKpis b{display:block!important;font-size:16pt!important;font-weight:800!important;line-height:1!important;color:#0d0c0a!important}
+  main .tbl.prodRes table{table-layout:fixed!important}
+  main .tbl.prodRes thead th,main .tbl.prodRes thead th+th{border:0!important;border-left:0!important;padding:6px 4px!important;text-align:center!important;white-space:nowrap!important}
+  main .tbl.prodRes td{border-bottom:1px solid #ececec!important;padding:5px 4px!important;text-align:center!important;vertical-align:middle!important;height:7mm!important;font-size:8.5pt!important}
+  main .tbl.prodRes tbody tr:nth-child(even) td{background:#f8f8f8!important}
+  main .tbl.prodRes th:first-child,main .tbl.prodRes td:first-child{width:40%!important;text-align:left!important;padding-left:8px!important}
+  main .tbl.prodRes td:first-child{font-weight:600!important}
+  main .tbl.prodRes th:last-child,main .tbl.prodRes td:last-child{width:15%!important;border-left:0!important;text-align:left!important;padding-left:8px!important}
+  main .tbl.prodRes tbody tr.totalFila td{background:#fff!important;border-top:2px solid #0d0c0a!important;border-bottom:0!important;font-weight:800!important}
+  main .prodDet .tbl thead th,main .prodDet .tbl thead th+th{border:0!important;border-left:0!important}
+  main .prodDet .tbl th:first-child,main .prodDet .tbl td:first-child{width:40%!important;white-space:nowrap!important}
+  main .prodDet .tbl td{height:6.2mm!important;font-size:8.3pt!important;padding:4px 4px!important}
+  .prodBar{height:6px!important;border-radius:3px!important;background:#0d0c0a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  main .prodDet{break-before:page!important;page-break-before:always!important;margin-top:0!important}
+}
 @media print{.avisoNovedad,.avisoActualizacion,.timerInact{display:none!important}}
 @media print{
   /* Inventario del local: el PDF muestra solo la tabla completa (lo de pantalla va con noPrint) */
@@ -2010,7 +2028,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.237.1";
+const FRONTEND_VERSION = "1.238.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -7316,7 +7334,7 @@ function histView(){
       const arr=Object.values(por).sort((a,b)=>b.kg-a.kg||b.und-a.und);
       const tKg=arr.reduce((a,x)=>a+x.kg,0), tUnd=arr.reduce((a,x)=>a+x.und,0), tKgU=arr.reduce((a,x)=>a+x.kgU,0), dias=new Set(gf.map(dj)).size, maxKg=Math.max(1,...arr.map(x=>x.kg));
       const k1=n=>n.toLocaleString("es-AR",{minimumFractionDigits:1,maximumFractionDigits:1}); const prom=(k,u)=>u?(k/u).toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2}):"·";
-      const cards=[["Kilos producidos",k1(tKg)],[UL,tUnd],[vas?"Kg por vasqueta":"Kg por unidad",prom(tKg,tKgU)],["Sabores",arr.length],["Días con producción",dias]];
+      const cards=[["Kilos producidos",k1(tKg)],[UL,tUnd],[vas?"Kg por vasqueta":"Kg por unidad",prom(tKg,tKgU)],["Sabores",arr.length],["Días de producción",dias]];
       return `<p class="sec" style="margin:16px 0 6px;font-size:.88rem">${esc(GRUPO_PRODUCTO_LABEL[g])}</p>
       <div class="prodKpis">${cards.map(([l,v])=>`<div><small>${l}</small><b>${v}</b></div>`).join("")}</div>
       <div class="tbl prodRes"><table><thead><tr><th>Sabor</th><th>Kilos</th><th>${U}</th><th>Kg/${vas?"vasq.":"unid."}</th><th>% kilos</th><th>Días</th><th></th></tr></thead><tbody>
@@ -7324,10 +7342,12 @@ function histView(){
         <tr class="totalFila"><td><b>Total</b></td><td><b>${k1(tKg)}</b></td><td><b>${tUnd}</b></td><td><b>${prom(tKg,tKgU)}</b></td><td><b>100%</b></td><td><b>${dias}</b></td><td></td></tr>
       </tbody></table></div>`;
     };
+    const k1d=n=>n.toLocaleString("es-AR",{minimumFractionDigits:1,maximumFractionDigits:1});
+    const gruposDia=filas.length?GRUPO_PRODUCTO_ORDEN.map(g=>{ const gf=filas.filter(f=>grupoProductoDe(S.saboresPorId[f.id]||{tipo:"v"})===g); if(!gf.length) return ""; return `<p class="sec" style="margin:12px 0 4px;font-size:.8rem">${esc(GRUPO_PRODUCTO_LABEL[g])}</p><div class="tbl"><table><thead><tr><th>Sabor</th><th>Día</th><th>Kilos</th><th>Unidades</th></tr></thead><tbody>${gf.map(f=>`<tr><td>${esc(nombre(f.id))}</td><td>${esc(dia(f.ts))}</td><td>${f.kg?k1d(f.kg):"·"}</td><td>${f.und||"·"}</td></tr>`).join("")}</tbody></table></div>` }).join(""):"";
     const resumen=S.prodVista==="resumen";
     const gruposR=resumen?GRUPO_PRODUCTO_ORDEN.map(g=>{ const gf=filas.filter(f=>grupoProductoDe(S.saboresPorId[f.id]||{tipo:"v"})===g); return gf.length?resumenGrupo(g,gf):"" }).join(""):"";
-    const selProd=`<div class="noPrint" style="display:flex;gap:8px;justify-content:center;margin:0 0 10px"><button type="button" class="chip" data-prod-vista="dia" aria-pressed="${!total&&!resumen}">Por día</button><button type="button" class="chip" data-prod-vista="total" aria-pressed="${total&&!resumen}">Total del período</button><button type="button" class="chip" data-prod-vista="resumen" aria-pressed="${resumen}">Resumen</button></div>`;
-    tabla = selProd+(resumen&&gruposR?gruposR:grupos || `<div class="empty">Sin producción en este período.</div>`);
+    const selProd=`<div class="noPrint" style="display:flex;gap:8px;justify-content:center;margin:0 0 10px"><button type="button" class="chip" data-prod-vista="dia" aria-pressed="${!total&&!resumen}">Por día</button><button type="button" class="chip" data-prod-vista="total" aria-pressed="${total&&!resumen}">Total del período</button><button type="button" class="chip" data-prod-vista="resumen" aria-pressed="${resumen}">Resumen</button>${resumen?`<button type="button" class="chip" data-prod-det="1" aria-pressed="${!!S.prodDetalle}">Incluir detalle diario</button>`:""}</div>`;
+    tabla = selProd+(resumen&&gruposR?gruposR+(S.prodDetalle?`<div class="prodDet"><p class="sec" style="margin:16px 0 6px;font-size:.88rem">Detalle diario</p>${gruposDia}</div>`:""):grupos || `<div class="empty">Sin producción en este período.</div>`);
   } else {
     tituloTabla = S.categoriaHist==="vasquetas" ? "Salidas — Vasquetas" : S.categoriaHist==="icepops" ? "Salidas — Icepops" : S.categoriaHist==="chocolateria" ? "Salidas — Chocolatería" : S.categoriaHist==="pasteleria" ? "Salidas — Pastelería" : S.categoriaHist==="bolleria" ? "Salidas — Bollería" : "Salidas por sabor (todas las categorías)";
     const sem={}, kgSab={};
@@ -8824,6 +8844,7 @@ document.addEventListener("click", async e=>{
   if(t.dataset.movAbrir){ const k=t.dataset.movAbrir; if(S.histAbierto[k]) delete S.histAbierto[k]; else S.histAbierto[k]=true; renderApp(); return }
   if(t.dataset.movDia){ const k=t.dataset.movDia; if(S.histDiaMas[k]) delete S.histDiaMas[k]; else S.histDiaMas[k]=true; renderApp(); return }
   if(t.dataset.categoriaHist){ S.categoriaHist=t.dataset.categoriaHist; renderApp(); return }
+  if(t.dataset.prodDet){ S.prodDetalle=!S.prodDetalle; renderApp(); return }
   if(t.dataset.prodVista){ S.prodVista=t.dataset.prodVista; renderApp(); return }
   if(t.dataset.tipoHist){ S.tipoHist=t.dataset.tipoHist; renderApp(); return }
   if(t.dataset.rangoMenu){ S.rangoMenu=!S.rangoMenu; renderApp(); return }
