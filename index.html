@@ -1996,7 +1996,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.236.0";
+const FRONTEND_VERSION = "1.236.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4099,7 +4099,7 @@ function relevarView(){
   const resumen="Mostrando "+filas.length+" locales"+(sel.length?" · "+conAlgo+" con stock de lo elegido":"");
 
   return `<div class="rlv${sel.length>RLV_MAX_VERTICAL?" rlvAncha":""}" data-rlv-n="${sel.length}">
-  ${informeCabHTML({etiqueta:"Informe de relevamiento", titulo:"Stock por rubro", sub:filas.length+" "+(filas.length===1?"Local":"Locales"), lineaHTML:`Relevado el <span class="rlvFechaPrint">${esc(fechaHoraRelevamiento())}</span> por <b>${esc(S.empleado?S.empleado.nombre:"")}</b>`})}
+  ${informeCabHTML({etiqueta:"Informe de relevamiento", titulo:"Stock por rubro", sub:filas.length+" "+(filas.length===1?"Local":"Locales"), lineaHTML:`Relevado el <span class="rlvFechaPrint">${esc(fechaHoraRelevamiento())}</span>`})}
   ${informePieHTML("Stock por rubro")}
   <div class="noPrint"><h1>Relevar productos</h1><p class="sub">Elegí los productos del catálogo y mirá el stock vigente de los locales en una sola tabla: el mismo que ve cada local en su pantalla.</p></div>
 
@@ -4269,7 +4269,7 @@ function ctlDetalleHTML(){
     ${cuerpo}
     <div class="ctlPedir noPrint">${pedir}</div>
     <div class="ctlNota">La diferencia se mide sobre el <b>total</b> (cámara + local) y siempre contra el <b>inicial</b>: Inicial + Ingresos − Salidas − Merma = Esperado. La <b>merma</b> incluye el desperdicio de cualquier rubro y la merma en kilos que cargan los responsables; una diferencia que nadie explica sigue siendo merma sin registrar.</div>
-    <div class="ctlPrint">${informeCabHTML({etiqueta:"Informe de control",titulo:"Total del local",sub:C.det,lineaHTML:esc(tipoTxt)+" · "+esc(ctlFechaHora(c.ts))+" · generado por "+esc(S.empleado.nombre)})}${informePieHTML("Control de stock · "+C.det)}</div>
+    <div class="ctlPrint">${informeCabHTML({etiqueta:"Informe de control",titulo:"Total del local",sub:C.det,lineaHTML:esc(tipoTxt)+" · "+esc(ctlFechaHora(c.ts))})}${informePieHTML("Control de stock · "+C.det)}</div>
   </div>`;
 }
 function controlView(){
@@ -6732,7 +6732,7 @@ function invResultadoHTML0(){
     return `<div class="invEq"><div class="invEqh"><b>${esc(GRUPO_PRODUCTO_LABEL[g]||g)}</b><button type="button" class="invLnk noPrint" data-inv-det="${g}">${abierto?"Ocultar sabores":"Ver sabores"}</button></div>${invEqHTML(invTxtG(g,x.camQ,x.ap),invTxtG(g,x.loc),invTxtG(g,x.tot,x.ap))}${det}</div>`;
   };
   const pdfFilas=grupos.map(g=>`<tr class="invG"><td colspan="4">${esc(GRUPO_PRODUCTO_LABEL[g]||g)}</td></tr>${filas.filter(f=>f.g===g).map(f=>`<tr><td>${esc(f.s.nombre)}</td><td>${f.kg&&f.cam.ap?"≈ ":""}${invCant(f.s,f.camQ)}</td><td>${invCant(f.s,f.loc)}</td><td><b>${f.kg&&f.cam.ap?"≈ ":""}${invCant(f.s,f.tot)}</b></td></tr>`).join("")}<tr class="invSub"><td>Total ${esc((GRUPO_PRODUCTO_LABEL[g]||g).toLowerCase())}</td><td>${invTxtG(g,tot[g].camQ,tot[g].ap)}</td><td>${invTxtG(g,tot[g].loc)}</td><td>${invTxtG(g,tot[g].tot,tot[g].ap)}</td></tr>`).join("");
-  return `${informeCabHTML({etiqueta:"Informe de conteo inicial", titulo:"Conteo inicial", sub:(S.local||"")+" | cámara + local", lineaHTML:`${d.guardado?"Conteo inicial del":"Calculado el"} <b>${esc(fechaTxt)}</b> por <b>${esc(quien)}</b>`})}
+  return `${informeCabHTML({etiqueta:"Informe de conteo inicial", titulo:"Conteo inicial", sub:(S.local||"")+" | cámara + local", lineaHTML:`${d.guardado?"Conteo inicial del":"Calculado el"} <b>${esc(fechaTxt)}</b>`})}
   ${informePieHTML("Conteo inicial · "+(S.local||""))}
   <div class="invPrint" data-inv-print>
     <div class="tbl"><table class="invTbl"><thead><tr><th>Producto</th><th>Cámara</th><th>Local</th><th>Total</th></tr></thead><tbody>${pdfFilas||`<tr><td colspan="4">Sin productos.</td></tr>`}</tbody></table></div>
@@ -7337,7 +7337,7 @@ function histView(){
     .map(([v,l,n])=>`<button type="button" class="chip" data-tipo-hist="${v}" aria-pressed="${S.tipoHist===v}">${l} · ${n}</button>`).join("");
   const regsLista=S.tipoHist==="todos" ? regsCategoria : S.tipoHist==="anulados" ? regsCategoria.filter(r=>r.anulado) : regsCategoria.filter(r=>tipoMovHist(r)===S.tipoHist);
   const lista=listaMovimientosDiaHTML(regsLista.slice(0,150));
-  return `${informeCabHTML({etiqueta:"Informe de historial", titulo:tituloTabla, sub:(S.local||"")+" | "+rango.label, lineaHTML:`Generado el <span class="rlvFechaPrint">${esc(fechaHoraRelevamiento())}</span> por <b>${esc(S.empleado?S.empleado.nombre:"")}</b>`})}
+  return `${informeCabHTML({etiqueta:"Informe de historial", titulo:tituloTabla, sub:(S.local||"")+" | "+rango.label, lineaHTML:`Generado el <span class="rlvFechaPrint">${esc(fechaHoraRelevamiento())}</span>`})}
   ${informePieHTML(tituloTabla+" · "+(S.local||""))}
   <div class="tools noPrint" style="justify-content:center"><button type="button" class="btn ghost" id="exportarHist">🖨 Exportar</button></div>
   <div class="tabsCat noPrint" role="tablist">${tabsCategoria}</div>
@@ -7739,7 +7739,7 @@ function gvDetalleHTML(){
       +(abierto?filas.filter(f=>f.g===g).map(f=>fila(f,false).replace("<tr>",'<tr class="gvdProd">')).join(""):"");
   }).join("");
   const pdfFilas=grupos.map(g=>`<tr class="invG"><td colspan="5">${esc(GRUPO_PRODUCTO_LABEL[g]||g)}</td></tr>${filas.filter(f=>f.g===g).map(f=>fila(f,true)).join("")}<tr class="invSub"><td>Total ${esc((GRUPO_PRODUCTO_LABEL[g]||g).toLowerCase())}</td><td>${invTxtG(g,tot[g].camQ,tot[g].ap)}</td><td>${invTxtG(g,tot[g].loc)}</td><td>${invTxtG(g,tot[g].tot,tot[g].ap)}</td><td>${pesosAR(valG[g])}</td></tr>`).join("");
-  return `${informeCabHTML({etiqueta:"Informe de conteo inicial", titulo:"Conteo inicial valorizado", sub:(S.local||"")+" | cámara + local", lineaHTML:`Conteo inicial del <b>${esc(fechaTxt)}</b> por <b>${esc(x.empleado||"")}</b>`})}
+  return `${informeCabHTML({etiqueta:"Informe de conteo inicial", titulo:"Conteo inicial valorizado", sub:(S.local||"")+" | cámara + local", lineaHTML:`Conteo inicial del <b>${esc(fechaTxt)}</b>`})}
   ${informePieHTML("Conteo inicial valorizado · "+(S.local||""))}
   <div class="invPrint" data-inv-print>
     <div class="invPrintTot">Valor del local (cámara + local): <b>${pesosAR(P.tot)}</b> <small>Cámara ${pesosAR(P.cam)} + Local ${pesosAR(P.loc)} · precio de lista, no es el precio al público</small></div>
@@ -7839,7 +7839,7 @@ function gestionView(st){
     const base=esc(GRUPO_PRODUCTO_LABEL[g])+(g===rubro&&subElegida&&!S.catValorAbierta?` · ${esc(subElegida)}`:"");
     return g===rubro&&cats.length>1 ? `${base} ${S.catValorAbierta?"▴":"▾"}` : base;
   };
-  return `${informeCabHTML({etiqueta:"", titulo:"Stock valorizado", sub:(S.local||"")+" | "+etiquetaVista, lineaHTML:`Generado el <span class="rlvFechaPrint">${esc(fechaHoraRelevamiento())}</span> por <b>${esc(S.empleado?S.empleado.nombre:"")}</b>`})}
+  return `${informeCabHTML({etiqueta:"", titulo:"Stock valorizado", sub:(S.local||"")+" | "+etiquetaVista, lineaHTML:`Generado el <span class="rlvFechaPrint">${esc(fechaHoraRelevamiento())}</span>`})}
   ${informePieHTML("Stock valorizado · "+(S.local||""))}
   <div class="kpis gvKpis">
     <div class="kpi" style="grid-column:1/-1"><span class="lbl">Stock valorizado cámara</span><span class="val">${pesosAR(total)}</span><span class="sub">Lo que hay hoy en la cámara · costo de lista, no es el precio al público</span></div>
