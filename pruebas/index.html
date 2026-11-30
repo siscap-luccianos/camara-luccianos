@@ -1665,6 +1665,8 @@ tr.gvdRub td{font-weight:700;border-top:1px solid var(--line)}tr.gvdProd td{back
 .defin{background:#2A1E17;color:#F6F0E6;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:.82rem;line-height:1.4}.defin b{color:#E9D094}
 .invBadgeDef{display:inline-block;background:#2A1E17;color:#E9D094;font-weight:800;font-size:.62rem;letter-spacing:.07em;text-transform:uppercase;border-radius:99px;padding:3px 9px;margin-left:8px;vertical-align:middle;font-family:var(--body)}
 .invDet th{font-size:.58rem;letter-spacing:0;white-space:normal;line-height:1.15}.invDet td{font-size:.72rem}.invDet th:first-child,.invDet td:first-child{width:30%}
+.prodKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 10px}.prodKpis div{background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:10px;text-align:center}.prodKpis small{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;opacity:.7}.prodKpis b{font-family:Fraunces,serif;font-size:1.35rem}.prodRes tbody tr:nth-child(even) td{background:rgba(120,90,60,.06)}.prodRes tbody tr.totalFila td{background:none}.prodBar{display:block;height:9px;border-radius:5px;background:#5A3825}
+@media print{.prodRes tbody tr:nth-child(even) td{background:#F3EFEA!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.prodRes tbody tr.totalFila td{background:#fff!important}.prodKpis div{border:1px solid #bbb;background:#fff}.prodBar{background:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{.avisoNovedad,.avisoActualizacion,.timerInact{display:none!important}}
 @media print{
   /* Inventario del local: el PDF muestra solo la tabla completa (lo de pantalla va con noPrint) */
@@ -2008,7 +2010,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.236.1";
+const FRONTEND_VERSION = "1.237.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -7293,7 +7295,7 @@ function histView(){
         if(kg||und) filas.push({ts:r.ts, id, kg, und});
       }
     filas.sort((a,b)=>a.ts-b.ts);
-    const total=S.prodVista==="total";
+    const total=S.prodVista==="total"; 
     let filasV=filas;
     if(total){ const m={}; for(const f of filas){ const x=m[f.id]=m[f.id]||{ts:f.ts,id:f.id,kg:0,und:0}; x.kg+=f.kg; x.und+=f.und } filasV=Object.values(m).sort((a,b)=>nombre(a.id).localeCompare(nombre(b.id),"es")) }
     const dia=ts=>new Date(jornadaDe(ts)).toLocaleDateString("es-AR",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"});
@@ -7307,8 +7309,25 @@ function histView(){
         <tr class="totalFila"><td><b>Total</b></td>${total?"":"<td></td>"}<td><b>${kgLabel(totalKg)}</b></td><td><b>${totalUnd}</b></td></tr>
       </tbody></table></div>`;
     }).join("");
-    const selProd=`<div class="noPrint" style="display:flex;gap:8px;justify-content:center;margin:0 0 10px"><button type="button" class="chip" data-prod-vista="dia" aria-pressed="${!total}">Por día</button><button type="button" class="chip" data-prod-vista="total" aria-pressed="${total}">Total del período</button></div>`;
-    tabla = selProd+(grupos || `<div class="empty">Sin producción en este período.</div>`);
+    const resumenGrupo=(g,gf)=>{
+      const vas=g==="vasquetas"||GRUPO_PRODUCTO_LABEL[g]==="Vasquetas"; const U=vas?"Vasq.":"Unid.", UL=vas?"Vasquetas":"Unidades";
+      const dj=f=>diaISO(f.ts); const por={};
+      for(const f of gf){ const x=por[f.id]=por[f.id]||{id:f.id,kg:0,und:0,kgU:0,dias:new Set()}; x.kg+=f.kg; x.und+=f.und; if(f.kg>0) x.kgU+=f.und; x.dias.add(dj(f)) }
+      const arr=Object.values(por).sort((a,b)=>b.kg-a.kg||b.und-a.und);
+      const tKg=arr.reduce((a,x)=>a+x.kg,0), tUnd=arr.reduce((a,x)=>a+x.und,0), tKgU=arr.reduce((a,x)=>a+x.kgU,0), dias=new Set(gf.map(dj)).size, maxKg=Math.max(1,...arr.map(x=>x.kg));
+      const prom=(k,u)=>u?(k/u).toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2}):"·";
+      const cards=[["Kilos producidos",kgLabel(tKg)],[UL,tUnd],[vas?"Kg por vasqueta":"Kg por unidad",prom(tKg,tKgU)],["Sabores",arr.length],["Días con producción",dias]];
+      return `<p class="sec" style="margin:16px 0 6px;font-size:.88rem">${esc(GRUPO_PRODUCTO_LABEL[g])}</p>
+      <div class="prodKpis">${cards.map(([l,v])=>`<div><small>${l}</small><b>${v}</b></div>`).join("")}</div>
+      <div class="tbl prodRes"><table><thead><tr><th>Sabor</th><th>Kilos</th><th>${U}</th><th>Kg/${vas?"vasq.":"unid."}</th><th>% kilos</th><th>Días</th><th></th></tr></thead><tbody>
+        ${arr.map(x=>`<tr><td>${esc(nombre(x.id))}</td><td>${kgLabel(x.kg)}</td><td>${x.und||"·"}</td><td>${prom(x.kg,x.kgU)}</td><td>${tKg?(Math.round(x.kg/tKg*1000)/10).toLocaleString("es-AR")+"%":"·"}</td><td>${x.dias.size}</td><td style="text-align:left;width:26%"><i class="prodBar" style="width:${Math.round(x.kg/maxKg*100)}%"></i></td></tr>`).join("")}
+        <tr class="totalFila"><td><b>Total</b></td><td><b>${kgLabel(tKg)}</b></td><td><b>${tUnd}</b></td><td><b>${prom(tKg,tKgU)}</b></td><td><b>100%</b></td><td><b>${dias}</b></td><td></td></tr>
+      </tbody></table></div>`;
+    };
+    const resumen=S.prodVista==="resumen";
+    const gruposR=resumen?GRUPO_PRODUCTO_ORDEN.map(g=>{ const gf=filas.filter(f=>grupoProductoDe(S.saboresPorId[f.id]||{tipo:"v"})===g); return gf.length?resumenGrupo(g,gf):"" }).join(""):"";
+    const selProd=`<div class="noPrint" style="display:flex;gap:8px;justify-content:center;margin:0 0 10px"><button type="button" class="chip" data-prod-vista="dia" aria-pressed="${!total&&!resumen}">Por día</button><button type="button" class="chip" data-prod-vista="total" aria-pressed="${total&&!resumen}">Total del período</button><button type="button" class="chip" data-prod-vista="resumen" aria-pressed="${resumen}">Resumen</button></div>`;
+    tabla = selProd+(resumen&&gruposR?gruposR:grupos || `<div class="empty">Sin producción en este período.</div>`);
   } else {
     tituloTabla = S.categoriaHist==="vasquetas" ? "Salidas — Vasquetas" : S.categoriaHist==="icepops" ? "Salidas — Icepops" : S.categoriaHist==="chocolateria" ? "Salidas — Chocolatería" : S.categoriaHist==="pasteleria" ? "Salidas — Pastelería" : S.categoriaHist==="bolleria" ? "Salidas — Bollería" : "Salidas por sabor (todas las categorías)";
     const sem={}, kgSab={};
