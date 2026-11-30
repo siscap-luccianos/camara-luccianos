@@ -7315,13 +7315,13 @@ function histView(){
       for(const f of gf){ const x=por[f.id]=por[f.id]||{id:f.id,kg:0,und:0,kgU:0,dias:new Set()}; x.kg+=f.kg; x.und+=f.und; if(f.kg>0) x.kgU+=f.und; x.dias.add(dj(f)) }
       const arr=Object.values(por).sort((a,b)=>b.kg-a.kg||b.und-a.und);
       const tKg=arr.reduce((a,x)=>a+x.kg,0), tUnd=arr.reduce((a,x)=>a+x.und,0), tKgU=arr.reduce((a,x)=>a+x.kgU,0), dias=new Set(gf.map(dj)).size, maxKg=Math.max(1,...arr.map(x=>x.kg));
-      const prom=(k,u)=>u?(k/u).toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2}):"·";
-      const cards=[["Kilos producidos",kgLabel(tKg)],[UL,tUnd],[vas?"Kg por vasqueta":"Kg por unidad",prom(tKg,tKgU)],["Sabores",arr.length],["Días con producción",dias]];
+      const k1=n=>n.toLocaleString("es-AR",{minimumFractionDigits:1,maximumFractionDigits:1}); const prom=(k,u)=>u?(k/u).toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2}):"·";
+      const cards=[["Kilos producidos",k1(tKg)],[UL,tUnd],[vas?"Kg por vasqueta":"Kg por unidad",prom(tKg,tKgU)],["Sabores",arr.length],["Días con producción",dias]];
       return `<p class="sec" style="margin:16px 0 6px;font-size:.88rem">${esc(GRUPO_PRODUCTO_LABEL[g])}</p>
       <div class="prodKpis">${cards.map(([l,v])=>`<div><small>${l}</small><b>${v}</b></div>`).join("")}</div>
       <div class="tbl prodRes"><table><thead><tr><th>Sabor</th><th>Kilos</th><th>${U}</th><th>Kg/${vas?"vasq.":"unid."}</th><th>% kilos</th><th>Días</th><th></th></tr></thead><tbody>
-        ${arr.map(x=>`<tr><td>${esc(nombre(x.id))}</td><td>${kgLabel(x.kg)}</td><td>${x.und||"·"}</td><td>${prom(x.kg,x.kgU)}</td><td>${tKg?(Math.round(x.kg/tKg*1000)/10).toLocaleString("es-AR")+"%":"·"}</td><td>${x.dias.size}</td><td style="text-align:left;width:26%"><i class="prodBar" style="width:${Math.round(x.kg/maxKg*100)}%"></i></td></tr>`).join("")}
-        <tr class="totalFila"><td><b>Total</b></td><td><b>${kgLabel(tKg)}</b></td><td><b>${tUnd}</b></td><td><b>${prom(tKg,tKgU)}</b></td><td><b>100%</b></td><td><b>${dias}</b></td><td></td></tr>
+        ${arr.map(x=>`<tr><td>${esc(nombre(x.id))}</td><td>${k1(x.kg)}</td><td>${x.und||"·"}</td><td>${prom(x.kg,x.kgU)}</td><td>${tKg?k1(x.kg/tKg*100)+"%":"·"}</td><td>${x.dias.size}</td><td style="text-align:left;width:26%"><i class="prodBar" style="width:${Math.round(x.kg/maxKg*100)}%"></i></td></tr>`).join("")}
+        <tr class="totalFila"><td><b>Total</b></td><td><b>${k1(tKg)}</b></td><td><b>${tUnd}</b></td><td><b>${prom(tKg,tKgU)}</b></td><td><b>100%</b></td><td><b>${dias}</b></td><td></td></tr>
       </tbody></table></div>`;
     };
     const resumen=S.prodVista==="resumen";
