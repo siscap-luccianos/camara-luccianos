@@ -1998,7 +1998,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.237.0";
+const FRONTEND_VERSION = "1.237.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -7356,7 +7356,7 @@ function histView(){
     .map(([v,l,n])=>`<button type="button" class="chip" data-tipo-hist="${v}" aria-pressed="${S.tipoHist===v}">${l} · ${n}</button>`).join("");
   const regsLista=S.tipoHist==="todos" ? regsCategoria : S.tipoHist==="anulados" ? regsCategoria.filter(r=>r.anulado) : regsCategoria.filter(r=>tipoMovHist(r)===S.tipoHist);
   const lista=listaMovimientosDiaHTML(regsLista.slice(0,150));
-  return `${informeCabHTML({etiqueta:"Informe de historial", titulo:tituloTabla, sub:(S.local||"")+" | "+rango.label, lineaHTML:`Generado el <span class="rlvFechaPrint">${esc(fechaHoraRelevamiento())}</span>`})}
+  return `${informeCabHTML({etiqueta:"Informe de historial", titulo:tituloTabla, sub:(S.local||"")+" | "+rango.label, lineaHTML:S.categoriaHist==="produccion"?`${esc(rango.label)} · Unificado por sabor (kilos y unidades) · Fuente: LogiStock, historial de producción · generado el <span class="rlvFechaPrint">${esc(fechaHoraRelevamiento())}</span>`:`Generado el <span class="rlvFechaPrint">${esc(fechaHoraRelevamiento())}</span>`})}
   ${informePieHTML(tituloTabla+" · "+(S.local||""))}
   <div class="tools noPrint" style="justify-content:center"><button type="button" class="btn ghost" id="exportarHist">🖨 Exportar</button></div>
   <div class="tabsCat noPrint" role="tablist">${tabsCategoria}</div>
