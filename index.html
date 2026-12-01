@@ -1875,7 +1875,7 @@ body.invBlur .invProt>*:not(.invMarca){filter:blur(16px)}
 .cgSelTodos{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.ctlSel small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.1em;color:var(--muted);margin-bottom:6px}.ctlSel{margin-bottom:12px}
 .ctlFranja{display:flex;gap:18px;align-items:center;flex-wrap:wrap;border-radius:20px;background:#2A201A;color:#F8F1E6;padding:16px 22px;margin:0 0 12px}
 .ctlTot{text-align:center}.ctlTot small{display:block;font-size:.68rem;letter-spacing:.1em;color:#E7DAC6}.ctlTot b{font-family:var(--display);font-size:2rem}.ctlTot span{display:block;font-size:.78rem;color:#E7DAC6}
-.ctlKpis{flex:1;display:flex;gap:8px;min-width:280px}.ctlKpi{flex:1;border-radius:14px;background:#3E342C;padding:8px 6px;text-align:center}.ctlKpi small{display:block;font-size:.64rem;letter-spacing:.08em;color:#C9A961;font-weight:800}.ctlKpi b{font-family:var(--display);font-size:1.15rem;font-weight:600}.ctlKpi i{display:block;font-size:.68rem;font-style:normal;opacity:.8}
+.ctlKpis{flex:1;display:flex;gap:8px;min-width:280px}.ctlKpi{flex:1;border-radius:14px;background:#3E342C;padding:8px 6px;text-align:center}.ctlKpi small{display:block;font-size:.64rem;letter-spacing:.08em;color:#C9A961;font-weight:800}.ctlKpi b{font-family:var(--display);font-size:1.15rem;font-weight:600}.ctlKpiBtn{all:unset;cursor:pointer;box-sizing:border-box;flex:1;border-radius:14px;background:#3E342C;border:2px solid #C9A961;padding:8px 6px;text-align:center;color:#F8F1E6}.ctlKpiBtn small{display:block;font-size:.64rem;letter-spacing:.08em;color:#C9A961;font-weight:800}.ctlKpiBtn b{font-family:var(--display);font-size:1.15rem;font-weight:600}.ctlKpiBtn i{display:block;font-size:.68rem;font-style:normal;opacity:.85}.ctlKpi i{display:block;font-size:.68rem;font-style:normal;opacity:.8}
 .ctlKpi.dif.ok{background:#E3EFE0;color:#2F5A2A}.ctlKpi.dif.warn{background:#FFF1CC;color:#8A5A00}.ctlKpi.dif.bad{background:#FDE8E6;color:#B42318}.ctlKpi.dif small{color:inherit}
 .ctlRubro{border:1px solid var(--line);border-radius:20px;background:var(--surface);padding:14px 18px;margin:0 0 10px}
 .ctlRubroTit{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.ctlRubroTit b{font-family:var(--display);font-size:1.15rem}
@@ -2016,7 +2016,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.239.2";
+const FRONTEND_VERSION = "1.240.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4247,9 +4247,9 @@ function ctlDetalleHTML(){
   const chips=D.conteos.map(x=>`<button type="button" class="chip" data-ctl-sel="${esc(x.id)}" aria-pressed="${String(x.id)===String(c.id)}">${x.fijo?"🔒 ":((x.desbloqueado_hasta||0)>Date.now()?"🔓 ":"")}${CTL_TIPO[x.tipo]||x.tipo}${x.rubro?" · "+esc(rubroNombreConteo(x.rubro)):""} · ${ctlFecha(x.ts)}</button>`).join("");
   const ult=t=>{ const l=D.conteos.filter(x=>x.tipo===t); return l.length?l[l.length-1]:null };
   const ini=D.conteos.filter(x=>x.tipo!=="parcial")[0]||null, par=ult("parcial"), cie=ult("final");
-  const bloque=(tit,x)=>`<div class="ctlKpi"><small>${tit}</small><b>${x?ctlKg(x.camKg)+" kg":"—"}</b>${x?`<i>${ctlFecha(x.ts)}</i>`:""}</div>`;
+  const bloque=(tit,x)=>tit==="INICIAL"&&x?`<button type="button" class="ctlKpi ctlKpiBtn" data-ctl-desg aria-expanded="${!!C.verDesg}"><small>${tit}</small><b>${ctlKg(x.camKg)} kg</b><i>${ctlFecha(x.ts)} · ${C.verDesg?"ocultar desglose":"tocá para ver el desglose"}</i></button>`:`<div class="ctlKpi"><small>${tit}</small><b>${x?ctlKg(x.camKg)+" kg":"—"}</b>${x?`<i>${ctlFecha(x.ts)}</i>`:""}</div>`;
   const totKg=Math.round((c.camKg+c.locKg)*100)/100, totU=c.camU+c.locU;
-  const franja=`<div class="ctlFranja"><div class="ctlTot"><small>HELADO EN EL LOCAL</small><b>${ctlKg(totKg)} kg</b><span>Cámara ${ctlKg(c.camKg)} kg + local ${ctlKg(c.locKg)} kg</span>${totU?`<span>Otros rubros: ${Math.round(totU).toLocaleString("es-AR")} u.</span>`:""}</div>
+  const franja=`<div class="ctlFranja">
     <div class="ctlKpis">${bloque("INICIAL",ini)}${bloque("PARCIAL",par)}${bloque("CIERRE",cie)}<div class="ctlKpi dif ${esCmp?ctlSem(D.dif.kg,D.dif.pctKg):""}"><small>DIFERENCIA</small><b>${esCmp?(D.dif.kg<0?"−":D.dif.kg>0?"+":"")+ctlKg(Math.abs(D.dif.kg))+" kg":"—"}</b>${esCmp&&D.dif.pctKg!==null?`<i>${D.dif.pctKg<0?"−":"+"}${String(Math.abs(D.dif.pctKg)).replace(".",",")} % del inicial</i>`:""}</div></div></div>`;
   const grp=D.grupos.slice().sort((a,b)=>(GRUPO_PRODUCTO_ORDEN.indexOf(a.g)+1||99)-(GRUPO_PRODUCTO_ORDEN.indexOf(b.g)+1||99));
   const sgn=(v,kg,sig)=>!v?"—":sig+ctlV(v,kg);
@@ -4285,8 +4285,8 @@ function ctlDetalleHTML(){
     <div class="noPrint ctlSel"><small>ELEGÍ UN CONTEO YA CARGADO (no pide nada nuevo)</small><div class="invPills">${chips}</div></div>
     ${franja}
     ${esCmp?ctlCuentaHTML(D,c,base):""}
-    <p class="sec noPrint" style="margin:14px 0 8px">Resumen del conteo</p>
-    ${cuerpo}
+    ${C.verDesg?`<p class="sec noPrint" style="margin:14px 0 8px">Desglose del conteo inicial</p>
+    ${cuerpo}`:""}
     <div class="ctlPedir noPrint">${pedir}</div>
     <div class="ctlNota">La diferencia se mide sobre el <b>total</b> (cámara + local) y siempre contra el <b>inicial</b>: Inicial + Ingresos − Salidas − Merma = Esperado. La <b>merma</b> incluye el desperdicio de cualquier rubro y la merma en kilos que cargan los responsables; una diferencia que nadie explica sigue siendo merma sin registrar.</div>
     <div class="ctlPrint">${informeCabHTML({etiqueta:"Informe de control",titulo:"Total del local",sub:C.det,lineaHTML:esc(tipoTxt)+" · "+esc(ctlFechaHora(c.ts))})}${informePieHTML("Control de stock · "+C.det)}</div>
@@ -4470,6 +4470,7 @@ function controlClick(t){
   if(t.dataset.ctlComo!==undefined){ abrirAyuda("control"); return true }
   if(t.dataset.ctlMov){ C.verMov=C.verMov||{}; C.verMov[t.dataset.ctlMov]=!C.verMov[t.dataset.ctlMov]; renderApp(); return true }
   if(t.dataset.ctlVista){ C.vista=t.dataset.ctlVista; renderApp(); return true }
+  if(t.dataset.ctlDesg!==undefined){ C.verDesg=!C.verDesg; renderApp(); return true }
   if(t.dataset.ctlVerg){ C.verG=C.verG||{}; C.verG[t.dataset.ctlVerg]=!C.verG[t.dataset.ctlVerg]; renderApp(); return true }
   if(t.dataset.ctlPedir){ const l=t.dataset.ctlPedir; (async()=>{ const r=await api("pedirConteoParcial",{local:l}); toast(r&&r.ok?"Pedido enviado: el responsable de "+l+" lo ve al entrar":(r&&/desconocida/i.test(r.error||""))?"Falta actualizar el servidor (Code.gs).":(r&&r.error)||"No se pudo pedir."); ctlRefrescar() })(); return true }
   if(t.dataset.ctlPedirfinal){ const l=t.dataset.ctlPedirfinal; if(!confirm("¿Pedir el conteo de CIERRE de "+l+"? Es el cierre del mes: deja el stock de la cámara igual a lo contado, queda bloqueado y pasa a ser el conteo inicial del mes que viene.")) return true; (async()=>{ const r=await api("pedirConteoFinal",{local:l}); toast(r&&r.ok?"Pedido de cierre enviado: el responsable de "+l+" lo ve al entrar":(r&&/desconocida/i.test(r.error||""))?"Falta actualizar el servidor (Code.gs).":(r&&r.error)||"No se pudo pedir."); ctlRefrescar() })(); return true }
@@ -5847,7 +5848,7 @@ function lectorRemitoView(){
   ${lr.remitos.length?`<p class="lede" style="margin:8px 0 0;color:var(--muted)">N° de remito detectado: <b style="color:var(--ink)">${esc(lr.remitos.join(" + "))}</b></p>`:""}
   ${bultosCmp}
   ${gruposItems.map(g=>`<p class="sec" style="margin-top:14px">${esc(g.label)}${g.label==="Sin identificar"?` (${g.indices.length})`:""}</p><div class="rows">${g.indices.map(i=>fila(lr.items[i],i)).join("")}</div>`).join("")}
-  <input type="file" accept="image/*" id="inputRemitoFoto" style="display:none">
+  <input type="file" accept="image/*" id="inputRemitoFoto" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
   <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
     <button class="btn ghost" type="button" id="remitoCancelar">Cancelar</button>
     <button class="btn ghost" type="button" id="remitoAgregarPagina">+ Agregar otra página</button>
@@ -6020,7 +6021,7 @@ function gridIngreso(st){
     <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h3l1-2h8l1 2h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z" stroke="#7A3E1D" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" stroke="#7A3E1D" stroke-width="2"/></svg></span>
     <span class="tx"><b>Leer remito con una foto</b><span>Carga automática desde la cámara</span></span>
   </button>
-  <input type="file" accept="image/*" id="inputRemitoFoto" style="display:none">
+  <input type="file" accept="image/*" id="inputRemitoFoto" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
   <p style="margin:8px 0 10px;color:var(--muted);font-size:.78rem;line-height:1.4">Si no es un remito de proveedor (ej. llegó de otro local, de un foodtruck o de un evento), escribí ahí mismo de dónde viene en vez de un número.</p>`:""}
   <p class="sec">Cantidad que entra de cada sabor</p>
   ${list.length?`<div class="rows">${list.map(row).join("")}</div>`:`<div class="empty">Ningún sabor coincide con la búsqueda.</div>`}`;
@@ -6176,7 +6177,7 @@ function conteoInicialHubHTML(){
   const quien=ts=>ini&&ts&&!(S.camaraBloqueada&&!S.inicialMes)?`<span class="htWho">Contada el ${fch(ts)}${ini.emp?" por "+esc(ini.emp):""}</span>`:"";
   const tile=(hecho,cerrado,id,tit,icono,pend,v,paso,desc,verbo,ts,espera)=>{
     const chip=cerrado?"Hecho · 🔒":hecho?"✓ Hecho":pend;
-    const accion=cerrado?`<span class="htAcc off">Cerrado: lo desbloquea supervisión</span>`:espera?`<span class="htAcc off">Primero contá la cámara</span>`:`<span class="htAcc${hecho?" ghost":""}">${hecho?"Repetir (práctica)":verbo}</span>`;
+    const accion=cerrado?`<span class="htAcc off">Cerrado: lo desbloquea supervisión</span>`:espera?`<span class="htAcc off">Primero contá la cámara</span>`:`<span class="htAcc${hecho?" ghost":""}">${hecho?"Volver a contar":verbo}</span>`;
     const cuerpo=`<span class="htTop"><span class="htIco">${ic(icono)}</span><span class="htChip ${hecho?"ok":"warn"}">${chip}</span></span><span class="htTx"><small>${paso}</small><b>${tit}</b><em class="htDesc">${desc}</em></span>${hecho?kg(v)+quien(ts):""}${accion}`;
     return (cerrado||espera)?`<div class="hubTile stkOff${espera?" espera":""}" aria-disabled="true">${cuerpo}</div>`:`<button type="button" class="hubTile" id="${id}" aria-label="${verbo}">${cuerpo}</button>`;
   };
@@ -6443,10 +6444,17 @@ function conteoRevisarView(){
 function cwPesos(id){ S.conteoPesos=S.conteoPesos||{}; return S.conteoPesos[id]||[] }
 function cwSuma(id){ return Math.round(cwPesos(id).reduce((a,x)=>a+(+x||0),0)*100)/100 }
 function cwCuenta(id){ return cwPesos(id).filter(x=>x!==""&&+x>0).length }
+/** Reparte un total de kilos entre n vasquetas (peso parejo; la última lleva el resto para que la suma dé exacto). */
+function distribuirKg(kg,n){ n=Math.max(0,Math.floor(+n||0)); kg=+kg||0; if(!n||kg<=0) return []; const h=Math.round(kg/n*100)/100, w=Array(n).fill(h); w[n-1]=Math.round((kg-h*(n-1))*100)/100; return w }
+const MODO_TOTAL_LNK='cursor:pointer;background:none;border:0;padding:6px 2px;color:var(--accent);font-weight:700;font-size:.8rem;text-decoration:underline';
+function cwTotalHTML(s,pref,attrK,attrN,attrM,kg,n){
+  return `<div class="cwTotalBox" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;width:100%;margin-top:8px"><label style="display:flex;flex-direction:column;gap:3px;font-size:.72rem;font-weight:700;color:var(--muted)">Kilos totales<input type="text" inputmode="decimal" autocomplete="off" class="invW" style="width:110px" ${attrK}="${s.id}" value="${kg?esc(String(kg).replace(".",",")):""}" placeholder="kg" aria-label="Kilos totales de ${esc(s.nombre)}"></label><label style="display:flex;flex-direction:column;gap:3px;font-size:.72rem;font-weight:700;color:var(--muted)">Vasquetas<input type="text" inputmode="numeric" autocomplete="off" class="invW" style="width:90px" ${attrN}="${s.id}" value="${n||""}" placeholder="cant." aria-label="Cantidad de vasquetas de ${esc(s.nombre)}"></label><button type="button" style="${MODO_TOTAL_LNK}" ${attrM}="${s.id}|pesar">Pesar de a una</button></div>`;
+}
 function cwPillsHTML(s){
+  if((S.cwModo||{})[s.id]==="total") return cwTotalHTML(s,"","data-cwtk","data-cwtn","data-cwmodo",cwSuma(s.id),cwCuenta(s.id));
   const w=cwPesos(s.id), n=Math.max(3,w.length);
   const pills=Array.from({length:n},(_,i)=>`<input type="text" inputmode="decimal" autocomplete="off" class="invW" data-cw="${s.id}|${i}" value="${w[i]!==undefined&&w[i]!==""?esc(String(w[i]).replace(".",",")):""}" placeholder="kg" aria-label="Peso de la vasqueta ${i+1} de ${esc(s.nombre)}">`).join("");
-  return `<div class="cwPills invPillsW">${pills}<button type="button" class="p" data-cwmas="${s.id}" aria-label="Agregar otra vasqueta" title="Otra vasqueta">+</button></div>`;
+  return `<div class="cwPills invPillsW">${pills}<button type="button" class="p" data-cwmas="${s.id}" aria-label="Agregar otra vasqueta" title="Otra vasqueta">+</button></div><button type="button" style="${MODO_TOTAL_LNK}" data-cwmodo="${s.id}|total">Cargar total de kilos y cantidad</button>`;
 }
 /** Pasa lo cargado en las casillas al conteo de siempre: cantidad = vasquetas pesadas, kilos = la suma. */
 function cwSincronizar(id){
@@ -6625,7 +6633,7 @@ function invContarHTML(){
       return `<div class="row invRow invWrow${t?"":" sin"}" data-inv-row="${s.id}">${plateHTML(s.id)}
       <div class="nm">${esc(s.nombre)}${metaCam}${I.pedidoId?ceTagHTML(s.id):""}</div>
       <div class="invStep invWs"><div class="invTotW"><small>Total</small><b data-inv-tot="${s.id}">${t?invFmtNum(s,v)+" kg":"–"}</b></div>${t?`<button type="button" class="r" data-inv-reset="${s.id}" aria-label="Deshacer lo cargado de ${esc(s.nombre)}" title="Deshacer">↺</button>`:""}</div>
-      <div class="invPillsW">${cajas}<button type="button" class="p" data-inv-wmas="${s.id}" aria-label="Agregar otra casilla" title="Otra vasqueta">+</button></div></div>`;
+      ${(I.modoTotal||{})[s.id]==="total"?cwTotalHTML(s,"","data-invtk","data-invtn","data-invmodo",Math.round(w.reduce((a,x)=>a+(+x||0),0)*100)/100,w.filter(x=>x!==""&&+x>0).length):`<div class="invPillsW">${cajas}<button type="button" class="p" data-inv-wmas="${s.id}" aria-label="Agregar otra casilla" title="Otra vasqueta">+</button></div><button type="button" style="${MODO_TOTAL_LNK}" data-invmodo="${s.id}|total">Cargar total de kilos y cantidad</button>`}</div>`;
     }
     return `<div class="row invRow${t?"":" sin"}" data-inv-row="${s.id}">${plateHTML(s.id)}
       <div class="nm">${esc(s.nombre)}${metaCam}</div>
@@ -6923,6 +6931,7 @@ function invClick(t){
     const cur=invNum(s,input?input.value:I.items[id]), paso=invEsKg(s)?0.5:1, sig=Math.max(0,Math.round((cur+(t.dataset.invInc?paso:-paso))*100)/100);
     if(input) input.value=String(sig).replace(".",",");
     invPonerValor(id,sig,input); return true }
+  if(t.dataset.invmodo){ const [mid,mm]=t.dataset.invmodo.split("|"); S.inv.modoTotal=S.inv.modoTotal||{}; S.inv.modoTotal[mid]=mm; renderApp(); return true }
   if(t.dataset.invWmas){ const id=t.dataset.invWmas; const w=(I.pesos[id]=I.pesos[id]||[]); while(w.length<3) w.push(""); w.push(""); invGuardarBorrador(); renderApp(); setTimeout(()=>{ const c=document.querySelectorAll(`[data-inv-w^="${id}:"]`); const u=c[c.length-1]; if(u) u.focus() },30); return true }
   if(t.dataset.invReset){
     const id=t.dataset.invReset, input=document.querySelector(`[data-inv-in="${id}"]`);
@@ -6940,6 +6949,18 @@ document.addEventListener("input", e=>{
     el.value=el.value.replace(invEsKg(s)?/[^\d.,]/g:/[^\d]/g,"");
     if(el.value==="" && !S.inv.tocado[el.dataset.invIn]) return;   // solo letras: no cuenta como haber contado
     invPonerValor(el.dataset.invIn, invNum(s,el.value), el);
+  }
+  if(el.dataset.invtk!==undefined || el.dataset.invtn!==undefined){
+    const id=el.dataset.invtk!==undefined?el.dataset.invtk:el.dataset.invtn, s=S.saboresPorId[id]; if(!s) return;
+    if(S.inv.pedidoId && ceMano(id)){ const tg=el.closest(".row"), tag=tg&&tg.querySelector(".cEscTag"); if(tag) tag.remove() }
+    if(el.dataset.invtk!==undefined) el.value=el.value.replace(/[^\d.,]/g,""); else el.value=el.value.replace(/[^\d]/g,"");
+    const kEl=document.querySelector(`[data-invtk="${id}"]`), nEl=document.querySelector(`[data-invtn="${id}"]`);
+    const kg=invNum(s,(kEl&&kEl.value)||"")||0, n=parseInt(nEl&&nEl.value,10)||0, I=S.inv;
+    I.pesos[id]=distribuirKg(kg,n);
+    const suma=Math.round(I.pesos[id].reduce((a,x)=>a+(+x||0),0)*100)/100;
+    if(!suma && !I.tocado[id]) return;
+    const tot=document.querySelector(`[data-inv-tot="${id}"]`); if(tot) tot.textContent=invFmtNum(s,suma)+" kg";
+    invPonerValor(id,suma,null); return;
   }
   if(el.dataset.invW!==undefined){
     const [id,ix]=el.dataset.invW.split(":"), s=S.saboresPorId[id]; if(!s) return;
@@ -9050,6 +9071,7 @@ document.addEventListener("click", async e=>{
     inp.value=esGel(id)?kgStrDeG(Math.max(0,gDeKgStr(inp.value)+(t.dataset.cinc?1:-1)*GEL_CAJA)):Math.max(0,(parseInt(inp.value,10)||0)+(t.dataset.cinc?1:-1)); inp.dispatchEvent(new Event("input",{bubbles:true})); return;
   }
   if(t.id==="aplicarAbrir"){ S.conteoAplicarAbierto=!S.conteoAplicarAbierto; renderApp(); return }
+  if(t.dataset.cwmodo){ const [mid,mm]=t.dataset.cwmodo.split("|"); S.cwModo=S.cwModo||{}; S.cwModo[mid]=mm; renderApp(); return }
   if(t.dataset.cwmas){ const id=t.dataset.cwmas; S.conteoPesos=S.conteoPesos||{}; const w=(S.conteoPesos[id]=S.conteoPesos[id]||[]); while(w.length<3) w.push(""); w.push(""); renderApp(); setTimeout(()=>{ const c=document.querySelectorAll(`[data-cw^="${id}|"]`); const u=c[c.length-1]; if(u) u.focus() },30); return }
   if(t.dataset.cdeshacer){
     const id=t.dataset.cdeshacer, st=stockMap(); ceMano(id);
@@ -9197,6 +9219,15 @@ document.addEventListener("input", e=>{
   if(e.target.dataset.devcajakg){ const [did,dj]=e.target.dataset.devcajakg.split(":"); (S.devCajaKg[did]=S.devCajaKg[did]||{})[dj]=e.target.value; syncDevolucion(); S.confirm=false; renderBar() }
   if(e.target.dataset.devtip){ const [did,ds]=e.target.dataset.devtip.split(":"); (S.devTip[did]=S.devTip[did]||{})[ds]=e.target.value; syncDevolucion(); S.confirm=false; renderBar() }
   if(e.target.dataset.kc){ S.kilosConteo[e.target.dataset.kc]=e.target.value; S.confirm=false; renderBar() }
+  if(e.target.dataset.cwtk!==undefined || e.target.dataset.cwtn!==undefined){
+    const id=e.target.dataset.cwtk!==undefined?e.target.dataset.cwtk:e.target.dataset.cwtn, sab=S.saboresPorId[id]; if(!sab) return;
+    if(ceMano(id)){ const tg=e.target.closest(".row"), tag=tg&&tg.querySelector(".cEscTag"); if(tag) tag.remove() }
+    if(e.target.dataset.cwtk!==undefined) e.target.value=e.target.value.replace(/[^\d.,]/g,""); else e.target.value=e.target.value.replace(/[^\d]/g,"");
+    const kEl=document.querySelector(`[data-cwtk="${id}"]`), nEl=document.querySelector(`[data-cwtn="${id}"]`);
+    const kg=Math.round((parseFloat(String(kEl&&kEl.value).replace(",","."))||0)*100)/100, n=parseInt(nEl&&nEl.value,10)||0;
+    S.conteoPesos=S.conteoPesos||{}; S.conteoPesos[id]=distribuirKg(kg,n);
+    cwSincronizar(id); return;
+  }
   if(e.target.dataset.cw!==undefined){
     const [id,ix]=e.target.dataset.cw.split("|"), sab=S.saboresPorId[id]; if(!sab) return;
     if(ceMano(id)){ const tg=e.target.closest(".row"), tag=tg&&tg.querySelector(".cEscTag"); if(tag) tag.remove() }
@@ -9217,7 +9248,7 @@ document.addEventListener("change", e=>{
   if(e.target.id==="cmbHacia"){ S.cambio.hacia=e.target.value; renderApp(); return }
   if(e.target.id==="fechaVenta"){ const v=e.target.value; S.fechaVenta = (!v || v===fechaJornadaISO()) ? "" : v; S.confirm=false; renderApp(); return }
   if(e.target.id==="inputRemitoFoto"){
-    const file=e.target.files[0]; e.target.value="";
+    const entrada=e.target, file=entrada.files[0];   // el campo se vacía recién al terminar: en algunos Android, vaciarlo antes deja el archivo en 0 bytes
     if(!file) return;
     const procesar=(dataUrl)=>{
       const base64=dataUrl.split(",")[1];
@@ -9236,7 +9267,7 @@ document.addEventListener("change", e=>{
       renderApp();
       leerRemitoFoto(base64, "image/jpeg");
     };
-    comprimirFotoRemito(file).then(procesar).catch(()=>toast("No pude leer esa foto. Probá con otra o sacála de nuevo."));
+    comprimirFotoRemito(file).then(procesar).catch(()=>toast("No pude leer esa foto. Probá con otra o sacála de nuevo.")).finally(()=>{ try{ entrada.value="" }catch(_){} });
     return;
   }
   if(e.target.dataset.remitoElegir!==undefined){
@@ -10076,6 +10107,8 @@ function ceEsc(){
 function ceValor(id){ return ceInv()? (+S.inv.items[id]||0) : S.conteo[id] }
 function ceSabores(){ return ceInv()? invSabores() : saboresDelConteo() }
 function esVasquetaEsc(s){ return !!s && s.tipo==="v" && grupoProductoDe(s)==="vasquetas" }
+/** Productos que se cuentan en kilos (Crumble y Granella de Pistacchio, tipo k): el rótulo suma sus kilos al conteo. */
+function esKiloEsc(s){ return !!s && s.tipo==="k" }
 function conteoEscActivo(){ return escanerConteoDisponible() && (ceInv() ? S.inv.rubro==="vasquetas" : (!!S.conteo && (!conteoParcialActivo() || S.conteoAlcance==="vasquetas"))) }
 function conteoEscVisible(){ return conteoEscActivo() && (ceInv() || ceEsc().items.length>0 || conteoParcialActivo() || (S.filtroFamilia||"vasquetas")==="vasquetas") }
 function ceItemsDe(id){ return ceEsc().items.filter(x=>String(x.id)===String(id)) }
@@ -10095,7 +10128,10 @@ function rotulosConteoDe(ids){
 }
 function ceAplicarInv(id){
   const I=S.inv, E=ceEsc(), its=ceItemsDe(id);
-  if(its.length){
+  if(its.length && esKiloEsc(S.saboresPorId[id])){
+    if(!E.previo[id]) E.previo[id]={i:I.items[id], w:I.pesos[id]?I.pesos[id].slice():undefined, t:!!I.tocado[id]};
+    I.items[id]=Math.round(its.reduce((a,x)=>a+x.kg,0)*100)/100; I.tocado[id]=true;
+  } else if(its.length){
     if(!E.previo[id]) E.previo[id]={i:I.items[id], w:I.pesos[id]?I.pesos[id].slice():undefined, t:!!I.tocado[id]};
     const w=[]; its.forEach(x=>{ if(x.t==="caja"){ const h=Math.round(x.kg/2*100)/100; for(let i=0;i<x.u;i++) w.push(h) } else w.push(Math.round(x.kg*100)/100) });
     I.pesos[id]=w; I.items[id]=Math.round(w.reduce((a,x)=>a+x,0)*100)/100; I.tocado[id]=true;
@@ -10110,7 +10146,10 @@ function ceAplicarInv(id){
 function ceAplicar(id){
   if(ceInv()) return ceAplicarInv(id);
   const E=ceEsc(), its=ceItemsDe(id);
-  if(its.length){
+  if(its.length && esKiloEsc(S.saboresPorId[id])){
+    if(!E.previo[id]) E.previo[id]={c:S.conteo[id], k:S.kilosConteo[id], t:!!S.conteoTocado[id], w:undefined};
+    S.conteo[id]=Math.round(its.reduce((a,x)=>a+x.kg,0)); S.conteoTocado[id]=true;
+  } else if(its.length){
     if(!E.previo[id]) E.previo[id]={c:S.conteo[id], k:S.kilosConteo[id], t:!!S.conteoTocado[id], w:(S.conteoPesos&&S.conteoPesos[id])?S.conteoPesos[id].slice():undefined};
     if(esVasquetaKilos(id)){ S.conteoPesos=S.conteoPesos||{}; const w=[]; its.forEach(x=>{ if(x.t==="caja"){ const h=Math.round(x.kg/2*100)/100; for(let i=0;i<x.u;i++) w.push(h) } else w.push(Math.round(x.kg*100)/100) }); S.conteoPesos[id]=w }
     S.conteo[id]=its.reduce((a,x)=>a+x.u,0);
@@ -10130,7 +10169,9 @@ function ceQuitar(n){ const E=ceEsc(), i=E.items.findIndex(x=>x.n===n); if(i<0) 
 function ceMano(id){ const E=ceEsc(); if(!E.items.some(x=>String(x.id)===String(id))) return false; E.items=E.items.filter(x=>String(x.id)!==String(id)); delete E.previo[id]; return true }
 function ceTagHTML(id){
   const its=ceItemsDe(id); if(!its.length) return "";
-  const cajas=its.filter(x=>x.t==="caja").length, vasq=its.filter(x=>x.t!=="caja").length, kg=its.reduce((a,x)=>a+x.kg,0);
+  const kg=its.reduce((a,x)=>a+x.kg,0);
+  if(esKiloEsc(S.saboresPorId[id])) return `<div class="cEscTag">📷 Escaneado: ${its.length} ${its.length===1?"rótulo":"rótulos"} · ${fmtKg(kg)} kg <button type="button" data-cesc-mano="${id}">Pasar a mano</button></div>`;
+  const cajas=its.filter(x=>x.t==="caja").length, vasq=its.filter(x=>x.t!=="caja").length;
   const partes=[]; if(cajas) partes.push(cajas+(cajas===1?" caja":" cajas")); if(vasq) partes.push(vasq+(vasq===1?" vasqueta":" vasquetas"));
   return `<div class="cEscTag">📷 Escaneado: ${partes.join(" + ")} · ${fmtKg(kg)} kg <button type="button" data-cesc-mano="${id}">Pasar a mano</button></div>`;
 }
@@ -10200,7 +10241,7 @@ function renderEscanerConteo(){
       const pr=e.pregunta;
       h=`<div class="escPreg"><b>Esta caja pesa ${fmtKg(pr.p.kg)} kg</b> y ${esc(pr.s.nombre)} pesa unos ${fmtKg(+pr.s.peso)} kg por vasqueta. ¿Cuántas vasquetas trae?<div class="mantAcc" style="margin-top:8px"><button type="button" class="btn" data-esc-cajan="2">2 vasquetas</button><button type="button" class="btn ghost" data-esc-cajan="1">1 sola</button><button type="button" class="btn ghost" data-esc-cajan="0">Descartar</button></div></div>`;
     } else if(e.asignar){
-      const as=e.asignar, op=ceSabores().filter(esVasquetaEsc).map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join("");
+      const as=e.asignar, op=ceSabores().filter(x=>esVasquetaEsc(x)||esKiloEsc(x)).map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join("");
       h=`<div class="escPreg"><b>Código ${esc(as.p.codigo)} sin asignar en la planilla</b> (${fmtKg(as.p.kg)} kg · lote ${esc(as.p.lote)}). ¿Qué sabor es?<select id="escAsigSel" style="width:100%;margin-top:8px"><option value="">Elegí el sabor…</option>${op}</select><div class="mantAcc" style="margin-top:8px"><button type="button" class="btn" data-esc-asig-ok>Asignar y sumar</button><button type="button" class="btn ghost" data-esc-asig-no>Descartar</button></div><small style="display:block;margin-top:6px;color:var(--muted)">Vale solo para este conteo. Para que el sistema lo reconozca siempre, cargá el código en Sabores.codigo_fabrica.</small></div>`;
     }
     if(q.dataset.k!==h){ q.dataset.k=h; q.innerHTML=h }
@@ -10235,8 +10276,9 @@ function procesarEscaneoConteo(txt, cam){
 }
 function ceProcesar(p,s){
   const e=S.escaner; if(!e) return;
-  if(!esVasquetaEsc(s)){ e.msg={tipo:"err", t:s.nombre+" no es una vasqueta: contalo a mano."}; pitido(false); renderEscanerConteo(); return }
+  if(!esVasquetaEsc(s) && !esKiloEsc(s)){ e.msg={tipo:"err", t:s.nombre+" no es una vasqueta: contalo a mano."}; pitido(false); renderEscanerConteo(); return }
   if(ceInv() ? !ceSabores().some(x=>String(x.id)===String(s.id)) : (S.conteo[s.id]===undefined || !saboresDelConteo().some(x=>String(x.id)===String(s.id)))){ e.msg={tipo:"err", t:s.nombre+" no está en este conteo."}; pitido(false); renderEscanerConteo(); return }
+  if(esKiloEsc(s)){ ceCommit(p,s,1); return }
   if(p.tipo==="caja"){
     const pr=+s.peso;
     if(pr>0 && Math.abs(p.kg/2-pr)/pr>0.35){ e.pregunta={p,s}; e.msg={tipo:"warn", titulo:"Revisá la caja", t:s.nombre+" · "+fmtKg(p.kg)+" kg en la caja."}; pitido("dup"); renderEscanerConteo(); return }

@@ -18,8 +18,9 @@ const { chromium } = require("playwright");
   ok(/Inicial/.test(txt) && /Parcial/.test(txt) && /Cierre/.test(txt) && !/Debería/i.test(txt), "cada local muestra Inicial · Parcial · Cierre (ya no «Debería»)");
   ok(!/−9,4 %/.test(txt) && !/−18,9 kg/.test(txt), "la fila ya no lleva diferencias ni porcentajes (decidido por Gabi 21/11)");
   ok(!(await page.$("[data-ctl-pedir]")), "en la lista ya no hay «Pedir» (se pide adentro del detalle)");
-  await page.click("button[data-ctl-ver='Local prueba']"); await page.waitForSelector(".ctlFranja"); await page.waitForTimeout(300);
+  await page.click("button[data-ctl-ver='Local prueba']"); await page.waitForSelector(".ctlFranja"); await page.waitForTimeout(300); if (await page.$("[data-ctl-desg]")) { await page.click("[data-ctl-desg]"); await page.waitForTimeout(150) }
   let det = (await page.innerText("#main")).replace(/\s+/g, " ");
+  ok(!/helado en el local/i.test(det) && (await page.$$(".ctlFranja .ctlKpi")).length === 4, "arriba solo quedan las 4 tarjetas (Inicial · Parcial · Cierre · Diferencia), sin «Helado en el local»");
   ok(/Total del local/.test(det) && /Cerrado/.test(det) && /Habilitar reconteo/.test(det), "el detalle es «Total del local», con el estado Cerrado y «Habilitar reconteo»");
   ok(/Cámara/i.test(det) && /local/i.test(det) && /Total/i.test(det) && /Vasquetas/.test(det), "por rubro: cámara + local = total");
   ok(/−18,9 kg/.test(det) && /9,4 % del inicial/.test(det), "la diferencia de la cámara, en kg y en % del inicial");
@@ -49,10 +50,10 @@ const { chromium } = require("playwright");
   ok(/Conteo inicial/i.test(await page.innerText("#main")) && !/9,4 % del inicial/.test(await page.innerText("#main")), "el inicial se ve sin diferencia");
   await page.click("[data-ctl-verg='vasquetas']"); await page.waitForTimeout(200);
   ok(/Banana Split/.test(await page.innerText("#main")), "«Ver sabores» abre los productos del rubro");
-  ok(!(await page.$("[data-ctl-vista]")) && /Resumen del conteo/i.test(await page.innerText("#main")), "ya no hay «Por producto»: queda el título «Resumen del conteo»");
+  ok(!(await page.$("[data-ctl-vista]")) && /Desglose del conteo inicial/i.test(await page.innerText("#main")), "ya no hay «Por producto»: queda el título «Desglose del conteo inicial»");
   ok(!!(await page.$("[data-ctl-pedir='Local prueba']")) && !!(await page.$("[data-ctl-pedirfinal='Local prueba']")), "adentro del detalle están «Pedir parcial» y «Pedir cierre»");
   await page.click("[data-ctl-volver]"); await page.waitForSelector(".cgFilas"); await page.waitForTimeout(300);
-  await page.click("button[data-ctl-ver='Recoleta CABA']"); await page.waitForSelector(".ctlFranja"); await page.waitForTimeout(300);
+  await page.click("button[data-ctl-ver='Recoleta CABA']"); await page.waitForSelector(".ctlFranja"); await page.waitForTimeout(300); if (await page.$("[data-ctl-desg]")) { await page.click("[data-ctl-desg]"); await page.waitForTimeout(150) }
   await page.click("[data-ctl-pedir='Recoleta CABA']"); await page.waitForTimeout(600);
   ok(/Hay una solicitud de parcial sin contar/.test(await page.innerText("#main")) && !!(await page.$("[data-ctl-cancel='Recoleta CABA']")), "pedir parcial deja el pedido y ofrece cancelar");
   await page.click("[data-ctl-cancel='Recoleta CABA']"); await page.waitForTimeout(600);
@@ -62,7 +63,7 @@ const { chromium } = require("playwright");
   await page.click("[data-ctl-pedir='Recoleta CABA']"); await page.waitForTimeout(500);
   await page.click("[data-ctl-volver]"); await page.waitForSelector(".cgFilas"); await page.waitForTimeout(300);
   ok(/Solicitud parcial/.test(await page.innerText("#main")), "la lista muestra «Pedido parcial»");
-  await page.click("button[data-ctl-ver='Local prueba']"); await page.waitForSelector(".ctlFranja"); await page.waitForTimeout(300);
+  await page.click("button[data-ctl-ver='Local prueba']"); await page.waitForSelector(".ctlFranja"); await page.waitForTimeout(300); if (await page.$("[data-ctl-desg]")) { await page.click("[data-ctl-desg]"); await page.waitForTimeout(150) }
   await page.click("[data-ctl-desb]"); await page.waitForSelector("#ctlOv");
   await page.click("[data-ctl-si]"); ok(/motivo/i.test(await page.innerText("#ctlErr")), "pide motivo");
   await page.fill("#ctlMotivo", "Recuento por diferencia"); await page.fill("#ctlPin", "0000"); await page.click("[data-ctl-si]"); await page.waitForTimeout(400);

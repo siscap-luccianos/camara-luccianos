@@ -13,7 +13,7 @@ const { chromium } = require("playwright");
   if (await page.waitForSelector("[data-tecla]", { timeout: 900 }).catch(() => null)) { for (const d of "1234") await page.click('[data-tecla="' + d + '"]'); }
   await page.waitForSelector("header"); await page.waitForTimeout(300);
   await page.click("#tabs [data-t='control']"); await page.waitForSelector("[data-ctl-ver]");
-  await page.click("button[data-ctl-ver='Local prueba']"); await page.waitForSelector(".ctlFranja"); await page.waitForTimeout(400);
+  await page.click("button[data-ctl-ver='Local prueba']"); await page.waitForSelector(".ctlFranja"); await page.waitForTimeout(400); if (await page.$("[data-ctl-desg]")) { await page.click("[data-ctl-desg]"); await page.waitForTimeout(150) }
   const cel = async (rub, col) => page.evaluate(([i, c]) => { const r = document.querySelectorAll(".ctlRubro")[i - 1]; if (!r) return null; const d = [...r.querySelectorAll(".ctlEq > div")].find(x => x.querySelector("small") && x.querySelector("small").textContent.trim() === c); return d ? d.className : null }, [rub, col]);
   ok(/corrY/.test(await cel(1, "INICIAL")), "Vasquetas: INICIAL en amarillo (corregido 1 vez)");
   ok(/corrO/.test(await cel(1, "CONTEO")), "Vasquetas: CONTEO en naranja (corregido 2 veces)");
