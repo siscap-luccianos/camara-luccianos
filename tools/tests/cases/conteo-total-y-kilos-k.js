@@ -25,6 +25,7 @@ const { chromium } = require("playwright");
     const r = await page.evaluate(() => ({ c: S.conteo["4"], k: S.kilosConteo["4"], w: (S.conteoPesos["4"] || []).length }));
     ok(r.c === 12 && r.k === "46,5" && r.w === 12, "12 vasquetas y 46,5 kg: " + JSON.stringify(r));
     ok(/46,5 kg/.test(await page.innerText('[data-cwtot="4"]')), "el total de la tarjeta muestra 46,5 kg");
+    ok(/Promedio: 3,88 kg por vasqueta/.test(await page.innerText('[data-prom="4"]')), "muestra el peso promedio por vasqueta: " + await page.innerText('[data-prom="4"]'));
     await page.click('[data-cwmodo="4|pesar"]'); await page.waitForTimeout(150);
     ok((await page.$$('[data-cw^="4|"]')).length === 12, "al volver a «Pesar de a una» quedan las 12 casillas");
   }
