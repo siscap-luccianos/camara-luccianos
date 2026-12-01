@@ -16,7 +16,7 @@ const { chromium } = require("playwright");
   ok(/id="invBtn"/.test(h), "el Conteo local sigue disponible");
   const h2 = await page.evaluate(() => { S.camaraBloqueada = false; S.conteoBloqueado = false; return conteoInicialHubHTML() });
   ok(/id="conteoBtn"/.test(h2) && !/id="invBtn"/.test(h2) && /Primero contá la cámara/.test(h2), "sin candado ni cámara hecha: la cámara va primero y el local espera");
-  const h3 = await page.evaluate(() => { S.camaraBloqueada = false; S.conteoBloqueado = false; S.inicialMes = { ts: Date.now(), tipo: "inicial", cam: 5, loc: 0, tot: 5, emp: "x", camTs: Date.now() }; const r = conteoInicialHubHTML(); S.inicialMes = null; return r });
+  const h3 = await page.evaluate(() => { S.camaraBloqueada = false; S.conteoBloqueado = false; S.inicialMes = null; S.camaraContada = true; const r = conteoInicialHubHTML(); S.camaraContada = false; return r });
   ok(/id="invBtn"/.test(h3), "con la cámara hecha, el local se habilita");
   console.log("errores:", err.length ? err : "ninguno"); await b.close();
   console.log(fallas || err.length ? "FALLAS " + (fallas + err.length) : "FALLAS 0"); process.exit(fallas || err.length ? 1 : 0);

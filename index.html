@@ -2016,7 +2016,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.240.0";
+const FRONTEND_VERSION = "1.240.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -6167,19 +6167,24 @@ async function cargarConteoBloqueado(){
 function cargarInicialUnaVez(){ if(S._inicialLocal===S.local) return; S._inicialLocal=S.local; S.inicialCargado=false; cargarConteoBloqueado() }
 function mesActualTxt(){ const m=new Date().toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",month:"long"}); return m.charAt(0).toUpperCase()+m.slice(1) }
 function kgTxt(n){ return (Math.round((+n||0)*10)/10).toLocaleString("es-AR",{minimumFractionDigits:1,maximumFractionDigits:1}) }
+/** Un solo camino para el conteo inicial: solo por solicitud de supervisión. Apagado (false) el 01/12/2026 a pedido de Gabi: quien quiera contar puede, sin solicitud. Poner true para exigir la solicitud. */
+const INICIAL_SOLO_SOLICITUD=false;
 function conteoInicialHubHTML(){
   const ic=d=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const ini=S.inicialMes, camOff=!!(S.camaraBloqueada||S.conteoBloqueado), locOff=!!S.conteoBloqueado;
-  const camHecho=camOff||!!ini||!!S.camaraContada, locHecho=locOff||!!ini; // «hecho» = ya guardado; «cerrado 🔒» = además bloqueado (solo desde el 1/12)
+  const ini=S.inicialMes, locOff0=!!S.conteoBloqueado||!!ini;
+  const camOff=!!(S.camaraBloqueada||S.conteoBloqueado||ini), locOff=locOff0;   // un conteo inicial guardado no se repite: queda cerrado 🔒
+  const camHecho=camOff||!!ini||!!S.camaraContada, locHecho=locOff||!!ini; // «hecho» = ya guardado; «cerrado 🔒» = además bloqueado
+  // Un solo camino (Gabi 01/12/2026): el conteo inicial lo pide supervisión desde Control. Sin solicitud, el responsable no lo puede arrancar (admin y supervisor sí).
+  const supM=!!S.empleado&&(S.empleado.rol==="admin"||S.empleado.rol==="supervisor"), solic=!!(S.pedidoConteo&&S.pedidoConteo.tipo==="inicial"), pideSup=INICIAL_SOLO_SOLICITUD&&!supM&&!solic&&!camHecho&&!locHecho;
   const fch=ts=>new Date(ts).toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit"});
   const nota=S.cobertura&&S.conteoBloqueado?`<div class="note" style="margin:0 0 12px"><b>${S.cobertura.tipo==="final"?"Arranca con el cierre del "+fch(S.cobertura.ts):"Este mes ya tiene su conteo inicial ("+fch(S.cobertura.ts)+")"} 🔒</b> Otro conteo: lo pide supervisión.</div>`:(!S.conteoBloqueado?"":"");
   const kg=v=>`<span class="hkg">${v?kgTxt(v):"—"} <small>kg</small></span>`;
   const quien=ts=>ini&&ts&&!(S.camaraBloqueada&&!S.inicialMes)?`<span class="htWho">Contada el ${fch(ts)}${ini.emp?" por "+esc(ini.emp):""}</span>`:"";
   const tile=(hecho,cerrado,id,tit,icono,pend,v,paso,desc,verbo,ts,espera)=>{
     const chip=cerrado?"Hecho · 🔒":hecho?"✓ Hecho":pend;
-    const accion=cerrado?`<span class="htAcc off">Cerrado: lo desbloquea supervisión</span>`:espera?`<span class="htAcc off">Primero contá la cámara</span>`:`<span class="htAcc${hecho?" ghost":""}">${hecho?"Volver a contar":verbo}</span>`;
+    const accion=cerrado?`<span class="htAcc off">Cerrado: lo desbloquea supervisión</span>`:pideSup?`<span class="htAcc off">Lo pide supervisión</span>`:espera?`<span class="htAcc off">Primero contá la cámara</span>`:`<span class="htAcc${hecho?" ghost":""}">${hecho?"Volver a contar":verbo}</span>`;
     const cuerpo=`<span class="htTop"><span class="htIco">${ic(icono)}</span><span class="htChip ${hecho?"ok":"warn"}">${chip}</span></span><span class="htTx"><small>${paso}</small><b>${tit}</b><em class="htDesc">${desc}</em></span>${hecho?kg(v)+quien(ts):""}${accion}`;
-    return (cerrado||espera)?`<div class="hubTile stkOff${espera?" espera":""}" aria-disabled="true">${cuerpo}</div>`:`<button type="button" class="hubTile" id="${id}" aria-label="${verbo}">${cuerpo}</button>`;
+    return (cerrado||espera||pideSup)?`<div class="hubTile stkOff${espera?" espera":""}" aria-disabled="true">${cuerpo}</div>`:`<button type="button" class="hubTile" id="${id}" aria-label="${verbo}">${cuerpo}</button>`;
   };
   const hechos=(camHecho?1:0)+(locHecho?1:0);
   const estado=hechos===2?"Completo":camHecho?"Falta el local":locHecho?"Falta la cámara":"Pendiente";
