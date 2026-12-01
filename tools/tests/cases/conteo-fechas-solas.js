@@ -20,7 +20,7 @@ const { chromium } = require("playwright");
   const sis = lotes.reduce((a, l) => a + l.c, 0);
   console.log("lotes de partida:", JSON.stringify(lotes), "sistema:", sis);
   await page.fill(`[data-c="${id}"]`, String(sis - 3)); await page.dispatchEvent(`[data-c="${id}"]`, "input"); await page.waitForTimeout(300);
-  ok(await page.$(".lotesPanel") === null && await page.$(".lpHead") === null, "al contar chocolatería NO aparece el panel de vencimiento");
+  ok(await page.$(".lotesPanel") !== null, "al tipear la cantidad de chocolatería aparece el panel de vencimiento (opcional)");
   // reglas de lotesTrasConteo
   const r = await page.evaluate(([i, sis]) => ({ igual: lotesTrasConteo(i, sis), menos: lotesTrasConteo(i, sis - 3), mas: lotesTrasConteo(i, sis + 6), todo: lotesTrasConteo(i, 0) }), [id, sis]);
   const suma = a => a.reduce((x, l) => x + l.c, 0);
