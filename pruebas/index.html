@@ -2028,7 +2028,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.240.3";
+const FRONTEND_VERSION = "1.240.4";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -6190,7 +6190,7 @@ function conteoInicialHubHTML(){
   const camOff=!!(S.camaraBloqueada||S.conteoBloqueado||ini), locOff=locOff0;   // un conteo inicial guardado no se repite: queda cerrado 🔒
   const camHecho=camOff||!!ini||!!S.camaraContada, locHecho=locOff||!!ini; // «hecho» = ya guardado; «cerrado 🔒» = además bloqueado
   // Un solo camino (Gabi 01/12/2026): el conteo inicial lo pide supervisión desde Control. Sin solicitud, el responsable no lo puede arrancar (admin y supervisor sí).
-  const supM=!!S.empleado&&(S.empleado.rol==="admin"||S.empleado.rol==="supervisor"), solic=!!(S.pedidoConteo&&S.pedidoConteo.tipo==="inicial"), pideSup=INICIAL_SOLO_SOLICITUD&&!supM&&!solic&&!camHecho&&!locHecho;
+  const supM=!!S.empleado&&(S.empleado.rol==="admin"||S.empleado.rol==="supervisor"), solic=!!(S.pedidoConteo&&S.pedidoConteo.tipo==="inicial"), pideSup=INICIAL_SOLO_SOLICITUD&&S.local!=="Local prueba"&&!solic&&!camHecho&&!locHecho;   // vale también para admin y supervisor dentro de un local: lo piden desde Control (Local prueba queda libre para probar)
   const fch=ts=>new Date(ts).toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit"});
   const nota=S.cobertura&&S.conteoBloqueado?`<div class="note" style="margin:0 0 12px"><b>${S.cobertura.tipo==="final"?"Arranca con el cierre del "+fch(S.cobertura.ts):"Este mes ya tiene su conteo inicial ("+fch(S.cobertura.ts)+")"} 🔒</b> Otro conteo: lo pide supervisión.</div>`:(!S.conteoBloqueado?"":"");
   const kg=v=>`<span class="hkg">${v?kgTxt(v):"—"} <small>kg</small></span>`;
