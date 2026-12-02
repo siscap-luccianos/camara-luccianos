@@ -1,5 +1,5 @@
 // Code.gs 1.128.0: con Locales.kilos_reales=SI los BALDES (tipo "b") van en kilos como las vasquetas (registrar, conteo, conteoParcial,
-// guardarInventario, cambioSabor y el lector de remitos), con límites propios (más de 15 kg por balde = imposible, sin mínimo).
+// y guardarInventario, SOLO en los conteos), con límites propios (más de 15 kg por balde = imposible, sin mínimo).
 // En un local SIN kilos reales no cambia nada.
 const vm=require("vm"),fs=require("fs");
 const sb={console,Date,Math,JSON,String,Number,Array,Object,isFinite,
@@ -32,26 +32,15 @@ ok(run("BACKEND_VERSION")==="1.128.0","BACKEND_VERSION 1.128.0");
 // ---- helpers
 ok(run(`_esBaldeKg(_tagKR(_leerCrudo("Sabores"),true)[1])`)===true && run(`_esBaldeKg(_tagKR(_leerCrudo("Sabores"),false)[1])`)===false,"_tagKR marca los baldes solo con kilos reales");
 ok(run(`_tagKR(_leerCrudo("Sabores"),true)[1]!==_leerCrudo("Sabores")[1] && _leerCrudo("Sabores")[1]._kr===undefined`),"_tagKR copia: no ensucia las filas originales");
-// ---- registrar: ingreso
-r=run(`registrar("b1","ingreso","Con kilos",{"108":3},"R1",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Faltan los kilos totales de: Choco torta/.test(r.error),"ingreso de baldes sin kilos se rechaza: "+r.error);
-r=run(`registrar("b2","ingreso","Con kilos",{"108":3},"R1",emp,"","",undefined,{"108":19.5},{},{})`); ok(r.ok,"ingreso de baldes con kilos pasa: "+JSON.stringify(r).slice(0,100));
-ok(JSON.parse(escritos[escritos.length-1].o.kilos)["108"]===19.5,"guarda Registros.kilos del balde");
-r=run(`registrar("b3","ingreso","Con kilos",{"108":2},"R1",emp,"","",undefined,{"108":31},{},{})`); ok(!r.ok&&/no pueden pesar 31 kg/.test(r.error)&&/baldes/.test(r.error),"2 baldes con 31 kg (15,5 c/u) se rechaza: "+r.error);
-r=run(`registrar("b4","ingreso","Con kilos",{"108":2},"R1",emp,"","",undefined,{"108":30},{},{})`); ok(r.ok,"2 baldes con 30 kg (15 c/u) pasa");
-r=run(`registrar("b5","ingreso","Con kilos",{"108":2},"R1",emp,"","",undefined,{"108":1},{},{})`); ok(r.ok,"sin mínimo: 2 baldes con 1 kg pasa");
+// ---- fuera de los conteos los baldes siguen por unidad (aunque el local tenga kilos reales)
+r=run(`registrar("b1","ingreso","Con kilos",{"108":3},"R1",emp,"","",undefined,{},{},{})`); ok(r.ok,"ingreso de baldes sin kilos pasa (por unidad): "+JSON.stringify(r).slice(0,80));
+r=run(`registrar("b3","ingreso","Con kilos",{"108":2},"R1",emp,"","",undefined,{"108":300},{},{})`); ok(r.ok,"ingreso: no se controlan los kilos de baldes");
+r=run(`registrar("s1","salida","Con kilos",{"108":2},"",emp,"","",undefined,{},{},{})`); ok(r.ok,"salida de baldes sin pesar pasa (por unidad)");
 r=run(`registrar("b6","ingreso","Con kilos",{"4":2},"R1",emp,"","",undefined,{"4":2},{},{})`); ok(!r.ok&&/con 2 kg/.test(r.error),"la vasqueta mantiene su mínimo de 1,5 kg: "+r.error);
 r=run(`registrar("b7","ingreso","Con kilos",{"4":1},"R1",emp,"","",undefined,{"4":13},{},{})`); ok(!r.ok,"la vasqueta mantiene su máximo de 12 kg");
-// ---- registrar: salida
-r=run(`registrar("s1","salida","Con kilos",{"108":2},"",emp,"","",undefined,{},{},{"108":[6.5]})`); ok(!r.ok&&/Falta pesar cada balde de: Choco torta/.test(r.error),"salida de baldes con menos pesos se rechaza: "+r.error);
-r=run(`registrar("s2","salida","Con kilos",{"108":1},"",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Falta pesar/.test(r.error),"salida de balde sin pesos se rechaza");
-r=run(`registrar("s3","salida","Con kilos",{"108":1},"",emp,"","",undefined,{},{},{"108":[16]})`); ok(!r.ok&&/no puede pesar más de 15 kg/.test(r.error),"balde de 16 kg en una salida se rechaza: "+r.error);
-r=run(`registrar("s4","salida","Con kilos",{"108":2},"",emp,"","",undefined,{},{},{"108":[6.5,15]})`); ok(r.ok,"salida con dos baldes pesados pasa: "+JSON.stringify(r).slice(0,100));
-ok(JSON.parse(escritos[escritos.length-1].o.pesos)["108"].join(",")==="6.5,15","guarda los pesos de cada balde");
 r=run(`registrar("s5","salida","Con kilos",{"49":2,"4":1},"",emp,"","",undefined,{},{},{"4":[3.6]})`); ok(r.ok,"icepops no piden peso y la vasqueta sí lo tiene: "+JSON.stringify(r));
-// ---- local sin kilos reales: nada cambia
-r=run(`registrar("n1","ingreso","Sin kilos",{"108":3},"R1",emp,"","",undefined,{},{},{})`); ok(r.ok,"sin kilos reales: ingreso de baldes sin kilos pasa");
-r=run(`registrar("n2","ingreso","Sin kilos",{"108":2},"R1",emp,"","",undefined,{"108":300},{},{})`); ok(r.ok,"sin kilos reales: no se controlan los kilos de los baldes");
-r=run(`registrar("n3","salida","Sin kilos",{"108":2},"",emp,"","",undefined,{},{},{})`); ok(r.ok,"sin kilos reales: salida de baldes sin pesar pasa");
+r=run(`registrar("s6","salida","Con kilos",{"4":1},"",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Falta pesar cada vasqueta de/.test(r.error),"la salida de vasquetas sigue pidiendo peso");
+r=run(`cambioSabor("x3","Con kilos","108","109",1,0,"error",emp)`); ok(r.ok,"cambio de sabor de baldes sigue sin kilos");
 // ---- conteo cámara
 r=run(`conteo("c1","Con kilos",{"108":3},emp,{},{})`); ok(!r.ok&&/Faltan los kilos totales de: Choco torta/.test(r.error),"conteo de baldes sin kilos se rechaza: "+r.error);
 r=run(`conteo("c2","Con kilos",{"108":2},emp,{},{"108":31})`); ok(!r.ok&&/no pueden pesar 31 kg/.test(r.error),"conteo: 2 baldes con 31 kg es imposible: "+r.error);
@@ -67,10 +56,6 @@ r=run(`conteoParcial("p1","Con kilos","baldes",{"108":3},emp,{},{})`); ok(!r.ok&
 r=run(`conteoParcial("p2","Con kilos","baldes",{"108":2},emp,{"108":31},{})`); ok(!r.ok&&/no pueden pesar 31 kg/.test(r.error),"parcial: 31 kg en 2 baldes es imposible: "+r.error);
 r=run(`conteoParcial("p3","Con kilos","baldes",{"108":2},emp,{"108":13},{})`); console.log("   parcial válido:",JSON.stringify(r).slice(0,160));
 r=run(`conteoParcial("p4","Sin kilos","baldes",{"108":2},emp,{},{})`); ok(r.ok||/ya|rubro|hay/i.test(r.error||""),"parcial sin kilos reales no pide kilos: "+JSON.stringify(r).slice(0,120));
-// ---- cambio de sabor
-r=run(`cambioSabor("x1","Con kilos","108","109",1,0,"error de fábrica",emp)`); ok(!r.ok&&/Faltan los kilos/.test(r.error),"cambio balde→balde pide kilos con kilos reales: "+r.error);
-r=run(`cambioSabor("x2","Con kilos","108","109",1,6.2,"error de fábrica",emp)`); ok(r.ok,"cambio balde→balde con kilos pasa: "+JSON.stringify(r).slice(0,100));
-r=run(`cambioSabor("x3","Con kilos","108","49",1,6.2,"error",emp)`); ok(!r.ok,"balde→icepop no se permite con kilos reales: "+r.error);
 // ---- inventario del local
 const inv=(local,items,camara)=>run(`guardarInventario("${local}-${Math.random()}","${local}",${JSON.stringify(items)},${JSON.stringify(camara||{})},emp)`);
 r=inv("Con kilos",{"108":7.5,"109":2.25}); ok(r.ok&&r.inventario.items["108"]===7.5&&r.inventario.items["109"]===2.25,"inventario local: baldes con decimales (kilos) con kilos reales: "+JSON.stringify(r).slice(0,120));
@@ -82,9 +67,7 @@ r=inv("Sin kilos",{"4":2},{"108":{k:21}}); ok(r.ok&&r.inventario.camara["108"].k
 // ---- _invEsKg según el catálogo marcado
 ok(run(`_invEsKg(_tagKR(_leerCrudo("Sabores"),true)[1])`)===true && run(`_invEsKg(_tagKR(_leerCrudo("Sabores"),false)[1])`)===false,"_invEsKg: balde en kilos solo con kilos reales");
 ok(run(`_invEsKg(_leerCrudo("Sabores")[0])`)===true,"_invEsKg: vasqueta siempre en kilos");
-// ---- lector de remitos: kilos del renglón
-r=run(`_kgVasqImposible("",{"108":2},{"108":31},_tagKR(_leerCrudo("Sabores"),true))`); ok(/baldes no pueden pesar/.test(r||""),"_kgVasqImposible: 31 kg en 2 baldes: "+r);
-r=run(`_kgVasqImposible("",{"108":2},{"108":1},_tagKR(_leerCrudo("Sabores"),true))`); ok(r===null,"_kgVasqImposible: sin mínimo para baldes");
-r=run(`_kgVasqImposible("",{"108":2},{"108":31},_tagKR(_leerCrudo("Sabores"),false))`); ok(r===null,"_kgVasqImposible: sin kilos reales no controla baldes");
+// ---- _kgVasqImposible (ingreso) no controla baldes
+r=run(`_kgVasqImposible("",{"108":2},{"108":31},_leerCrudo("Sabores"))`); ok(r===null,"_kgVasqImposible: el ingreso de baldes no se controla");
 console.log(f?"RESULTADO: "+f+" fallo(s)":"RESULTADO: todo OK");
 process.exit(f?1:0);

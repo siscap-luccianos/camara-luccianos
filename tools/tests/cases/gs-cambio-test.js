@@ -34,9 +34,7 @@ r=run(`cambioSabor("x2","Local prueba","4","5",9,8,"Error",emp)`); ok(!r.ok&&/No
 r=run(`cambioSabor("x3","Local prueba","4","4",1,3,"m",emp)`); ok(!r.ok,"mismo sabor se rechaza");
 r=run(`cambioSabor("x4","Local prueba","4","5",1,0,"m",emp)`); ok(!r.ok&&/kilos/i.test(r.error),"con kilos reales exige kilos: "+r.error);
 r=run(`cambioSabor("x5","Local prueba","4","5",1,3.9,"  ",emp)`); ok(!r.ok&&/motivo/i.test(r.error),"exige motivo: "+r.error);
-r=run(`cambioSabor("x6","Local prueba","4","49",1,3.9,"m",emp)`); ok(!r.ok&&/otra vasqueta/.test(r.error),"con kilos reales una vasqueta solo se cambia por otra vasqueta o balde (no por un icepop): "+r.error);
-// (1.128.0) con kilos reales el balde va en kilos como la vasqueta: se puede cambiar por otro balde o vasqueta, con kilos
-r=run(`cambioSabor("x6b","Local prueba","4","110",1,3.9,"m",emp)`); ok(r.ok,"con kilos reales vasqueta ↔ balde se cambia con sus kilos: "+JSON.stringify(r).slice(0,90));
+r=run(`cambioSabor("x6","Local prueba","4","110",1,3.9,"m",emp)`); ok(!r.ok&&/otra vasqueta/.test(r.error),"con kilos reales una vasqueta solo se cambia por otra vasqueta: "+r.error);
 r=run(`cambioSabor("x7","Local prueba","4","117",1,3.9,"m",emp)`); ok(!r.ok&&/chocolater/i.test(r.error),"no aplica a chocolatería: "+r.error);
 r=run(`cambioSabor("x7b","Obelisco CABA","110","172",1,0,"m",emp)`); ok(!r.ok&&/pasteler/i.test(r.error),"no aplica a pastelería: "+r.error);
 r=run(`cambioSabor("x7c","Obelisco CABA","188","110",1,0,"m",emp)`); ok(!r.ok&&/bolle/i.test(r.error),"no aplica a bollería: "+r.error);
