@@ -1434,6 +1434,9 @@ function registrar(clienteId, tipo, local, items, remito, empleado, fotoRemito, 
       const sab = catalogoVenc.filter((x) => String(x.id) === String(id))[0];
       return sab && (_esVasquetaSab(sab) || String(sab.tipo || "") === "b") && (Number(items[id]) || 0) > 0;
     });
+    // Un balde no pesa más de CONTEO_KG_BALDE_MAX (15 kg) por unidad: más es un error de tipeo (también en una devolución o transferencia).
+    const baldePesado = vasquetasK.filter((id) => { const sab = catalogoVenc.filter((x) => String(x.id) === String(id))[0]; return sab && String(sab.tipo || "") === "b" && (pesos2[id] || []).some((x) => x > CONTEO_KG_BALDE_MAX); });
+    if (baldePesado.length) return { ok: false, error: "Un balde no puede pesar más de " + CONTEO_KG_BALDE_MAX + " kg: " + baldePesado.map((id) => nombreVenc[String(id)] || ("Sabor " + id)).join(", ") + "." };
     if (tipo === "salida") {
       const sinPeso = vasquetasK.filter((id) => ((pesos2[id] || []).length) !== (Number(items[id]) || 0));
       if (sinPeso.length) return { ok: false, error: "Falta pesar cada vasqueta o balde de: " + sinPeso.map((id) => nombreVenc[String(id)] || ("Sabor " + id)).join(", ") + "." };
