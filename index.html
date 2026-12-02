@@ -2016,7 +2016,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.241.2";
+const FRONTEND_VERSION = "1.241.3";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4719,7 +4719,7 @@ function pedidoConteoBannerHTML(){
   if(!S.pedidoConteo || !S.empleado || ["encargado","turno","produccion","admin","supervisor"].indexOf(S.empleado.rol)===-1) return "";
   if(S.hubInicial && !S.inv) return ""; // adentro del Conteo inicial no se mezcla con el control que pidió supervisión
   const fin=S.pedidoConteo.tipo==="final", ini=S.pedidoConteo.tipo==="inicial", rub=(!fin&&!ini)?(S.pedidoConteo.rubro||""):"";
-  return `<div class="avisoNovedad" role="note"><span class="avisoIco">🔔</span><div class="avisoTx"><b>${fin?"Solicitud de conteo de cierre del mes":ini?"Solicitud de conteo inicial":rub?"Solicitud de reconteo parcial · "+esc(rubroNombreConteo(rub)):"Solicitud de nuevo conteo parcial"}</b><span>${fin?"Supervisión solicitó el conteo de cierre de este local (cámara + local). Deja el stock igual a lo contado y es el conteo inicial del mes que viene.":ini?"Supervisión solicitó el conteo inicial de este local (cámara + local). Entrá por la tarjeta «Conteo inicial» de Stock: primero la cámara y después el local. Al terminar queda cerrado.":rub?"Supervisión pidió contar solo "+esc(rubroNombreConteo(rub).toLowerCase())+" de este local (cámara + local).":"Supervisión solicitó un conteo de este local (cámara + local)."}</span></div>${ini?"":`<button type="button" class="btn" id="pedidoConteoHacer">Hacer el conteo</button>`}</div>`;
+  return `<div class="avisoNovedad" role="note"><span class="avisoIco">🔔</span><div class="avisoTx"><b>${fin?"Solicitud de conteo de cierre del mes":ini?"Solicitud de conteo inicial":rub?"Solicitud de reconteo parcial · "+esc(rubroNombreConteo(rub)):"Solicitud de nuevo conteo parcial"}</b><span>${fin?"Supervisión solicitó el conteo de cierre de este local (cámara + local). Deja el stock igual a lo contado y es el conteo inicial del mes que viene.":ini?"Supervisión solicitó el conteo inicial de este local (cámara + local). Entrá por la tarjeta «Conteo inicial» de Stock: primero la cámara y después el local. Al terminar queda cerrado. Si te llegó un remito, cargalo después en Ingreso, cuando termines el conteo."+(S.tab==="ingreso"?" <b>Antes de cargar un remito, primero contá y guardá el conteo inicial.</b>":""):rub?"Supervisión pidió contar solo "+esc(rubroNombreConteo(rub).toLowerCase())+" de este local (cámara + local).":"Supervisión solicitó un conteo de este local (cámara + local)."}</span></div>${ini?"":`<button type="button" class="btn" id="pedidoConteoHacer">Hacer el conteo</button>`}</div>`;
 }
 
 function relevarClick(t){
