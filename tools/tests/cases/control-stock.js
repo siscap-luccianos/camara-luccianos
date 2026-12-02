@@ -21,7 +21,7 @@ const { chromium } = require("playwright");
   await page.click("button[data-ctl-ver='Local prueba']"); await page.waitForSelector(".ctlFranja"); await page.waitForTimeout(300); if (await page.$("[data-ctl-desg]")) { await page.click("[data-ctl-desg]"); await page.waitForTimeout(150) }
   let det = (await page.innerText("#main")).replace(/\s+/g, " ");
   ok(!/helado en el local/i.test(det) && (await page.$$(".ctlFranja .ctlKpi")).length === 4, "arriba solo quedan las 4 tarjetas (Inicial · Parcial · Cierre · Diferencia), sin «Helado en el local»");
-  ok(/Total del local/.test(det) && /Cerrado/.test(det) && /Habilitar reconteo/.test(det), "el detalle es «Total del local», con el estado Cerrado y «Habilitar reconteo»");
+  ok(/Total del local/.test(det) && /Cerrado/.test(det) && /Reabrir el conteo inicial/.test(det), "el detalle es «Total del local», con el estado Cerrado y «Reabrir el conteo inicial»");
   ok(/Cámara/i.test(det) && /local/i.test(det) && /Total/i.test(det) && /Vasquetas/.test(det), "por rubro: cámara + local = total");
   ok(/−18,9 kg/.test(det) && /9,4 % del inicial/.test(det), "la diferencia de la cámara, en kg y en % del inicial");
   ok(/Debería haber/.test(det) && /Ingresos · 2/.test(det) && /Salidas · 9/.test(det) && /Anulados en el período · 1/.test(det), "el detalle muestra la cuenta: inicial + ingresos − salidas = debería haber, y los anulados");
@@ -64,7 +64,8 @@ const { chromium } = require("playwright");
   await page.click("[data-ctl-volver]"); await page.waitForSelector(".cgFilas"); await page.waitForTimeout(300);
   ok(/Solicitud parcial/.test(await page.innerText("#main")), "la lista muestra «Pedido parcial»");
   await page.click("button[data-ctl-ver='Local prueba']"); await page.waitForSelector(".ctlFranja"); await page.waitForTimeout(300); if (await page.$("[data-ctl-desg]")) { await page.click("[data-ctl-desg]"); await page.waitForTimeout(150) }
-  await page.click("[data-ctl-desb]"); await page.waitForSelector("#ctlOv");
+  ok(!!(await page.$("[data-ctl-reabrir]")) && !(await page.$("[data-ctl-desb]")), "en un conteo inicial hay «Reabrir» y no «Habilitar reconteo»");
+  await page.evaluate(() => { const C = controlEstado(), D = C.detData; ctlDesbloquear(D.conteo.id, C.det, null, null, { rubros: [] }) }); await page.waitForSelector("#ctlOv");
   await page.click("[data-ctl-si]"); ok(/motivo/i.test(await page.innerText("#ctlErr")), "pide motivo");
   await page.fill("#ctlMotivo", "Recuento por diferencia"); await page.fill("#ctlPin", "0000"); await page.click("[data-ctl-si]"); await page.waitForTimeout(400);
   ok(/incorrecto/i.test(await page.innerText("#ctlErr")), "PIN incorrecto: no desbloquea");

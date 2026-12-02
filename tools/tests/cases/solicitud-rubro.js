@@ -88,18 +88,8 @@ const { chromium } = require("playwright");
   await set({ parcialRubro: "" });
   // un inicial: todo el local o un solo rubro
   await page.click("[data-ctl-sel='7']"); await page.waitForSelector(".ctlAcc");
-  await page.click("[data-ctl-desb='7']"); await page.waitForSelector("#ctlOv [data-hab]");
-  ok(/Todo el local/.test(await page.innerText("#ctlOv")) && /Solo un rubro/.test(await page.innerText("#ctlOv")), "el diálogo ofrece «Todo el local» y «Solo un rubro»");
-  await page.click("#ctlOv [data-hab='rubro']");
-  const hp = await page.$$eval("#ctlOv [data-hab-rubro]", e => e.map(x => x.dataset.habRubro));
-  ok(hp.join() === "vasquetas,icepops", "ofrece los rubros que tiene ese conteo: " + hp.join());
-  await page.fill("#ctlMotivo", "Recontar Icepops"); await page.fill("#ctlPin", "1234");
-  ok(await page.$eval("#ctlOv [data-ctl-si]", e => e.disabled), "sin elegir el rubro no se puede habilitar");
-  await page.click("#ctlOv [data-hab-rubro='icepops']");
-  ok(/Habilitar reconteo de Icepops/.test(await page.innerText("#ctlOv [data-ctl-si]")), "el botón dice «Habilitar reconteo de Icepops»");
-  ok(await page.inputValue("#ctlMotivo") === "Recontar Icepops", "elegir el rubro no borra el motivo escrito");
-  await page.click("#ctlOv [data-ctl-si]"); await page.waitForTimeout(700);
-  ok(/Habilitado solo para Icepops/.test(await page.innerText(".ctlAcc")), "queda «Habilitado solo para Icepops»");
+  // (1.241.1) En un conteo inicial o de cierre ya no está «Habilitar reconteo»: queda solo «Reabrir» (Cámara y Local completos).
+  ok(!!(await page.$("[data-ctl-reabrir]")) && !(await page.$("[data-ctl-desb='7']")), "el inicial ofrece «Reabrir» y no «Habilitar reconteo»");
   // después del reconteo: el resumen dice «Icepops · corregido ×1»
   await set({ corrRubro: true });
   await page.click("[data-ctl-sel='8']"); await page.waitForSelector(".ctlAcc"); await page.click("[data-ctl-sel='7']"); await page.waitForTimeout(500);
