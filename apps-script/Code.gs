@@ -3047,7 +3047,7 @@ function _errorRubroPedido(rubro, tipo, filaLocal) {
 /** (1.110.0) Tipos de solicitud de conteo: «inicial» (stock de arranque), «parcial» (control del mes) y «final» (cierre). */
 function _tipoPedido(t) { t = String(t || ""); return t === "final" ? "final" : t === "inicial" ? "inicial" : "parcial"; }
 const _TXT_TIPO_PEDIDO = { inicial: "inicial", parcial: "parcial", final: "de cierre" };
-function _pedidoPublico(q) { return q ? { id: q.id, local: q.local, ts: Number(q.ts) || 0, por: q.pedido_por || "", estado: q.estado || "", tipo: _tipoPedido(q.tipo), rubro: String(q.rubro || "") } : null; }
+function _pedidoPublico(q) { return q ? { id: q.id, local: q.local, ts: Number(q.ts) || 0, por: q.pedido_por || "", estado: q.estado || "", tipo: _tipoPedido(q.tipo), rubro: String(q.rubro || ""), reabre: String(q.reabre || "") === "SI" } : null; }
 
 function _pedidoPendiente(local) {
   _hojaPedidosConteo();
@@ -3114,7 +3114,7 @@ function reabrirConteoInicial(local, pin, motivo, empleado) {
     const ts = Date.now();
     const r = _escribirCrudo("PedidosConteo", { local: local, ts: ts, pedido_por_id: empleado.id, pedido_por: empleado.nombre, estado: "pendiente", tipo: "inicial", rubro: "", reabre: "SI", motivo: motivo });
     _auditar("reabrir_conteo_inicial", empleado.id, empleado.nombre, local + ": reabrió el conteo inicial (cámara y local completos) (" + motivo + ")");
-    return { ok: true, pedido: _pedidoPublico({ id: r.id, local: local, ts: ts, pedido_por: empleado.nombre, estado: "pendiente", tipo: "inicial", rubro: "" }) };
+    return { ok: true, pedido: _pedidoPublico({ id: r.id, local: local, ts: ts, pedido_por: empleado.nombre, estado: "pendiente", tipo: "inicial", rubro: "", reabre: "SI" }) };
   } finally {
     lock.releaseLock();
   }

@@ -101,7 +101,7 @@ const { chromium } = require("playwright");
 
   // 6) guardar
   await page.click("#invGuardar"); await page.waitForSelector("#invConfOv");
-  ok(/¿Guardar el conteo inicial\?/.test(await page.innerText("#invConfOv")), "antes de guardar pide confirmar el conteo inicial");
+  ok(/¿Vas a terminar y guardar el conteo inicial\?/.test(await page.innerText("#invConfOv")), "antes de guardar pide confirmar el conteo inicial");
   await page.click("[data-inv-conf-no]"); ok(!(await page.$("#invConfOv")) && !!(await page.$("#invGuardar")), "«Seguir revisando» vuelve sin guardar");
   await page.click("#invGuardar"); await page.waitForSelector("#invConfOv"); await page.click("[data-inv-conf-si]"); await page.waitForTimeout(800);
   ok(/Conteo inicial/i.test(await page.innerText(".invBadgeDef")), "queda la etiqueta «Conteo inicial»");

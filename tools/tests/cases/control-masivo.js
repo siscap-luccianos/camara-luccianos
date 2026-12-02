@@ -28,9 +28,9 @@ const { chromium } = require("playwright");
   await page.click("[data-cg-drag='Local prueba'] .cgSub"); await page.waitForSelector(".ctlAcc", { timeout: 5000 }).catch(() => {});
   ok(await page.$(".ctlAcc") !== null, "tocar la fila (no solo el nombre) abre el detalle del local");
   await page.click("[data-ctl-volver]"); await page.waitForSelector("[data-ctl-chk]");
-  // el menú ofrece solo parcial y cierre (el inicial no se solicita desde Control)
+  // el menú ofrece parcial, parcial de un rubro, cierre y (desde 01/12/2026, a pedido de Gabi) conteo inicial
   await page.click(".cgFin [data-ctl-pedir1='Obelisco CABA']"); await page.waitForSelector("[data-tp='parcial']");
-  ok(await page.$$eval("[data-tp]", e => e.map(x => x.querySelector(".ctlOpL").textContent).join("")) === "PPC" && !(await page.$("[data-tp='inicial']")), "el menú ofrece parcial · parcial de un rubro · cierre");
+  ok(await page.$$eval("[data-tp]", e => e.map(x => x.querySelector(".ctlOpL").textContent).join("")) === "PPCI" && !!(await page.$("[data-tp='inicial']")), "el menú ofrece parcial · parcial de un rubro · cierre · conteo inicial");
   await page.click("[data-no]");
   // pedido individual
   await page.click(".cgFin [data-ctl-pedir1='Recoleta CABA']"); await page.click("[data-tp='final']"); await page.click("[data-si]"); await page.waitForTimeout(400);
