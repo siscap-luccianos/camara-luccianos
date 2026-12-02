@@ -42,7 +42,7 @@ r=run(`registrar("b5","ingreso","Con kilos",{"108":2},"R1",emp,"","",undefined,{
 r=run(`registrar("b6","ingreso","Con kilos",{"4":2},"R1",emp,"","",undefined,{"4":2},{},{})`); ok(!r.ok&&/con 2 kg/.test(r.error),"la vasqueta mantiene su mínimo de 1,5 kg: "+r.error);
 r=run(`registrar("b7","ingreso","Con kilos",{"4":1},"R1",emp,"","",undefined,{"4":13},{},{})`); ok(!r.ok,"la vasqueta mantiene su máximo de 12 kg");
 // ---- registrar: salida
-r=run(`registrar("s1","salida","Con kilos",{"108":2},"",emp,"","",undefined,{},{},{"108":[6.5]})`); ok(!r.ok&&/Falta pesar cada vasqueta o balde de: Choco torta/.test(r.error),"salida de baldes con menos pesos se rechaza: "+r.error);
+r=run(`registrar("s1","salida","Con kilos",{"108":2},"",emp,"","",undefined,{},{},{"108":[6.5]})`); ok(!r.ok&&/Falta pesar cada balde de: Choco torta/.test(r.error),"salida de baldes con menos pesos se rechaza: "+r.error);
 r=run(`registrar("s2","salida","Con kilos",{"108":1},"",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Falta pesar/.test(r.error),"salida de balde sin pesos se rechaza");
 r=run(`registrar("s3","salida","Con kilos",{"108":1},"",emp,"","",undefined,{},{},{"108":[16]})`); ok(!r.ok&&/no puede pesar más de 15 kg/.test(r.error),"balde de 16 kg en una salida se rechaza: "+r.error);
 r=run(`registrar("s4","salida","Con kilos",{"108":2},"",emp,"","",undefined,{},{},{"108":[6.5,15]})`); ok(r.ok,"salida con dos baldes pesados pasa: "+JSON.stringify(r).slice(0,100));

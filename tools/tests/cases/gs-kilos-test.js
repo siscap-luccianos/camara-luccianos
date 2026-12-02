@@ -22,7 +22,10 @@ let r;
 r=run(`registrar("c1","ingreso","Local prueba",{"4":4},"R1",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Faltan los kilos totales de: Banana Split/.test(r.error),"ingreso de vasquetas sin kilos se rechaza: "+r.error);
 r=run(`registrar("c2","ingreso","Local prueba",{"4":4},"R1",emp,"","",undefined,{"4":14.57},{},{})`); ok(r.ok,"ingreso con kilos pasa: "+JSON.stringify(r));
 ok(escritos.length&&JSON.parse(escritos[escritos.length-1].kilos)["4"]===14.57,"guarda Registros.kilos");
-r=run(`registrar("c3","ingreso","Local prueba",{"107":16,"49":30,"108":3},"R2",emp,"","",undefined,{},{},{})`); ok(r.ok,"granella (kilos), icepops y baldes no piden kilos: "+JSON.stringify(r));
+r=run(`registrar("c3","ingreso","Local prueba",{"107":16,"49":30},"R2",emp,"","",undefined,{},{},{})`); ok(r.ok,"granella (kilos) e icepops no piden kilos: "+JSON.stringify(r));
+// (1.128.0) los baldes, con kilos reales, van en kilos como las vasquetas (ver gs-baldes-kilos-test.js)
+r=run(`registrar("c3b","ingreso","Local prueba",{"108":3},"R2",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Faltan los kilos totales de: Choco torta/.test(r.error),"los baldes con kilos reales sí piden kilos: "+r.error);
+r=run(`registrar("c3c","ingreso","Local prueba",{"108":3},"R2",emp,"","",undefined,{"108":19.5},{},{})`); ok(r.ok,"balde con kilos pasa");
 r=run(`registrar("c4","ingreso","Obelisco CABA",{"4":4},"R3",emp,"","",undefined,{},{},{})`); ok(r.ok,"local sin kilos_reales no cambia");
 r=run(`registrar("c5","salida","Local prueba",{"4":2},"",emp,"","",undefined,{},{},{"4":[3.6]})`); ok(!r.ok&&/Falta pesar cada vasqueta de: Banana Split/.test(r.error),"salida con menos pesos que vasquetas se rechaza: "+r.error);
 r=run(`registrar("c6","salida","Local prueba",{"4":1},"",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Falta pesar/.test(r.error),"salida sin pesos se rechaza");
