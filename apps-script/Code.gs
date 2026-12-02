@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.126.0";
+const BACKEND_VERSION = "1.127.0";
 
 function doPost(e) {
   let resultado;
@@ -129,6 +129,7 @@ function _despacharConSesion(accion, body, empleado) {
     case "cancelarPedidosMasivo": return cancelarPedidosMasivo(body.locales, empleado);
     case "pedirConteoFinal": return pedirConteo(body.local, "final", empleado, body.rubro);
     case "pedirConteoInicial": return pedirConteo(body.local, "inicial", empleado, body.rubro);
+    case "reabrirConteoInicial": return reabrirConteoInicial(body.local, body.pin, body.motivo, empleado);
     case "cancelarPedidoConteo": return cancelarPedidoConteo(body.local, empleado);
     case "pedidoConteo": return pedidoConteo(body.local, empleado);
     case "liberarInventario": return liberarInventario(body.local, body.inventarioId, body.pin, body.mostrar !== false, empleado);
@@ -2443,6 +2444,8 @@ function _camaraRecerrar(local) {
 function _conteoSueltoBloqueado(local, empleado) {
   if (empleado && (empleado.rol === "admin" || empleado.rol === "supervisor")) return false;
   if (!_candadoActivo()) return false;
+  // (1.127.0) Una solicitud de conteo inicial pendiente (incluida la que reabre el conteo) deja contar la cámara completa.
+  try { const pi = _pedidoPendiente(local); if (pi && _tipoPedido(pi.tipo) === "inicial") return false; } catch (e) { /* sin solicitud: sigue la regla de siempre */ }
   // (1.126.0) La cámara se puede volver a contar hasta que se guarde el conteo inicial completo (cámara + local): recién ahí queda cerrada.
   return !!_coberturaMes(local);
 }
@@ -2982,7 +2985,7 @@ function inventarios(local, empleado) {
   const lista = todos.filter((r) => _visibleParaResponsable(r, verTodo)).map((r) => _inventarioPublico(r, verValor));
   // Lo que todavía no se le muestra al responsable: solo que existe (tipo, fecha y si se libera sola), sin kilos.
   const ocultos = todos.filter((r) => !_visibleParaResponsable(r, verTodo)).map((r) => ({ id: r.id, empleado: r.empleado || "", tipo: String(r.tipo) === "final" ? "final" : "parcial", rubro: String(r.rubro || ""), ts: Number(r.ts) || 0, libera_ts: String(r.tipo) === "final" ? _liberaCierreTs(r.ts) : 0 }));
-  return { ok: true, rubrosCerrados: _rubrosCerrados(local), inventarios: lista, ocultos: ocultos, verValor: verValor, conteoBloqueado: _candadoActivo() && !_soloSupervision(empleado) && !!_coberturaMes(local), camaraBloqueada: _conteoSueltoBloqueado(local, empleado), camaraContada: !!_camaraContadaMes(local), cobertura: _coberturaMes(local), verDiferencias: _soloSupervision(empleado) || _esVerdadero(filaLocal && filaLocal.ver_diferencias) === true };
+  return { ok: true, rubrosCerrados: _rubrosCerrados(local), inventarios: lista, ocultos: ocultos, verValor: verValor, conteoBloqueado: _candadoActivo() && !_soloSupervision(empleado) && !!_coberturaMes(local) && !_pedidoInicialPendiente(local), camaraBloqueada: _conteoSueltoBloqueado(local, empleado), camaraContada: !!_camaraContadaMes(local), cobertura: _coberturaMes(local), verDiferencias: _soloSupervision(empleado) || _esVerdadero(filaLocal && filaLocal.ver_diferencias) === true };
 }
 
 
@@ -2994,7 +2997,7 @@ function inventarios(local, empleado) {
      La versión original se conserva al lado (items_original) y cada cambio queda en «cambios».
 ============================================================ */
 
-const COLUMNAS_PEDIDOS_CONTEO = ["id", "local", "ts", "pedido_por_id", "pedido_por", "estado", "inventario_id", "hecho_ts", "hecho_por", "tipo", "rubro"];
+const COLUMNAS_PEDIDOS_CONTEO = ["id", "local", "ts", "pedido_por_id", "pedido_por", "estado", "inventario_id", "hecho_ts", "hecho_por", "tipo", "rubro", "reabre", "motivo"];
 
 function _hojaPedidosConteo() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -3051,6 +3054,11 @@ function _pedidoPendiente(local) {
   return _leerCrudo("PedidosConteo").filter((q) => String(q.local).trim() === String(local).trim() && String(q.estado) === "pendiente").sort((a, b) => Number(b.ts) - Number(a.ts))[0] || null;
 }
 
+/** (1.127.0) ¿Hay una solicitud de conteo inicial pendiente (nueva o de reapertura)? */
+function _pedidoInicialPendiente(local) {
+  try { const pi = _pedidoPendiente(local); return !!(pi && _tipoPedido(pi.tipo) === "inicial"); } catch (e) { return false; }
+}
+
 function _soloSupervision(empleado) {
   return empleado.rol === "admin" || empleado.rol === "supervisor";
 }
@@ -3079,6 +3087,34 @@ function pedirConteo(local, tipo, empleado, rubro) {
     const r = _escribirCrudo("PedidosConteo", { local: local, ts: Date.now(), pedido_por_id: empleado.id, pedido_por: empleado.nombre, estado: "pendiente", tipo: tipo, rubro: rubro });
     _auditar("pedir_conteo_" + tipo, empleado.id, empleado.nombre, local + ": solicitó un conteo " + tipo + (rubro ? " solo de " + _txtRubro(rubro) : ""));
     return { ok: true, pedido: _pedidoPublico(Object.assign({ id: r.id, local: local, ts: Date.now(), pedido_por: empleado.nombre, estado: "pendiente", tipo: tipo, rubro: rubro })) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+/** (1.127.0) Supervisión reabre el conteo inicial de un local: el responsable vuelve a ver la Cámara y el Local completos (todos los productos, desde cero). PIN personal y motivo. El conteo anterior se conserva; el nuevo pasa a ser el vigente. */
+function reabrirConteoInicial(local, pin, motivo, empleado) {
+  if (!_soloSupervision(empleado)) return { ok: false, error: "Solo supervisión puede reabrir el conteo inicial." };
+  motivo = String(motivo || "").trim().slice(0, 200);
+  if (motivo.length < 3) return { ok: false, error: "Escribí el motivo." };
+  if (!local) return { ok: false, error: "Falta el local." };
+  const filaLocal = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
+  if (!filaLocal || _esVerdadero(filaLocal.operaciones) === true) return { ok: false, error: "No se encontró ese local." };
+  const ePin = _exigirPinAdmin(empleado, pin, local);
+  if (ePin) return ePin;
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    const ya = _pedidoPendiente(local);
+    if (ya) {
+      if (_tipoPedido(ya.tipo) === "inicial") return { ok: true, repetido: true, pedido: _pedidoPublico(ya) };
+      return { ok: false, error: "Ya hay una solicitud de conteo " + _TXT_TIPO_PEDIDO[_tipoPedido(ya.tipo)] + " para este local: anulala primero." };
+    }
+    const ts = Date.now();
+    const r = _escribirCrudo("PedidosConteo", { local: local, ts: ts, pedido_por_id: empleado.id, pedido_por: empleado.nombre, estado: "pendiente", tipo: "inicial", rubro: "", reabre: "SI", motivo: motivo });
+    _auditar("reabrir_conteo_inicial", empleado.id, empleado.nombre, local + ": reabrió el conteo inicial (cámara y local completos) (" + motivo + ")");
+    return { ok: true, pedido: _pedidoPublico({ id: r.id, local: local, ts: ts, pedido_por: empleado.nombre, estado: "pendiente", tipo: "inicial", rubro: "" }) };
   } finally {
     lock.releaseLock();
   }
