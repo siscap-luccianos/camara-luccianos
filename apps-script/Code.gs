@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.127.0";
+const BACKEND_VERSION = "1.128.0";
 
 function doPost(e) {
   let resultado;
@@ -1425,18 +1425,18 @@ function registrar(clienteId, tipo, local, items, remito, empleado, fotoRemito, 
     const esTransfConPeso = subtipo === "transferencia"; // enviada (salida) o recibida (ingreso con lector)
     if (!esDevolConPeso && !esTransfConPeso && (tipo !== "salida" || (subtipo && subtipo !== "desperdicio"))) return { ok: false, error: "El peso por vasqueta solo se carga en una salida, un desperdicio, una devolución o una transferencia." };
   }
-  // Kilos reales (Locales.kilos_reales=SI): solo vasquetas (tipo "v" de la familia vasquetas; no baldes, ni granella/crumble).
+  // Kilos reales (Locales.kilos_reales=SI): vasquetas (tipo "v" de la familia vasquetas) y, desde 1.128.0, baldes (tipo "b"); no granella/crumble.
   // Cada vasqueta que sale se pesa y todo ingreso (remito, devolución, producción) trae los kilos totales del sabor.
   const filaLocalKilos = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
   // (Las salidas de chocolatería —venta, gift card, sin cargo, baja— no llevan kilos. La transferencia, enviada o recibida, sí: se pesa lo que sale y se cargan los kilos de lo que entra.)
   if (filaLocalKilos && _esVerdadero(filaLocalKilos.kilos_reales) === true && ["venta", "giftcard", "sincargo", "baja"].indexOf(subtipo) === -1) {
     const vasquetasK = Object.keys(items).filter((id) => {
       const sab = catalogoVenc.filter((x) => String(x.id) === String(id))[0];
-      return sab && String(sab.tipo || "v") === "v" && String(sab.familia || "vasquetas") === "vasquetas" && (Number(items[id]) || 0) > 0;
+      return sab && (_esVasquetaSab(sab) || String(sab.tipo || "") === "b") && (Number(items[id]) || 0) > 0;
     });
     if (tipo === "salida") {
       const sinPeso = vasquetasK.filter((id) => ((pesos2[id] || []).length) !== (Number(items[id]) || 0));
-      if (sinPeso.length) return { ok: false, error: "Falta pesar cada vasqueta de: " + sinPeso.map((id) => nombreVenc[String(id)] || ("Sabor " + id)).join(", ") + "." };
+      if (sinPeso.length) return { ok: false, error: "Falta pesar cada vasqueta o balde de: " + sinPeso.map((id) => nombreVenc[String(id)] || ("Sabor " + id)).join(", ") + "." };
     } else {
       const sinKilos = vasquetasK.filter((id) => !(Number((kilos || {})[id]) > 0));
       if (sinKilos.length) return { ok: false, error: "Faltan los kilos totales de: " + sinKilos.map((id) => nombreVenc[String(id)] || ("Sabor " + id)).join(", ") + "." };
@@ -1612,7 +1612,7 @@ function registrar(clienteId, tipo, local, items, remito, empleado, fotoRemito, 
     const total = _totalItems(items2);
     const kilos2 = {};
     Object.keys(kilos || {}).forEach((id) => { const k = Number(kilos[id]) || 0; if (k > 0) kilos2[id] = k; });
-    if (tipo === "ingreso") { const impK = _kgVasqImposible(subtipo, items2, kilos2, _leerCrudo("Sabores")); if (impK) return { ok: false, error: impK }; }
+    if (tipo === "ingreso") { const impK = _kgVasqImposible(subtipo, items2, kilos2, _tagKR(_leerCrudo("Sabores"), !!(filaLocalKilos && _esVerdadero(filaLocalKilos.kilos_reales) === true))); if (impK) return { ok: false, error: impK }; }
     const ts = tsVenta || tsLibre || Date.now();
     if (tsVenta) {
       // Un conteo posterior ya incluye esa venta: cargarla de nuevo descontaría dos veces.
@@ -2039,7 +2039,7 @@ function leerRemito(fotoBase64, mimeType, local, empleado) {
       nombreDetectado: it.nombre,
       cantidad: cantidad,
       bultos: bultos, // el frontend la necesita para recalcular si el empleado corrige el sabor a mano
-      kilos: (sabor && String(sabor.tipo || "v") === "v" && String(sabor.familia || "vasquetas") === "vasquetas" && kilosLeidos > 0) ? kilosLeidos : null, // peso total del renglón (solo vasquetas)
+      kilos: (sabor && (_esVasquetaSab(sabor) || (conKilos && String(sabor.tipo || "") === "b")) && kilosLeidos > 0) ? kilosLeidos : null, // peso total del renglón (vasquetas y, con kilos reales, baldes)
       saborId: sabor ? sabor.id : null,
       nombreSabor: sabor ? sabor.nombre : null,
       confianza: confianza,
@@ -2311,9 +2311,9 @@ function cambioSabor(clienteId, local, desde, hacia, cantidad, kilos, motivo, em
   if (errPais) return { ok: false, error: errPais };
   const errRubro = _errorRubroItems(local, { [desde]: 1, [hacia]: 1 }, catalogo);
   if (errRubro) return { ok: false, error: errRubro };
-  const esKg = (x) => String(x.tipo || "v") === "v" && String(x.familia || "vasquetas") === "vasquetas";
   const filaLocal = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
   const kilosReales = !!filaLocal && _esVerdadero(filaLocal.kilos_reales) === true;
+  const esKg = (x) => _esVasquetaSab(x) || (kilosReales && String(x.tipo || "") === "b"); // con kilos reales los baldes también van en kilos
   let kg = 0;
   // Local que solo fabrica (Locales.ingreso_solo_produccion=SI + produccion=SI) sin kilos reales: los kilos son opcionales
   // (se anotan «por las dudas» en el movimiento, para cuando pasen a kilos reales) y solo si las dos son vasquetas.
@@ -2323,7 +2323,7 @@ function cambioSabor(clienteId, local, desde, hacia, cantidad, kilos, motivo, em
     if (kg > 30 * n) return { ok: false, error: "Esos kilos no cuadran con la cantidad de vasquetas." };
   }
   if (kilosReales && (esKg(sd) || esKg(sh))) {
-    if (!(esKg(sd) && esKg(sh))) return { ok: false, error: "Con kilos reales, una vasqueta solo se cambia por otra vasqueta." };
+    if (!(esKg(sd) && esKg(sh))) return { ok: false, error: "Con kilos reales, una vasqueta o un balde solo se cambia por otra vasqueta o balde." };
     kg = Math.round((Number(kilos) || 0) * 100) / 100;
     if (!(kg > 0)) return { ok: false, error: "Faltan los kilos de esas vasquetas." };
   }
@@ -2382,6 +2382,18 @@ function _coberturaMes(local) {
 }
 /** Números imposibles en un conteo (errores de tipeo, ej. «2 vasquetas, 7400 kg»): una vasqueta no pesa más de CONTEO_KG_VASQ_MAX, no hay más de CONTEO_VASQ_MAX vasquetas de un sabor. Devuelve el mensaje o null. */
 const CONTEO_KG_VASQ_MAX = 12, CONTEO_VASQ_MAX = 500, CONTEO_UNID_MAX = 50000, CONTEO_LOCAL_KG_MAX = 300;
+/** Baldes (1.128.0): más de 15 kg cada uno es imposible; sin mínimo. */
+const CONTEO_KG_BALDE_MAX = 15;
+/** Vasqueta «normal»: tipo v de la familia vasquetas. */
+function _esVasquetaSab(sab) { return String(sab.tipo || "v") === "v" && String(sab.familia || "vasquetas") === "vasquetas"; }
+/** Marca los baldes de la lista con _kr cuando el local tiene kilos reales: así se manejan en kilos como las vasquetas (copias, no toca las filas originales). */
+function _tagKR(lista, kr) { return kr ? lista.map((s) => String(s.tipo || "") === "b" ? Object.assign({}, s, { _kr: true }) : s) : lista; }
+/** Balde de un local con kilos reales (tiene que venir marcado con _tagKR). */
+function _esBaldeKg(sab) { return String(sab.tipo || "") === "b" && sab._kr === true; }
+/** ¿Se controla en kilos por unidad? vasqueta, o balde con kilos reales. */
+function _esKgSab(sab) { return _esVasquetaSab(sab) || _esBaldeKg(sab); }
+function _kgMaxSab(sab) { return String(sab.tipo || "") === "b" ? CONTEO_KG_BALDE_MAX : CONTEO_KG_VASQ_MAX; }
+function _unidSab(sab, n) { return String(sab.tipo || "") === "b" ? (n === 1 ? "balde" : "baldes") : (n === 1 ? "vasqueta" : "vasquetas"); }
 function _conteoImposible(items, kilos, pesos, catalogo) {
   const lista = Array.isArray(catalogo) ? catalogo : Object.keys(catalogo || {}).map((k) => catalogo[k]);
   const porId = {};
@@ -2392,13 +2404,13 @@ function _conteoImposible(items, kilos, pesos, catalogo) {
     if (!sab) return;
     const n = Number(items[id]) || 0;
     if (n <= 0) return;
-    const esVasq = String(sab.tipo || "v") === "v" && String(sab.familia || "vasquetas") === "vasquetas";
+    const esVasq = _esKgSab(sab), kMax = _kgMaxSab(sab), u1 = _unidSab(sab, 1), uN = _unidSab(sab, 2);
     if (esVasq) {
       const k = Number((kilos || {})[id]) || 0;
       const pp = ((pesos || {})[id] || []).map((x) => Number(x) || 0);
-      if (n > CONTEO_VASQ_MAX) malos.push(sab.nombre + ": " + n + " vasquetas no puede ser");
-      else if (k > 0 && k / n > CONTEO_KG_VASQ_MAX) malos.push(sab.nombre + ": " + n + (n === 1 ? " vasqueta no puede pesar " : " vasquetas no pueden pesar ") + String(k).replace(".", ",") + " kg");
-      else if (pp.some((x) => x > CONTEO_KG_VASQ_MAX)) malos.push(sab.nombre + ": una vasqueta no puede pesar " + String(Math.max.apply(null, pp)).replace(".", ",") + " kg");
+      if (n > CONTEO_VASQ_MAX) malos.push(sab.nombre + ": " + n + " " + uN + " no puede ser");
+      else if (k > 0 && k / n > kMax) malos.push(sab.nombre + ": " + n + " " + (n === 1 ? u1 + " no puede pesar " : uN + " no pueden pesar ") + String(k).replace(".", ",") + " kg");
+      else if (pp.some((x) => x > kMax)) malos.push(sab.nombre + ": un" + (u1 === "balde" ? " " : "a ") + u1 + " no puede pesar " + String(Math.max.apply(null, pp)).replace(".", ",") + " kg");
     } else if (String(sab.tipo || "v") !== "k" && n > CONTEO_UNID_MAX) malos.push(sab.nombre + ": " + n + " unidades no puede ser");
   });
   return malos.length ? "Revisá estos números, parecen un error de tipeo: " + malos.slice(0, 4).join("; ") + "." : null;
@@ -2410,13 +2422,14 @@ function _kgVasqImposible(subtipo, items, kilos, catalogo) {
   const malos = [];
   (catalogo || []).forEach((sab) => {
     const id = String(sab.id);
-    if (String(sab.tipo || "v") !== "v" || String(sab.familia || "vasquetas") !== "vasquetas") return;
+    if (!_esKgSab(sab)) return;
     const n = Number((items || {})[id]) || 0, k = Number((kilos || {})[id]) || 0;
-    if (n > CONTEO_VASQ_MAX) { malos.push(sab.nombre + ": " + n + " vasquetas no puede ser"); return; }
+    const u1 = _unidSab(sab, 1), uN = _unidSab(sab, 2), esBal = String(sab.tipo || "") === "b";
+    if (n > CONTEO_VASQ_MAX) { malos.push(sab.nombre + ": " + n + " " + uN + " no puede ser"); return; }
     if (!(n > 0) || !(k > 0)) return;
     const prom = k / n;
-    if (prom > CONTEO_KG_VASQ_MAX) malos.push(sab.nombre + ": " + n + (n === 1 ? " vasqueta no puede pesar " : " vasquetas no pueden pesar ") + String(k).replace(".", ",") + " kg");
-    else if (nuevas && prom < 1.5) malos.push(sab.nombre + ": " + n + " vasquetas con " + String(k).replace(".", ",") + " kg pesarían " + String(Math.round(prom * 100) / 100).replace(".", ",") + " kg cada una");
+    if (prom > _kgMaxSab(sab)) malos.push(sab.nombre + ": " + n + " " + (n === 1 ? u1 + " no puede pesar " : uN + " no pueden pesar ") + String(k).replace(".", ",") + " kg");
+    else if (!esBal && nuevas && prom < 1.5) malos.push(sab.nombre + ": " + n + " vasquetas con " + String(k).replace(".", ",") + " kg pesarían " + String(Math.round(prom * 100) / 100).replace(".", ",") + " kg cada una");
   });
   return malos.length ? "Revisá los kilos, parecen un error de tipeo: " + malos.slice(0, 4).join("; ") + "." : null;
 }
@@ -2500,13 +2513,13 @@ function conteo(clienteId, local, items, empleado, vencimientos, kilos, pesos, e
     const kilosConteo = {};
     Object.keys(kilos || {}).forEach((id) => { const k = Number(kilos[id]) || 0; if (k > 0 && items2[id] !== undefined) kilosConteo[id] = Math.round(k * 100) / 100; });
     if (filaLocalConteo && _esVerdadero(filaLocalConteo.kilos_reales) === true) {
-      const faltan = catalogoConteo.filter((sab) => String(sab.tipo || "v") === "v" && String(sab.familia || "vasquetas") === "vasquetas" && (items2[String(sab.id)] || 0) > 0 && !kilosConteo[String(sab.id)] && !conservadosConteo[String(sab.id)]).map((sab) => sab.nombre);
+      const faltan = catalogoConteo.filter((sab) => (_esVasquetaSab(sab) || String(sab.tipo || "") === "b") && (items2[String(sab.id)] || 0) > 0 && !kilosConteo[String(sab.id)] && !conservadosConteo[String(sab.id)]).map((sab) => sab.nombre);
       if (faltan.length) return { ok: false, error: "Faltan los kilos totales de: " + faltan.join(", ") + "." };
     }
     const total = _totalItems(items2);
     const ts = Date.now();
     const pesosConteo = _normalizarPesosConteo(pesos, items2);
-    const imposible = _conteoImposible(items2, kilosConteo, pesosConteo, catalogoConteo);
+    const imposible = _conteoImposible(items2, kilosConteo, pesosConteo, _tagKR(catalogoConteo, !!(filaLocalConteo && _esVerdadero(filaLocalConteo.kilos_reales) === true)));
     if (imposible) return { ok: false, error: imposible };
 
     _escribirCrudo("Registros", {
@@ -2574,10 +2587,10 @@ function conteoParcial(clienteId, local, rubro, items, empleado, kilos, kilosDel
   });
   if (malos) return { ok: false, error: "Las cantidades tienen que ser números enteros, 0 o más." };
   if (!Object.keys(contados).length) return { ok: false, error: "No hay nada para guardar en ese rubro." };
-  const imposibleP = _conteoImposible(contados, kilos, _normalizarPesosConteo(pesos, contados), Object.keys(deRubro).map((k) => deRubro[k]));
-  if (imposibleP) return { ok: false, error: imposibleP };
-  const esKg = (sab) => String(sab.tipo || "v") === "v" && String(sab.familia || "vasquetas") === "vasquetas";
   const kilosReales = !!filaLocal && _esVerdadero(filaLocal.kilos_reales) === true;
+  const imposibleP = _conteoImposible(contados, kilos, _normalizarPesosConteo(pesos, contados), _tagKR(Object.keys(deRubro).map((k) => deRubro[k]), kilosReales));
+  if (imposibleP) return { ok: false, error: imposibleP };
+  const esKg = (sab) => _esVasquetaSab(sab) || (kilosReales && String(sab.tipo || "") === "b");
   const kilosDeltaOk = {};
   if (kilosReales) {
     const faltan = Object.keys(contados).filter((id) => esKg(deRubro[id]) && contados[id] > 0 && !(Number((kilos || {})[id]) > 0)).map((id) => deRubro[id].nombre);
@@ -2676,9 +2689,9 @@ function _jsonObj(texto, porDefecto) {
   try { const v = JSON.parse(String(texto || "")); return v && typeof v === "object" ? v : porDefecto; } catch (e) { return porDefecto; }
 }
 
-/** ¿Este sabor se cuenta en kilos? Vasquetas (tipo v) y Crumble/Granella (tipo k). */
+/** ¿Este sabor se cuenta en kilos? Vasquetas (tipo v), Crumble/Granella (tipo k), Geladot (gramos) y, con kilos reales, baldes (el catálogo se marca con _tagKR). */
 function _invEsKg(sab) {
-  return String(sab.tipo || "v") === "k" || String(sab.tipo || "") === "g" || (String(sab.tipo || "v") === "v" && String(sab.familia || "vasquetas") === "vasquetas");
+  return String(sab.tipo || "v") === "k" || String(sab.tipo || "") === "g" || _esVasquetaSab(sab) || _esBaldeKg(sab);
 }
 
 /** Valida y normaliza un valor contado: kilos con hasta 2 decimales, unidades enteras. null si es inválido. */
@@ -2778,7 +2791,7 @@ function _guardarInventarioInterno(clienteId, local, items, camaraKg, empleado, 
   if (!filaLocal) return { ok: false, error: "No se encontró ese local." };
   const pais = _paisDeLocal(filaLocal);
   const catalogo = {};
-  _leerCrudo("Sabores").forEach((s) => { if (_saborEnPais(s, pais)) catalogo[String(s.id)] = s; });
+  _tagKR(_leerCrudo("Sabores"), _esVerdadero(filaLocal.kilos_reales) === true).forEach((s) => { if (_saborEnPais(s, pais)) catalogo[String(s.id)] = s; });
   const errRubroInv = _errorRubroItems(local, items); // (1.111.0)
   if (errRubroInv) return { ok: false, error: errRubroInv };
   const contados = {};
@@ -2790,7 +2803,7 @@ function _guardarInventarioInterno(clienteId, local, items, camaraKg, empleado, 
     const n = _invNormalizar(sab, items[id]);
     if (n === null) { malos = true; return; }
     if (n > 0) contados[String(id)] = n;
-    if (n > CONTEO_LOCAL_KG_MAX && String(sab.tipo || "v") === "v" && String(sab.familia || "vasquetas") === "vasquetas") imposiblesLocal.push(sab.nombre + ": " + String(n).replace(".", ",") + " kg");
+    if (n > CONTEO_LOCAL_KG_MAX && _esKgSab(sab)) imposiblesLocal.push(sab.nombre + ": " + String(n).replace(".", ",") + " kg");
   });
   if (malos) return { ok: false, error: "Hay cantidades inválidas: los kilos de vasqueta pueden tener decimales; el resto va en unidades enteras." };
   if (imposiblesLocal.length) return { ok: false, error: "Revisá los kilos del local, parecen un error de tipeo: " + imposiblesLocal.slice(0, 4).join("; ") + "." };
@@ -2831,7 +2844,7 @@ function _guardarInventarioInterno(clienteId, local, items, camaraKg, empleado, 
         const u = Math.max(0, Math.round(Number(d.u) || 0));
         const c = { u: u };
         if (_invEsKg(sab)) { const k = Number(d.k); c.k = isFinite(k) && k >= 0 && k <= 100000 ? Math.round(k * 100) / 100 : 0; }
-        if (c.k > 0 && u > 0 && String(sab.tipo || "v") === "v" && c.k / u > CONTEO_KG_VASQ_MAX) { imposibleCam.push(sab.nombre + ": " + u + (u === 1 ? " vasqueta no puede pesar " : " vasquetas no pueden pesar ") + String(c.k).replace(".", ",") + " kg"); }
+        if (c.k > 0 && u > 0 && (String(sab.tipo || "v") === "v" || _esBaldeKg(sab)) && c.k / u > _kgMaxSab(sab)) { imposibleCam.push(sab.nombre + ": " + u + " " + (u === 1 ? _unidSab(sab, 1) + " no puede pesar " : _unidSab(sab, 2) + " no pueden pesar ") + String(c.k).replace(".", ",") + " kg"); }
         if (u > 0 || (c.k || 0) > 0) camara[id] = c;
       });
       Object.keys(aMirar).forEach((k) => { delete aMirar[k]; });
@@ -2888,7 +2901,7 @@ function corregirInventario(local, inventarioId, saborId, valor, motivo, emplead
   const filaLocal = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
   const pais = _paisDeLocal(filaLocal);
   const catalogo = {};
-  _leerCrudo("Sabores").forEach((s) => { if (_saborEnPais(s, pais)) catalogo[String(s.id)] = s; });
+  _tagKR(_leerCrudo("Sabores"), !!filaLocal && _esVerdadero(filaLocal.kilos_reales) === true).forEach((s) => { if (_saborEnPais(s, pais)) catalogo[String(s.id)] = s; });
   const sab = catalogo[String(saborId)];
   if (!sab) return { ok: false, error: "No se encontró ese producto." };
   const nuevo = _invNormalizar(sab, valor);
@@ -3572,7 +3585,7 @@ function controlStock(empleado) {
     const pais = _paisDeLocal(l);
     const catalogo = {};
     const excl = _excluidosDelLocal(l, sabores); // (1.111.0) lo que el local no puede contar (rubro apagado o excluido) no entra al control
-    sabores.forEach((sb) => { if (_saborEnPais(sb, pais) && excl.indexOf(String(sb.id)) === -1) catalogo[String(sb.id)] = sb; });
+    _tagKR(sabores, _esVerdadero(l.kilos_reales) === true).forEach((sb) => { if (_saborEnPais(sb, pais) && excl.indexOf(String(sb.id)) === -1) catalogo[String(sb.id)] = sb; });
     catalogo["0"] = { id: "0", nombre: "Sin sabor específico", tipo: "v", familia: "vasquetas", peso: 0 }; // merma sin sabor: cuenta en el total del helado
     const mios = invs.filter((r) => String(r.local || "").trim() === nombre).sort((a, b) => Number(a.ts) - Number(b.ts));
     const pend = pedidos.filter((q) => String(q.local).trim() === nombre && String(q.estado) === "pendiente")[0];
@@ -3610,7 +3623,7 @@ function controlDetalle(local, inventarioId, empleado) {
   const pais = _paisDeLocal(filaLocal);
   const catalogo = {};
   const saboresCtl = _leerCrudo("Sabores"), exclCtl = _excluidosDelLocal(filaLocal, saboresCtl); // (1.111.0) sin lo que el local no puede contar
-  saboresCtl.forEach((sb) => { if (_saborEnPais(sb, pais) && exclCtl.indexOf(String(sb.id)) === -1) catalogo[String(sb.id)] = sb; });
+  _tagKR(saboresCtl, _esVerdadero(filaLocal.kilos_reales) === true).forEach((sb) => { if (_saborEnPais(sb, pais) && exclCtl.indexOf(String(sb.id)) === -1) catalogo[String(sb.id)] = sb; });
   catalogo["0"] = { id: "0", nombre: "Sin sabor específico", tipo: "v", familia: "vasquetas", peso: 0 }; // merma sin sabor: cuenta en el total del helado
   const mios = _leerCrudo("Inventarios").filter((r) => String(r.local || "").trim() === String(local).trim()).sort((a, b) => Number(a.ts) - Number(b.ts));
   if (!mios.length) return { ok: true, conteos: [], grupos: [], pedido: _pedidoPublico(_pedidoPendiente(local)) }; // (1.109.2) con el pedido, para poder cancelarlo aunque no haya ningún conteo
