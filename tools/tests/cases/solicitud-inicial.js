@@ -13,10 +13,11 @@ const { chromium } = require("playwright");
   if (await page.waitForSelector("[data-tecla]", { timeout: 900 }).catch(() => null)) { for (const d of "1234") await page.click('[data-tecla="' + d + '"]'); }
   await page.waitForSelector("header"); await page.fill("#local", "Local prueba"); await page.press("#local", "Enter"); await page.waitForTimeout(1200);
   await page.evaluate(() => { S.empleado.rol = "turno"; S.pedidoConteo = { id: "7", tipo: "inicial" }; S.tab = "salida"; renderApp() });
-  await page.waitForSelector("#pedidoConteoHacer");
+  await page.waitForSelector(".avisoNovedad");
   const t = await page.innerText(".avisoNovedad");
-  ok(/Solicitud de conteo inicial/.test(t) && /stock de arranque/.test(t), "el responsable de turno ve «Solicitud de conteo inicial»: " + t.slice(0, 60).replace(/\n/g, " "));
-  await page.click("#pedidoConteoHacer"); await page.waitForTimeout(500);
+  ok(!(await page.$("#pedidoConteoHacer")) && /tarjeta «Conteo inicial»/.test(t), "el aviso no trae botón: manda a la tarjeta de Stock (un solo camino)");
+  ok(/Solicitud de conteo inicial/.test(t) && /cámara \+ local/.test(t), "el responsable de turno ve «Solicitud de conteo inicial»: " + t.slice(0, 60).replace(/\n/g, " "));
+  await page.evaluate(() => { S.tab = "stock"; renderApp() }); await page.waitForTimeout(300); await page.click("#conteoInicialBtn"); await page.waitForTimeout(500);
   const est = await page.evaluate(() => ({ hub: !!S.hubInicial, inv: !!S.inv, tab: S.tab }));
   ok(est.hub && !est.inv && est.tab === "stock", "abre el Conteo inicial de siempre (sin el modo a ciegas del parcial): " + JSON.stringify(est));
   ok(err.length === 0, "sin errores de consola " + err.join(" | "));
