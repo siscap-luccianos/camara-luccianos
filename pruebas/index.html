@@ -2028,7 +2028,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.243.2";
+const FRONTEND_VERSION = "1.243.4";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4295,9 +4295,11 @@ function ctlDetalleHTML(){
   const sgn=(v,kg,sig)=>!v?"—":sig+ctlV(v,kg);
   const celdaCorr=(v,x,kg,rc)=>{ if(!x&&!rc) return `<span>${v}</span>`; const k=x?ctlCorrDe({a:x},["a"]):{cls:rc.n>=2?"corrO":"corrY"}; const rt=rc?`<em>(reconteo ${(kg?rc.kg:rc.u)>0?"+":"−"}${ctlV(Math.abs(kg?rc.kg:rc.u),kg)})</em>`:""; return `<span class="${k.cls}">${v}${x?`<em>(antes ${ctlV(x.antes,kg)})</em>`:""}${rt}</span>` };
   const recLoc={}; (c.cambios||[]).filter(x=>x.rea).forEach(x=>{ const r=recLoc[x.s]||(recLoc[x.s]={u:0,kg:0,n:0}); const d=Math.round(((+x.despues||0)-(+x.antes||0))*100)/100; r.u+=d; r.kg+=d; r.n++ });
+  const recCamDe=(x)=>{ const r=(c.recCam||{})[String(x.id)]; return r?(x.kg?(+r.kg||0):(+r.u||0)):0 };
+  const recCamG=(g)=>Math.round((g.productos||[]).reduce((a,p)=>a+recCamDe(p),0)*100)/100;
   const filaProd=(x)=>x.ini!==null&&x.ini!==undefined
     ? `<div class="ctlPr cmp"><span class="n">${esc(x.nombre)}</span>${celdaCorr(ctlV(x.ini,x.kg),(D.base&&D.base.correcciones||{})[String(x.id)],x.kg)}<span>${sgn(x.ing,x.kg,"+")}</span><span>${sgn(x.sal,x.kg,"−")}</span><span>${sgn(x.merma,x.kg,"−")}</span><span><b>${ctlV(x.esperado,x.kg)}</b></span>${celdaCorr("<b>"+ctlV(x.tot,x.kg)+"</b>",(c.correcciones||{})[String(x.id)],x.kg,(c.recCam||{})[String(x.id)])}<span>${ctlPill(x.dif,null,x.kg).replace(/ · [^<]*%/,"")}</span></div>`
-    : `<div class="ctlPr"><span class="n">${esc(x.nombre)}</span>${celdaCorr(ctlV(x.cam,x.kg),null,x.kg,(c.recCam||{})[String(x.id)])}${celdaCorr(ctlV(x.loc,x.kg),null,x.kg,recLoc[String(x.id)])}<span><b>${ctlV(x.tot,x.kg)}</b></span><span>—</span><span>—</span></div>`;
+    : `<div class="ctlPr"><span class="n">${esc(x.nombre)}</span>${celdaCorr(ctlV(x.cam,x.kg),null,x.kg,(c.recCam||{})[String(x.id)])}${celdaCorr(ctlV(x.loc,x.kg),null,x.kg,recLoc[String(x.id)])}<span><b>${ctlV(x.tot+recCamDe(x),x.kg)}</b></span><span>—</span><span>—</span></div>`;
   const cabProd=esCmp
     ? `<div class="ctlPr cmp cab"><span class="n">Producto</span><span>Inicial</span><span>Ingresos</span><span>Salidas</span><span>Merma</span><span>Esperado</span><span>Conteo</span><span>Diferencia</span></div>`
     : `<div class="ctlPr cab"><span class="n">Producto</span><span>Cámara</span><span>Local</span><span>Total</span><span>Esperado</span><span>Diferencia</span></div>`;
@@ -4311,7 +4313,7 @@ function ctlDetalleHTML(){
     cuerpo=grp.map(g=>`<div class="ctlRubro"><div class="ctlRubroTit"><b>${esc(GRUPO_PRODUCTO_LABEL[g.g]||g.g)}</b><button type="button" class="invLnk noPrint" data-ctl-verg="${esc(g.g)}">${C.verG&&C.verG[g.g]?"Ocultar sabores":"Ver sabores"}</button></div>
       ${esCmp&&g.ini!==null&&g.ini!==undefined
         ? `<div class="ctlEq">${(()=>{const k=ctlCorrDe(D.base&&D.base.correcciones,(g.productos||[]).map(p=>p.id));return `<div class="${k?k.cls:""}"><small>INICIAL</small><b>${ctlV(g.ini,g.kg)}</b>${k?`<i>${k.txt}</i>`:""}</div>`})()}<span>+</span><div><small>INGRESOS</small><b>${ctlV(g.ing,g.kg)}</b></div><span>−</span><div><small>SALIDAS</small><b>${ctlV(g.sal,g.kg)}</b></div><span>−</span><div><small>MERMA</small><b>${ctlV(g.merma||0,g.kg)}</b></div><span>=</span><div class="t"><small>ESPERADO</small><b>${ctlV(g.esperado,g.kg)}</b></div>${(()=>{const k=ctlCorrDe(c.correcciones,(g.productos||[]).map(p=>p.id));return `<div class="${k?k.cls:""}"><small>CONTEO</small><b>${ctlV(g.tot,g.kg)}</b>${k?`<i>${k.txt}</i>`:""}</div>`})()}<div class="d ${ctlSem(g.dif,g.pct)}"><small>DIFERENCIA</small><b>${g.dif?(g.dif<0?"−":"+")+ctlV(Math.abs(g.dif),g.kg):"Sin diferencia"}</b>${g.dif&&g.pct!==null?`<i>${g.pct<0?"−":"+"}${String(Math.abs(g.pct)).replace(".",",")} %</i>`:""}</div></div>`
-        : `<div class="ctlEq"><div><small>CÁMARA</small><b>${ctlV(g.cam,g.kg)}</b></div><span>+</span><div><small>LOCAL</small><b>${ctlV(g.loc,g.kg)}</b></div><span>=</span><div class="t"><small>TOTAL</small><b>${ctlV(g.tot,g.kg)}</b></div></div>`}
+        : `<div class="ctlEq"><div><small>CÁMARA</small><b>${ctlV(g.cam+recCamG(g),g.kg)}</b></div><span>+</span><div><small>LOCAL</small><b>${ctlV(g.loc,g.kg)}</b></div><span>=</span><div class="t"><small>TOTAL</small><b>${ctlV(g.tot+recCamG(g),g.kg)}</b></div></div>`}
       ${C.verG&&C.verG[g.g]?`<div class="ctlProds">${cabProd}${g.productos.map(filaProd).join("")}</div>`:""}</div>`).join("")||`<div class="note">Sin productos en este conteo.</div>`;
     if(esCmp) cuerpo+=ctlLeyendaCorr();
   }
@@ -4419,11 +4421,11 @@ function ctlAccionesHTML(c,D){
   const corrRub=Object.keys(c.corrRubros||{}).map(r=>{ const x=c.corrRubros[r]; return `<div class="ctlAcReg ctlCorrRubro" data-corr-rubro="${esc(r)}"><b>${esc(rubroNombreConteo(r))} · corregido ×${x.n}</b>${x.q?" · por "+esc(x.q):""}${x.ts?" el "+dia(x.ts):""}. Los demás rubros no se tocaron.</div>` }).join("");
   const recLocN=(c.cambios||[]).filter(x=>x.rea), recCamN=c.recCamLista||[];
   const recQuienes=[...new Set([...recCamN.map(x=>x.q),...recLocN.map(x=>x.q)])].filter(Boolean);
-  const recHab=((rea&&((rea.camara&&rea.camara.por)||(rea.local&&rea.local.por)))||((c.desbloqueo||[]).filter(x=>x.rea).slice(-1)[0]||{}).q||"");
+  const recHab=((rea&&((rea.camara&&rea.camara.por)||(rea.local&&rea.local.por)))||(c.habilito&&c.habilito.q)||"");
   const recUlt=Math.max(0,...recCamN.map(x=>x.ts||0),...recLocN.map(x=>x.ts||0)), recVeces=Math.max(recCamN.length?1:0,recLocN.length?1:0,...Object.values(c.recCam||{}).map(x=>x.n||1));
   const recL=(recCamN.length||recLocN.length)?`<div class="ctlAcReg ctlRecCam ${recVeces>=2?"corrO":"corrY"}" data-rec-cam><b>Reconteo</b> hecho por ${esc(recQuienes.join(" y ")||"—")} · ${dia(recUlt)} ${hh(recUlt)}${recHab?" · lo habilitó "+esc(recHab):""}</div>`:"";
   const reaLoc0="";
-  return `<div class="ctlAcc noPrint"><div class="ctlAcCab"><span class="ico">${desb||reaAb?"🔓":"🔒"}</span><div><b>${CTL_TIPO[c.tipo]||"Conteo"}${c.rubro?" · "+esc(rubroNombreConteo(c.rubro)):""} del ${dia(c.ts)}</b><span>Hecho por ${esc(c.empleado||"—")}</span></div><span class="ctlAcChip ${desb||reaAb?"ab":"ce"}">${reaAb?"Reabierto":desb?"Habilitado":"Cerrado"}</span></div>${(recCamN.length||recLocN.length)?"":corr}${corrRub}${recL}${reaLoc0}${vis}${reab||hab}</div>`;
+  return `<div class="ctlAcc noPrint"><div class="ctlAcCab"><span class="ico">${desb||reaAb?"🔓":"🔒"}</span><div><b>${CTL_TIPO[c.tipo]||"Conteo"}${c.rubro?" · "+esc(rubroNombreConteo(c.rubro)):""} del ${dia(c.ts)}</b><span>Hecho por ${esc(c.empleado||"—")}</span></div><span class="ctlAcChip ${desb||reaAb?"ab":"ce"}">${reaAb?"Reabierto":desb?"Habilitado":"Cerrado"}</span></div>${corr}${(recCamN.length||recLocN.length)?"":corrRub}${recL}${reaLoc0}${vis}${reab||hab}</div>`;
 }
 function camaraCardHTML(D){
   const c=D&&D.camaraCont; if(!c) return "";
