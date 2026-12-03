@@ -1109,7 +1109,7 @@ body:has(.etiqOv){overflow:hidden}
 .hubKg{margin-left:auto;font-family:Fraunces,serif;font-weight:600;font-size:2.4rem;line-height:1;font-variant-numeric:tabular-nums}
 .hubKg small{font-family:Manrope,sans-serif;font-size:1.1rem;font-weight:700;opacity:.7}
 .hubRes .htTx{flex:1 1 260px;min-width:0}.hubRes .htTx b{font-size:1.3rem}
-.hubDes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hubDes{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hubCol>.hubTile{flex:1}
 @media (max-width:640px){.hubDes{grid-template-columns:1fr}}
 .hubTile{min-height:0;gap:10px;padding:16px;background:var(--surface);color:var(--ink);border:1px solid var(--line,#E8DFD2);box-shadow:0 10px 26px rgba(74,63,56,.08)}
 .hubTile .htIco{background:rgba(201,162,74,.16);color:#7B3F1E}
@@ -6238,7 +6238,7 @@ function conteoInicialHubHTML(){
       <span class="htTx"><small>Cámara + Local</small><b>Conteo inicial de ${esc(mesActualTxt())}</b><span class="hubBar"><i style="width:${hechos*50}%"></i></span><span>${pie} · tocá para ver el desglose</span></span>
       <span class="hubKg">${ini?kgTxt(ini.tot):"—"} <small>kg</small></span></button>
     <div class="hubDes">
-      ${tile(camHecho,camOff,"conteoBtn","Cámara",'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.6"/>',"Pendiente",ini&&ini.cam,"Paso 1 · Lo que hay en la cámara","Contás lo que hay dentro de la cámara. Hacelo primero.",rCam?"Ajustar la cámara":"Contar la cámara",ini&&ini.camTs,false,rCam?S.reapertura.camara.hasta:0)}
+      <div class="hubCol" style="display:flex;flex-direction:column;gap:8px">${tile(camHecho,camOff,"conteoBtn","Cámara",'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.6"/>',"Pendiente",ini&&ini.cam,"Paso 1 · Lo que hay en la cámara","Contás lo que hay dentro de la cámara. Hacelo primero.",rCam?"Ajustar la cámara":"Contar la cámara",ini&&ini.camTs,false,rCam?S.reapertura.camara.hasta:0)}${(S.camaraContada&&!locHecho&&!rCam)?`<button type="button" class="btn ghost" id="verCamaraGuardada">Ver lo guardado</button>`:""}</div>
       ${tile(locHecho,locOff,"invBtn","Local",'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',invHayBorrador()?"Sin terminar":"Pendiente",ini&&ini.loc,"Paso 2 · Lo que hay afuera","Contás lo que está en el local, fuera de la cámara.",rLoc?"Ajustar el local":"Contar el local",ini&&ini.ts,!rLoc&&!camHecho&&!locHecho,rLoc?S.reapertura.local.hasta:0)}
     </div>
   </div>`;
@@ -6590,6 +6590,7 @@ function invDatos(){
   const I=S.inv;
   if(I.ver){ const x=I.ver; return {items:x.items||{}, camara:x.camara||{}, precios:null, aprox:!!x.aprox, cambios:x.cambios||[], guardado:true, x}; }
   const camara=invCamaraLive();
+  if(I.paso==="camGuardada") return {items:{}, camara, precios:null, aprox:Object.values(camara).some(c=>c.ap), cambios:[], guardado:false, x:null, soloCam:true};
   return {items:I.items, camara, precios:null, aprox:Object.values(camara).some(c=>c.ap), cambios:[], guardado:false, x:null};
 }
 function invFilas(d){
@@ -6665,6 +6666,7 @@ function inventarioView(){
   const I=S.inv;
   if(I.paso==="contar") return invContarHTML();
   if(I.paso==="guardados") return invGuardadosHTML();
+  if(I.paso==="camGuardada") return invCamGuardadaHTML();
   return invResultadoHTML();
 }
 function invContarHTML(){
@@ -6764,6 +6766,7 @@ function invProdCardHTML(f,d){
   const camTxt=(f.kg?(f.cam.ap?"≈ ":""):"")+invCant(f.s,f.camQ);
   const extra=f.kg && (f.s.tipo==="v"||f.s.tipo==="b") ? `<span class="u">${+f.cam.u} ${unidad(f.s.id,+f.cam.u)}</span>` : "";
   const sup=S.empleado&&(S.empleado.rol==="admin"||S.empleado.rol==="supervisor");
+  if(d.soloCam) return `<div class="invEq"><div class="invEqh"><b>${esc(f.s.nombre)}</b></div><div class="invEqr"><div class="q t"><small>Cámara</small><b>${camTxt}</b>${extra}</div></div></div>`;
   const btn=d.guardado ? (d.x&&d.x.fijo?`<span class="invLnk noPrint" title="Conteo con candado: lo reabre supervisión" style="opacity:.7;cursor:default">🔒</span>`:((d.x&&d.x.desbloqueo_rubro&&grupoProductoDe(f.s)!==d.x.desbloqueo_rubro)?"":`<button type="button" class="invLnk noPrint" data-inv-cor="${f.id}">Corregir</button>`)) : `<button type="button" class="invLnk noPrint" data-inv-edit="${f.g}">Editar</button>`;
   return `<div class="invEq"><div class="invEqh"><b>${esc(f.s.nombre)}</b>${btn}</div>${invEqHTML(camTxt,invCant(f.s,f.loc),(f.kg&&f.cam.ap?"≈ ":"")+invCant(f.s,f.tot),extra)}</div>`;
 }
@@ -6844,6 +6847,23 @@ function invResultadoHTML0(){
   ${d.guardado?invCambiosHTML(d):""}
   <div class="tools" style="justify-content:center;gap:8px;margin:14px 0 0;flex-wrap:wrap">${d.guardado?`<button type="button" class="btn ghost" data-inv-guardados>Ver guardados</button><button type="button" class="btn ghost" id="invSalir">Terminar</button>`:""}<button type="button" class="btn ghost" id="invPdf">🖨 Exportar PDF</button></div>
   </div>`;
+}
+/** (1.243.1) «Ver lo guardado» de la Cámara (hub del Conteo inicial, con la cámara hecha y el local todavía no): el mismo desglose de la pantalla final, solo con la columna Cámara. */
+function invCamGuardadaHTML(){
+  const I=S.inv, d=invDatos(), filas=invFilas(d), tot=invTotales(filas);
+  const grupos=GRUPO_PRODUCTO_ORDEN.filter(g=>tot[g]);
+  const aprox=grupos.some(g=>tot[g].ap);
+  const rubroCard=g=>{
+    const x=tot[g], abierto=I.det===g, un=invEsHeladoG(g)?"kg":"u.";
+    const det=abierto?`<div class="tbl"><table class="invTbl invDet"><thead><tr><th>Producto</th><th>Cámara (${un})</th></tr></thead><tbody>${filas.filter(f=>f.g===g).map(f=>`<tr><td>${esc(f.s.nombre)}</td><td><b>${f.kg&&f.cam.ap?"≈ ":""}${invFmtNum(f.s,f.camQ)}</b></td></tr>`).join("")}</tbody></table></div>`:"";
+    return `<div class="invEq"><div class="invEqh"><b>${esc(GRUPO_PRODUCTO_LABEL[g]||g)}</b><button type="button" class="invLnk noPrint" data-inv-det="${g}">${abierto?"Ocultar sabores":"Ver sabores"}</button></div><div class="invEqr"><div class="q t"><small>Cámara</small><b>${invTxtG(g,x.camQ,x.ap)}</b></div></div>${det}</div>`;
+  };
+  return `<button class="btn volver" type="button" id="invSalir" style="margin-bottom:12px">‹ Volver</button>
+  <div class="invHead"><b>Cámara guardada<span class="invBadgeDef">Falta el local</span></b></div>
+  <p class="invHint">Lo que quedó guardado en la cámara. Cuando guardes el local vas a ver Cámara + Local = Total.</p>
+  <div class="invPills"><button type="button" class="chip" data-inv-res="rubro" aria-pressed="${I.res==="rubro"}">Por rubro</button><button type="button" class="chip" data-inv-res="prod" aria-pressed="${I.res==="prod"}">Por producto</button></div>
+  <div style="margin-top:12px">${I.res==="rubro" ? (grupos.map(rubroCard).join("")||`<div class="note">Todavía no hay nada guardado en la cámara.</div>`) : `<input type="search" id="invBusca" class="invBusca" placeholder="Buscar producto…" value="${esc(I.busca||"")}" aria-label="Buscar producto"><div id="invLista">${invListaProdHTML(filas,d)}</div>`}</div>
+  ${aprox?`<p class="invHint" style="margin-top:6px">«≈»: los kilos de la cámara se calculan con el peso promedio de cada sabor. Con kilos reales pasan a ser exactos.</p>`:""}`;
 }
 function invGuardadosHTML(){
   const I=S.inv;
@@ -9132,6 +9152,7 @@ document.addEventListener("click", async e=>{
   if(t.id==="avisoConteoOk"){ try{ ls.set("avisoConteoInicial","1") }catch(e){} renderApp(); return }
   if(t.id==="conteoInicialBtn"){ S.hubInicial=true; renderApp(); window.scrollTo(0,0); cargarConteoBloqueado(); return }
   if(t.id==="hubVolver"){ S.hubInicial=false; renderApp(); return }
+  if(t.id==="verCamaraGuardada"){ S.inv={paso:"camGuardada", rubro:invGrupos()[0], items:{}, tocado:{}, res:"rubro", det:null, busca:"", ver:null, lista:null, errorLista:null, restaurado:false, guardando:false, inicio:Date.now()}; renderApp(); window.scrollTo(0,0); return }
   if(t.id==="conteoBtn" && !reaCam() && (S.conteoBloqueado||S.camaraBloqueada)){ toast("Conteo cámara ya hecho 🔒. Lo desbloquea supervisión."); return }
   if(t.id==="conteoBtn"){ if(borradorConteo() && !confirm("Ya tenés un conteo sin terminar. ¿Empezar de cero y descartarlo?")) return; iniciarConteo(false,"todo"); return }
   if(t.dataset.loteAgregar){ const k=t.dataset.loteAgregar; (S.lotesExtra[k]=S.lotesExtra[k]||[]).push({f:"", c:0}); renderApp(); return }

@@ -1,0 +1,40 @@
+// «Ver lo guardado» de la Cámara: con la cámara contada y el local sin guardar, el hub ofrece el desglose solo con la columna Cámara. «Volver» regresa al hub.
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch();
+  const page = await (await b.newContext({ viewport: { width: 390, height: 900 } })).newPage();
+  const err = []; page.on("pageerror", e => err.push(e.message));
+  let fallas = 0; const ok = (c, m) => { console.log((c ? "OK   " : "FALLA") + " " + m); if (!c) fallas++ };
+  await page.goto("http://localhost:8999/"); await page.waitForSelector("#authLocal");
+  await page.fill("#authLocal", "Operaciones"); await page.click("#authLocalOk");
+  await page.fill("#authClave", "op2024"); await page.click("#authClaveOk");
+  await page.waitForSelector("[data-authemp]"); await page.click("[data-authemp]"); if (await page.waitForSelector("[data-tecla]", { timeout: 900 }).catch(() => null)) { for (const d of "1234") await page.click('[data-tecla="' + d + '"]') }
+  await page.waitForSelector("header"); await page.waitForTimeout(300);
+  await page.fill("#local", "Local prueba"); await page.press("#local", "Enter"); await page.waitForTimeout(1500);
+  await page.click("#tabs [data-t='stock']"); await page.waitForTimeout(300);
+  const mostrar = (cam, loc) => page.evaluate(([cam, loc]) => { S.camaraContada = cam; S.inicialMes = loc ? { ts: Date.now(), tipo: "inicial", cam: 1, loc: 1, tot: 2, emp: "X", camTs: 0, items: {} } : null; S.cobertura = loc ? { tipo: "inicial", ts: Date.now() } : null; S.conteoBloqueado = !!loc; S.camaraBloqueada = !!loc; S.inicialCargado = true; S._inicialLocal = S.local; S.inv = null; S.conteo = null; S.hubInicial = true; renderApp() }, [cam, loc]);
+  await mostrar(false, false); await page.waitForTimeout(200);
+  ok(!(await page.$("#verCamaraGuardada")), "sin cámara contada no hay «Ver lo guardado»");
+  await mostrar(true, true); await page.waitForTimeout(200);
+  ok(!(await page.$("#verCamaraGuardada")), "con el local ya guardado tampoco (se ve el desglose final con las dos columnas)");
+  await mostrar(true, false); await page.waitForTimeout(200);
+  ok(!!(await page.$("#verCamaraGuardada")), "cámara contada y local pendiente: la tarjeta Cámara tiene «Ver lo guardado»");
+  const st = await page.evaluate(() => { const st = stockMap(), km = kilosMap(); return { n: Object.keys(st).filter(i => st[i] > 0).length, k4: km["4"], u49: st["49"] } });
+  await page.click("#verCamaraGuardada"); await page.waitForTimeout(300);
+  let t = await page.$eval("#main", e => e.innerText);
+  ok(/Cámara guardada/.test(t) && /Por rubro/.test(t) && /Por producto/.test(t) && /Ver sabores/.test(t), "abre el desglose por rubro / por producto con «Ver sabores»");
+  const rot=await page.$$eval(".invEqr small",e=>e.map(x=>x.textContent)); ok(rot.length>0&&rot.every(x=>x==="Cámara"),"solo la columna Cámara en cada rubro (sin Local ni Total): "+rot.join("|"));
+  await page.click("[data-inv-det]"); await page.waitForTimeout(200);
+  const th = await page.$$eval(".invDet th", e => e.map(x => x.textContent));
+  ok(th.length === 2 && /Cámara/.test(th[1]), "«Ver sabores» muestra Producto y Cámara, con kilos y unidades de cada producto: " + th.join("|"));
+  const fila = await page.$$eval(".invDet tbody tr", e => e.map(x => x.innerText.replace(/\s+/g, " ")));
+  ok(fila.length > 0, "lista los productos de la cámara: " + fila.slice(0, 2).join(" ; "));
+  await page.click('[data-inv-res="prod"]'); await page.waitForTimeout(200);
+  ok(await page.$("#invBusca") && (await page.$$(".invEq")).length > 0 && !/Local/.test(await page.$eval("#invLista", e => e.innerText)), "«Por producto» también muestra solo la cámara");
+  await page.fill("#invBusca", "banana"); await page.waitForTimeout(200);
+  ok((await page.$$("#invLista .invEq")).length === 1, "el buscador filtra");
+  await page.click("#invSalir"); await page.waitForTimeout(300);
+  ok(!!(await page.$("#verCamaraGuardada")) && !!(await page.$(".hubTile")), "«Volver» regresa al hub del Conteo inicial");
+  ok(!err.length, "sin errores de consola " + err.join("|"));
+  await b.close(); console.log("FALLAS " + fallas); process.exit(fallas ? 1 : 0);
+})();
