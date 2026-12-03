@@ -38,7 +38,7 @@ const { chromium } = require("playwright");
   ok(!sinCorregir.hay, "un conteo inicial fijo no ofrece «Corregir»");
   ok(/Cámara contada/.test(sinCorregir.t) && /Cámara contada/.test(sinCorregir.t) && !/Cerrado fuera de la jornada/.test(sinCorregir.t), "muestra el candado y las dos horas, sin el cartel de fuera de jornada");
   const conCorregir = await page.evaluate(() => { S.inv.ver.fijo = false; S.inv.ver.fuera_jornada = false; renderApp(); return { hay: !!document.querySelector("[data-inv-cor]"), t: document.querySelector("#main").innerText } });
-  ok(conCorregir.hay && /Desbloqueado por supervisión/.test(conCorregir.t) && !/fuera de la jornada/i.test(conCorregir.t.replace(/Cerrado fuera de la jornada: el conteo/,"")), "desbloqueado por supervisión sí se puede corregir y lo avisa");
+  ok(!conCorregir.hay && /Desbloqueado por supervisión/.test(conCorregir.t) && !/fuera de la jornada/i.test(conCorregir.t.replace(/Cerrado fuera de la jornada: el conteo/,"")), "desbloqueado por supervisión lo avisa y no ofrece «Corregir» por producto");
   console.log("errores:", err.length ? err : "ninguno"); await b.close();
   console.log(fallas || err.length ? "FALLAS " + (fallas + err.length) : "FALLAS 0"); process.exit(fallas || err.length ? 1 : 0);
 })();

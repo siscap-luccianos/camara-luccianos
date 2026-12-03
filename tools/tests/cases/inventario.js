@@ -107,6 +107,7 @@ const { chromium } = require("playwright");
   ok(/Conteo inicial/i.test(await page.innerText(".invBadgeDef")), "queda la etiqueta «Conteo inicial»");
   txt = (await page.innerText("main")).replace(/\s+/g, " ");
   ok(/Conteo inicial guardado/i.test(txt), "se guarda y lo avisa");
+  await page.evaluate(() => { S.inv.ver.desbloqueo_rubro = "vasquetas,chocolateria"; renderApp(); });
   ok(await page.$('[data-inv-cor]') !== null || (await page.click('[data-inv-res="prod"]'), await page.waitForTimeout(150), await page.$('[data-inv-cor]') !== null), "ya guardado ofrece «Corregir»");
   ok((await page.evaluate(() => localStorage.getItem("inventarioBorrador:Local prueba") || (typeof ls !== "undefined" ? ls.get("inventarioBorrador:Local prueba", "") : ""))) === "", "se borra el borrador");
 
@@ -122,6 +123,7 @@ const { chromium } = require("playwright");
   ok(/Cambios registrados/i.test(txt) && /Banana Split/.test(txt) && /1,0 → 1,5 kg/.test(txt) && /Me confundí al tipear/.test(txt) && /Gabi Busquets/.test(txt), "queda registrado: producto, antes → después, motivo y quién");
   // otro motivo libre
   await page.click('[data-inv-res="prod"]'); await page.waitForTimeout(150);
+  await page.evaluate(() => { S.inv.ver.desbloqueo_rubro = "vasquetas,chocolateria"; renderApp(); });
   await page.click('[data-inv-cor="117"]').catch(async () => { await page.fill("#invBusca", "alfajor semi"); await page.waitForTimeout(100); await page.click('[data-inv-cor="117"]') });
   await page.waitForSelector("#invCorOv"); await page.fill("#invCorVal", "10"); await page.click('[data-inv-mot="Otro motivo"]');
   ok(await page.$eval("#invCorOk", e => e.disabled), "«Otro motivo» pide escribirlo");

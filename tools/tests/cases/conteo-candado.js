@@ -22,7 +22,7 @@ const { chromium } = require("playwright");
   h = await html("supervisor", true);
   ok(/data-inv-reabrir="77"/.test(h) && !/data-inv-desb=/.test(h) && !/data-inv-cor=/.test(h), "supervisión ve UN «Reabrir (PIN)» del conteo y ningún desbloqueo por producto");
   h = await html("encargado", false);
-  ok(/data-inv-cor=/.test(h) && /Desbloqueado por supervisión/.test(h), "con el candado abierto aparece «Corregir»");
+  ok(!/data-inv-cor=/.test(h) && /Desbloqueado por supervisión/.test(h) && /Conteo inicial/.test(h), "con el candado abierto no hay «Corregir» por producto: se ajusta desde la tarjeta Conteo inicial");
   const l = await page.evaluate(() => { S.empleado.rol = "encargado"; S.inv = { paso: "guardados", lista: [{ id: "1", ts: Date.now(), items: { "4": 2 }, camara: { "4": { u: 1, k: 10 } }, empleado: "Laura", cambios: [], tipo: "inicial" }], ocultos: [{ id: "2", tipo: "parcial", ts: Date.now(), empleado: "Pedro", libera_ts: 0 }], verDif: false }; const h = invGuardadosHTML(); S.inv = null; return h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") });
   ok(/Cargado por Laura/.test(l) && !/kg/.test(l), "la lista del inicial muestra solo quién lo cargó, sin kilos: " + l.slice(0, 160));
   ok(/Hecho por Pedro/.test(l) && !/Lo ve supervisión/.test(l), "el parcial oculto dice quién lo hizo y no «Lo ve supervisión»");
