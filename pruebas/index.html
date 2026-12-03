@@ -2028,7 +2028,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.243.5";
+const FRONTEND_VERSION = "1.243.6";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -6567,7 +6567,7 @@ function invEsHeladoG(g){ return g==="vasquetas" || (g==="baldes" && !!S.kilosRe
 function invHelado(tot){ let r=null; ["vasquetas","baldes"].forEach(g=>{ if(!invEsHeladoG(g)||!tot[g]) return; r=r||{camQ:0,loc:0,tot:0,ap:false,val:0,n:0,sinPrecio:0}; ["camQ","loc","tot","val","n","sinPrecio"].forEach(k=>{ r[k]+=tot[g][k]||0 }); if(tot[g].ap) r.ap=true }); return r }
 function invSabores(){ const l=saboresDelLocalBase(); return (S.inv&&S.inv.rubroPedido)?l.filter(s=>rubroLista(S.inv.rubroPedido).includes(grupoProductoDe(s))):l }
 function invGrupos(){ const sab=invSabores(); return GRUPO_PRODUCTO_ORDEN.filter(g=>sab.some(s=>grupoProductoDe(s)===g)) }
-function invClaveBorrador(){ return "inventarioBorrador:"+S.local }
+function invClaveBorrador(){ return (S.inv&&S.inv.pedidoId?"inventarioBorradorPedido:"+S.inv.pedidoId+":":"inventarioBorrador:")+S.local }
 function invNum(s,txt){
   const n=parseFloat(String(txt==null?"":txt).replace(",","."));
   if(!isFinite(n) || n<0) return 0;
@@ -6640,7 +6640,12 @@ function invTotales(filas){
 }
 function invFecha(ts){ return new Date(ts).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}) }
 function invGuardarBorrador(){
-  if(!S.inv || !S.local || S.inv.pedidoId) return;
+  if(!S.inv || !S.local) return;
+  if(S.inv.pedidoId){
+    const I=S.inv, hay=[I.cam,I.loc].some(d=>d&&Object.keys(d.tocado||{}).length);
+    try{ if(!hay) ls.del(invClaveBorrador()); else ls.set(invClaveBorrador(), JSON.stringify({ts:Date.now(), fase:I.fase, cam:I.cam, loc:I.loc})) }catch(e){}
+    return;
+  }
   if(!Object.keys(S.inv.tocado).length){ try{ ls.del(invClaveBorrador()) }catch(e){} return }
   try{ ls.set(invClaveBorrador(), JSON.stringify({ts:Date.now(), inicio:S.inv.inicio, rubro:S.inv.rubro, items:S.inv.items, tocado:S.inv.tocado, pesos:S.inv.pesos||{}})) }catch(e){}
 }
@@ -6673,14 +6678,16 @@ function invIniciarParcial(pedidoId, tipo, rubro){
   I.rubroPedido=_rl.join(",");
   if(I.rubroPedido){ S.filtroFamilia=_rl[0]; S.filtroCategoria="todas" }
   I.cam={items:{},pesos:{},tocado:{}}; I.loc={items:{},pesos:{},tocado:{}};
-  I.fase="camara"; I.items=I.cam.items; I.pesos=I.cam.pesos; I.tocado=I.cam.tocado;
+  I.fase="camara";
+  try{ const b=JSON.parse(ls.get(invClaveBorrador(),"")||"null"); if(b && b.cam && b.loc && (Date.now()-(+b.ts||0))<48*36e5){ I.cam=Object.assign({items:{},pesos:{},tocado:{}},b.cam); I.loc=Object.assign({items:{},pesos:{},tocado:{}},b.loc); I.fase=b.fase==="local"?"local":"camara"; I.restaurado=true } }catch(e){}
+  { const d=I.fase==="camara"?I.cam:I.loc; I.items=d.items; I.pesos=d.pesos; I.tocado=d.tocado }
   renderApp(); window.scrollTo(0,0);
 }
 function invFase(f){
   const I=S.inv; if(!I||!I.pedidoId||I.fase===f) return;
   const d=f==="camara"?I.cam:I.loc; I.fase=f; I.items=d.items; I.pesos=d.pesos; I.tocado=d.tocado;
 }
-function invSalir(){ S._inicialLocal=null; S.inv=null; renderApp(); window.scrollTo(0,0) }
+function invSalir(){ if(S.inv && S.inv.pedidoId){ invGuardarBorrador(); S.hubInicial=false; S.tab="stock" } S._inicialLocal=null; S.inv=null; renderApp(); window.scrollTo(0,0) }
 
 function inventarioView(){
   const I=S.inv;
@@ -9324,6 +9331,7 @@ document.addEventListener("focusin", e=>{
   // escribís reemplaza el "0" de siempre en vez de agregarse al lado
   // (pedido de Gabi: "siempre aparece cero y me obliga a borrarlo").
   if(e.target.id==="local"||e.target.id==="authLocal"||e.target.type==="number"||(e.target.dataset&&e.target.dataset.remitoKg!==undefined)) e.target.select();
+  if(e.target.matches&&e.target.matches("input[data-inv-in],input[data-inv-w],input[data-c],input[data-cant-input],input[data-vd]")){ const el=e.target; setTimeout(()=>{ try{ el.scrollIntoView({block:"center",behavior:"smooth"}) }catch(_){} },30) }
 });
 document.addEventListener("input", e=>{
   // Elegir una sugerencia de la lista (clic o Enter sobre la marcada) sigue de una, sin otro clic en «Continuar».
