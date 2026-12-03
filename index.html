@@ -2016,7 +2016,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.243.0";
+const FRONTEND_VERSION = "1.243.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -6764,7 +6764,7 @@ function invProdCardHTML(f,d){
   const camTxt=(f.kg?(f.cam.ap?"≈ ":""):"")+invCant(f.s,f.camQ);
   const extra=f.kg && (f.s.tipo==="v"||f.s.tipo==="b") ? `<span class="u">${+f.cam.u} ${unidad(f.s.id,+f.cam.u)}</span>` : "";
   const sup=S.empleado&&(S.empleado.rol==="admin"||S.empleado.rol==="supervisor");
-  const btn=d.guardado ? (d.x&&d.x.fijo?(sup?`<button type="button" class="invLnk noPrint" data-inv-desb="${d.x.id}" title="Desbloquear para corregir (PIN de supervisión)">🔒 Desbloquear</button>`:`<span class="invLnk noPrint" title="Solo supervisión lo desbloquea" style="opacity:.7;cursor:default">🔒</span>`):((d.x&&d.x.desbloqueo_rubro&&grupoProductoDe(f.s)!==d.x.desbloqueo_rubro)?"":`<button type="button" class="invLnk noPrint" data-inv-cor="${f.id}">Corregir</button>`)) : `<button type="button" class="invLnk noPrint" data-inv-edit="${f.g}">Editar</button>`;
+  const btn=d.guardado ? (d.x&&d.x.fijo?`<span class="invLnk noPrint" title="Conteo con candado: lo reabre supervisión" style="opacity:.7;cursor:default">🔒</span>`:((d.x&&d.x.desbloqueo_rubro&&grupoProductoDe(f.s)!==d.x.desbloqueo_rubro)?"":`<button type="button" class="invLnk noPrint" data-inv-cor="${f.id}">Corregir</button>`)) : `<button type="button" class="invLnk noPrint" data-inv-edit="${f.g}">Editar</button>`;
   return `<div class="invEq"><div class="invEqh"><b>${esc(f.s.nombre)}</b>${btn}</div>${invEqHTML(camTxt,invCant(f.s,f.loc),(f.kg&&f.cam.ap?"≈ ":"")+invCant(f.s,f.tot),extra)}</div>`;
 }
 function invListaProdHTML(filas,d){
@@ -6777,6 +6777,14 @@ function invListaProdHTML(filas,d){
   return html||`<div class="note">Ningún producto coincide.</div>`;
 }
 /** Hora de cada parte del conteo inicial (cámara y local) y la marca si el cierre cruzó el corte de jornada. */
+/** (1.243.1) Un solo desbloqueo, a nivel del conteo: «Reabrir (PIN)» (solo admin y supervisor) abre la Cámara y el Local para ajustarlos. */
+function invReabrirHTML(x){
+  if(!x||x.tipo==="parcial") return "";
+  const sup=S.empleado&&(S.empleado.rol==="admin"||S.empleado.rol==="supervisor");
+  const r=S.reapertura, hasta=Math.max((r&&r.camara&&r.camara.hasta)||0,(r&&r.local&&r.local.hasta)||0);
+  if(hasta>Date.now()) return `<div class="note noPrint" data-inv-reabierto style="background:var(--ok-soft,#E3F1E8);margin:8px 0"><b>🔓 Reabierto hasta las ${reaHora(hasta)}.</b> Se ajustan la Cámara y el Local por separado desde el Conteo inicial.</div>`;
+  return sup?`<div class="noPrint" style="margin:8px 0"><button type="button" class="btn" data-inv-reabrir="${esc(x.id)}">🔒 Reabrir (PIN)</button></div>`:"";
+}
 function invHorasHTML(x){
   if(!x) return "";
   const f=ts=>new Date(ts).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
@@ -6827,6 +6835,7 @@ function invResultadoHTML0(){
   <div class="noPrint">
   <div class="invHead"><b>Total del local${d.guardado?`<span class="invBadgeDef">${d.x&&d.x.tipo==="parcial"?"Conteo parcial"+(d.x.rubro?" · "+esc(rubroNombreConteo(d.x.rubro)):""):d.x&&d.x.tipo==="final"?"Conteo de cierre":"Conteo inicial"}</span>`:""}</b>${d.guardado?`<button type="button" class="chip" data-inv-guardados>Guardados</button>`:""}</div>
   <p class="invHint">${esc(fechaTxt)}${d.guardado?` · Guardado por ${esc(quien)}`:` · <b>Cámara</b> (stock de LogiStock) + <b>Local</b> (inventario) = <b>Total</b>.`}</p>
+  ${d.guardado?invReabrirHTML(d.x):""}
   <div class="invTot">${helado?`<small>Helado en el local</small><b>${invTxtG("vasquetas",helado.tot,helado.ap)}</b><span>Cámara ${invTxtG("vasquetas",helado.camQ,helado.ap)} + local ${invTxtG("vasquetas",helado.loc)}</span>`:`<small>Total del local</small><span style="font-size:.9rem;color:inherit">${otrosTxt||"Todavía no hay nada cargado."}</span>`}${helado&&otrosTxt?`<span style="display:block;margin-top:6px">${otrosTxt}</span>`:""}</div>
   <div class="invPills"><button type="button" class="chip" data-inv-res="rubro" aria-pressed="${I.res==="rubro"}">Por rubro</button><button type="button" class="chip" data-inv-res="prod" aria-pressed="${I.res==="prod"}">Por producto</button></div>
   <div style="margin-top:12px">${I.res==="rubro" ? (grupos.map(rubroCard).join("")||`<div class="note">Todavía no hay nada cargado.</div>`) : `<input type="search" id="invBusca" class="invBusca" placeholder="Buscar producto…" value="${esc(I.busca||"")}" aria-label="Buscar producto"><div id="invLista">${invListaProdHTML(filas,d)}</div>`}</div>
@@ -6997,7 +7006,7 @@ function invClick(t){
   if(t.dataset.invRes){ I.res=t.dataset.invRes; renderApp(); return true }
   if(t.dataset.invDet){ I.det=I.det===t.dataset.invDet?null:t.dataset.invDet; renderApp(); return true }
   if(t.dataset.invEdit){ I.paso="contar"; I.rubro=t.dataset.invEdit; renderApp(); window.scrollTo(0,0); return true }
-  if(t.dataset.invDesb){ const id=t.dataset.invDesb; ctlDesbloquear(id, S.local, async()=>{ const r=await api("inventarios",{local:S.local}); if(r&&r.ok&&S.inv){ S.inv.lista=r.inventarios||[]; const n=S.inv.lista.find(x=>String(x.id)===String(id)); if(n) S.inv.ver=n; renderApp() } }, null, {rubros:invGrupos().filter(g=>RUBROS_CONTEO.includes(g)), rubroFijo:(S.inv&&S.inv.ver&&String(S.inv.ver.id)===String(id)?S.inv.ver.rubro:"")||""}); return true }
+  if(t.dataset.invReabrir){ const id=t.dataset.invReabrir; ctlDesbloquear(id, S.local, async()=>{ await cargarConteoBloqueado(); renderApp() }, "reabrir"); return true }
   if(t.dataset.invCor){ invAbrirCor(t.dataset.invCor); return true }
   if(t.dataset.invAbrir){ const x=(I.lista||[]).find(z=>String(z.id)===t.dataset.invAbrir); if(x){ I.ver=x; I.paso="ver"; I.res="rubro"; I.det=null; I.busca=""; renderApp(); window.scrollTo(0,0) } return true }
   if(t.dataset.invBorrar!==undefined){ if(!confirm("¿Borrar lo que cargaste y empezar de cero?")) return true; I.items={}; I.tocado={}; I.pesos={}; I.restaurado=false; try{ ls.del(invClaveBorrador()) }catch(e){} renderApp(); return true }
