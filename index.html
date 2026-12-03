@@ -4428,7 +4428,7 @@ function ctlLiberar(inventarioId, local, mostrar){
   ov.innerHTML=`<div class="mantenerBox" role="dialog" aria-modal="true" aria-labelledby="ctlTit">
     <p class="mantTit" id="ctlTit" style="margin:0">${mostrar?"Mostrar el conteo al responsable":"Volver a ocultar el conteo"}</p>
     <p class="mantSub" style="margin:0">${esc(local)} · queda registrado con tu nombre.${mostrar?" El responsable ve solo cámara + local = total.":""}</p>
-    <input id="ctlPin" type="text" inputmode="numeric" maxlength="4" class="inputMasked" placeholder="Tu PIN" name="ctl_codigo" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line)">
+    <input id="ctlPin" type="text" inputmode="numeric" maxlength="4" class="inputMasked" placeholder="4 números" name="ctl_n1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line)">
     <div class="warn" id="ctlErr" style="display:none"></div>
     <div class="mantAcc"><button type="button" class="btn ghost" data-ctl-no>Cancelar</button><button type="button" class="btn" data-ctl-si>${mostrar?"Mostrar":"Ocultar"}</button></div></div>`;
   document.body.appendChild(ov);
@@ -4468,7 +4468,7 @@ function ctlDesbloquear(inventarioId, local, despues, accion, opts){
     <p class="mantSub" style="margin:0">${esc(local)} · ${accion==="reabrir"?"el conteo inicial no se modifica. El responsable ajusta la cámara (el stock sube o baja por la diferencia) y el local, con todos los productos. Dura 24 h y se cierra solo. Queda tu nombre y el motivo.":"habilita una corrección y después se vuelve a cerrar. Queda registrado con tu nombre y el motivo; el conteo original se conserva."}</p>
     ${eleg}${fijoTx}
     <input id="ctlMotivo" type="text" maxlength="200" placeholder="Motivo (obligatorio)" value="${esc(motivo)}" name="ctl_motivo" autocomplete="off" data-lpignore="true" data-1p-ignore style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line)">
-    <input id="ctlPin" type="text" inputmode="numeric" maxlength="4" class="inputMasked" placeholder="Tu PIN" value="${esc(pin)}" name="ctl_codigo" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line)">
+    <input id="ctlPin" type="text" inputmode="numeric" maxlength="4" class="inputMasked" placeholder="4 números" value="${esc(pin)}" name="ctl_n1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line)">
     <div class="warn" id="ctlErr" style="display:none"></div>
     <div class="mantAcc"><button type="button" class="btn ghost" data-ctl-no>Cancelar</button><button type="button" class="btn" data-ctl-si${falta?" disabled":""}>${accion==="reabrir"?"Reabrir conteo":accion==="camara"?"Desbloquear":(alc==="rubro"&&rub.length?"Habilitar reconteo de "+esc(rubroNombreConteo(rub.join(","))):"Habilitar reconteo")}</button></div></div>`;
   };
@@ -8702,7 +8702,7 @@ function abrirCambiarPin(){
   if(document.getElementById("pinOv")) return;
   const tienePin = !(S.empleado && S.empleado.tienePin===false);
   const ov=document.createElement("div"); ov.id="pinOv"; ov.className="mantenerOv";
-  const campo=(id,lbl)=>`<label style="display:block;font-size:.78rem;font-weight:700;margin:10px 0 4px">${lbl}</label><input type="password" id="${id}" inputmode="numeric" maxlength="4" autocomplete="off" pattern="[0-9]*" style="width:100%;font-size:1.2rem;letter-spacing:.4em;text-align:center">`;
+  const campo=(id,lbl)=>`<label style="display:block;font-size:.78rem;font-weight:700;margin:10px 0 4px">${lbl}</label><input type="text" id="${id}" name="cn_${id}" class="inputMasked" inputmode="numeric" maxlength="4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" pattern="[0-9]*" style="width:100%;font-size:1.2rem;letter-spacing:.4em;text-align:center">`;
   ov.innerHTML=`<div class="mantenerBox" role="dialog" aria-modal="true" aria-labelledby="pinTit">
     <p class="mantTit" id="pinTit" style="margin:0">${tienePin?"Cambiar mi PIN":"Crear mi PIN"}</p>
     <p class="mantSub">${tienePin?"4 números. Escribí el actual para confirmar que sos vos.":"Todavía no tenés PIN. Elegí uno de 4 números."}</p>
