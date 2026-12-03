@@ -2018,7 +2018,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.243.7";
+const FRONTEND_VERSION = "1.243.8";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -8312,7 +8312,7 @@ function renderBar(){
     const faltaVencC=faltaVencIds.concat(faltaKgBloq), faltaKgC=faltaKgBloq.length;
     const faltaOtros=faltaVencIds.length>0;
     programarBorradorConteo();
-    const avisoVK=`${faltaKgTocados.length?`<div class="warn">Faltan los kilos totales de ${faltaKgTocados.length} ${faltaKgTocados.length===1?"sabor que contaste":"sabores que contaste"}.</div>`:""}${(faltaVencC.length-faltaKgC)>0?`<div class="warn">Revisá el vencimiento de ${faltaVencC.length-faltaKgC} ${(faltaVencC.length-faltaKgC)===1?"producto":"productos"} para guardar el conteo.</div>`:""}`;
+    const avisoVK=`${faltaKgTocados.length?`<div class="warn">Faltan los kilos totales de ${faltaKgTocados.length} ${faltaKgTocados.length===1?"sabor que contaste":"sabores que contaste"}. Andá a: ${(()=>{ const c={}; faltaKgTocados.forEach(id=>{ const g=grupoProductoDe(S.saboresPorId[id]||{}); c[g]=(c[g]||0)+1 }); return Object.keys(c).map(g=>`<b>${esc(GRUPO_PRODUCTO_LABEL[g]||g)}</b> (${c[g]})`).join(" · ") })()}.</div>`:""}${(faltaVencC.length-faltaKgC)>0?`<div class="warn">Revisá el vencimiento de ${faltaVencC.length-faltaKgC} ${(faltaVencC.length-faltaKgC)===1?"producto":"productos"} para guardar el conteo.</div>`:""}`;
     const rc=conteoResumen();
     if(S.conteoRevisar){
       const pend=conteoFaltaConfirmar(rc);
