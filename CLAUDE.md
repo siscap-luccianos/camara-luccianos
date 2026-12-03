@@ -7,6 +7,28 @@ App para registrar **salidas de cámara**, **ingresos** de vasquetas/baldes y **
 - Publicada en GitHub Pages: https://siscap-luccianos.github.io/camara-luccianos/ (rama `main`, raíz).
 - Stack objetivo: **HTML/JS estático en GitHub Pages + Google Apps Script + Google Sheets** (mismo patrón que SisCap y Lucciano's Academy, repos hermanos en la org `siscap-luccianos`).
 
+## REGLAS DE TRABAJO CON GABI (pedido explícito 03/12/2026, leer primero)
+
+Gabi perdió mucho tiempo y plata por errores repetidos. Cumplir SIEMPRE:
+1. **Antes de construir, repetir en 1–2 líneas lo que se entendió y preguntar lo que no esté 100 % claro.** Nunca construir sobre una suposición. Si una frase de Gabi admite dos lecturas, preguntar.
+2. **Respuestas cortas y claras.** Sin párrafos largos ni listas enormes; lo concreto primero.
+3. **Entregar exactamente lo que se mostró o acordó.** Si se mostró una captura o mock, lo construido tiene que verse igual; antes de decir «listo» comparar con una captura real. No agregar ni sacar elementos por cuenta propia.
+4. **No cambiar nada que no se pidió.** Si un cambio afecta otra pantalla, avisar y preguntar.
+5. **Planilla de producción:** leer la fila exacta antes y después de escribir (ya se escribió una fila equivocada). Los números de fila = id + 1 (encabezado en la fila 1). Nunca reutilizar ids.
+6. **No avanzar con pruebas fallando;** repetir las pruebas principales antes de publicar. Producción solo con el OK explícito de Gabi.
+7. **index.html tiene un diccionario i18n en una línea larga:** nunca hacer reemplazos globales de texto; verificar la sintaxis de los 2 `<script>` y de `Code.gs` antes de commitear.
+8. Los tests se corren por filtro (`node tools/tests/run.js <filtro>`); la suite completa tarda más de 10 minutos.
+
+### Lo decidido del Conteo inicial / Reabrir / Baldes (01–03/12/2026)
+- **El conteo inicial NO se modifica nunca:** queda como estadística. Un reconteo se ve al lado, pintado (amarillo 1 vez, naranja 2 o más), con quién lo hizo (la persona del local) y quién lo habilitó (supervisión).
+- **Reabrir (PIN + motivo, solo admin/supervisor):** un solo botón, en Control › detalle y en Stock › Conteos guardados (sin desbloqueo por producto). Abre 24 h **Cámara y Local, en dos tarjetas separadas**, todos los rubros: lo que está bien queda cargado, lo que estaba en cero aparece en 0. Cámara: ajusta el stock **por diferencia** (si tenía 10 y pone 12, +2; lo retirado después ya está descontado). Local: se corrige en el mismo conteo con todos los productos. Cada parte se cierra sola al guardar, con la pregunta «¿Vas a terminar y guardar?». «Habilitar reconteo» queda solo para parciales.
+- **Control:** arriba, una línea «Corregido por … · motivo · el original se conserva» y otra «Reconteo hecho por X · fecha · lo habilitó Y». Las marcas «(reconteo +N)» van en la tabla por producto, y el **Total del producto incluye el reconteo de la cámara**.
+- **Solicitud de conteo inicial:** el aviso NO lleva botón «Hacer el conteo»: se entra por la tarjeta «Conteo inicial» de Stock (primero cámara, después local). Aclara «primero el stock, el remito después, en Ingreso». Tras guardar la cámara hay «Ver lo guardado» (desglose solo con la columna Cámara).
+- **Baldes en kilos:** solo en la carga de Conteo cámara y Conteo local, con `kilos_reales=SI` (casillas de peso una al lado de la otra o «Cargar total de kilos y cantidad»). 12 kg o más por balde = raro (confirmar), más de 15 kg = imposible. Salida, Ingreso, remito, Devolución y Stock siguen por unidad. Idea pendiente (Gabi lo evalúa después): peso promedio para todo.
+- **Campos de PIN:** el navegador solo puede ofrecer guardar la contraseña de Operaciones; los demás PIN son `type="text"` con `.inputMasked`.
+- Cartel «Cerrado fuera de la jornada…» sacado de pantalla.
+- Pendientes de Gabi: abrirle Unicenter (que recargue), Santa Fe y Paraná y Obelisco cargan el Local, Torreón lo habla ella; producción: primero el front y después `Code.gs`.
+
 ## Estado actual (29/09/2026, tarde)
 
 **Fase 1 implementada de punta a punta** (backend + frontend). Falta que Gabi despliegue el backend (pasos en `apps-script/README.md`) y pegue la URL en `index.html` — hasta entonces la app publicada en GitHub Pages muestra un aviso de "backend no conectado".

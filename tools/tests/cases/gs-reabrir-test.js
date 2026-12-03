@@ -85,4 +85,5 @@ inv=[]; r=run(`reabrirConteoInicial("Obelisco CABA","1234","motivo",sup)`); ok(!
 inv=[{id:"9",local:"Obelisco CABA",tipo:"inicial",ts:NOW-3600e3,empleado:"R",items:"{}",camara:"{}",cambios:"[]",desbloqueado_hasta:0}];
 run(`reabrirConteoInicial("Obelisco CABA","1234","motivo",sup)`); NOW+=25*3600e3;
 ok(run(`_camaraDesbloqueadaHasta("Obelisco CABA")`)<NOW,"a las 24 h vence la habilitación");
+{ const h = run(`_habilitoDe({desbloqueo: JSON.stringify([{ts:5,q:"Gabi",mot:"x"},{ts:9,q:"Carlos",mot:"faltó carga",rea:1}])})`); ok(h && h.q==="Carlos" && h.ts===9, "el conteo público dice quién lo habilitó (última reapertura): " + JSON.stringify(h)); ok(run(`_habilitoDe({desbloqueo:"[]"})`)===null, "sin reapertura no hay habilitó"); }
 console.log("FALLAS "+f); process.exit(f?1:0);

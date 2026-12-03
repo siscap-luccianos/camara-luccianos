@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.129.0";
+const BACKEND_VERSION = "1.129.1";
 
 function doPost(e) {
   let resultado;
@@ -2657,6 +2657,9 @@ const CONTEO_INICIAL_FIJO_DESDE = Date.parse("2026-12-01T00:00:00-03:00");
 /** Jornada (día comercial) de un momento: corta a las 04:00, hora de Argentina. */
 function _jornadaClave(ts) { return Utilities.formatDate(new Date(Number(ts) - 4 * 3600 * 1000), "America/Argentina/Buenos_Aires", "yyyy-MM-dd"); }
 
+/** (1.129.1) Quién y cuándo habilitó (reabrió) por última vez ese conteo: lo guarda el log de desbloqueos con la marca rea. */
+function _habilitoDe(r) { const x = _jsonObj(r.desbloqueo, []).filter((l) => l && l.rea).slice(-1)[0]; return x ? { q: String(x.q || ""), mot: String(x.mot || ""), ts: Number(x.ts) || 0 } : null; }
+
 function _hojaInventarios() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName("Inventarios");
@@ -2742,7 +2745,7 @@ function _inventarioPublico(r, verValor) {
     cambios: _jsonObj(r.cambios, []),
     camara_ts: Number(r.camara_ts) || 0, fuera_jornada: _esVerdadero(r.fuera_jornada) === true,
     tipo: String(r.tipo) === "parcial" ? "parcial" : String(r.tipo) === "final" ? "final" : "inicial",
-    rubro: String(r.rubro || ""), desbloqueo_rubro: String(r.desbloqueo_rubro || ""),
+    rubro: String(r.rubro || ""), desbloqueo_rubro: String(r.desbloqueo_rubro || ""), habilito: _habilitoDe(r),
     desbloqueado_hasta: Number(r.desbloqueado_hasta) || 0,
     visible_resp_ts: Number(r.visible_resp_ts) || 0,
     visible_hasta: (Number(r.visible_resp_ts) || 0) > 0 ? (Number(r.visible_resp_ts) || 0) + VISIBLE_RESP_MS : 0,
@@ -3742,7 +3745,7 @@ function controlDetalle(local, inventarioId, empleado) {
   if (!elegido) return { ok: false, error: "No se encontró ese conteo." };
   const esCmp = String(elegido.tipo) === "parcial" || String(elegido.tipo) === "final";
   const base = esCmp ? (mios.filter((r) => String(r.tipo) !== "parcial" && Number(r.ts) < Number(elegido.ts)).pop() || null) : null;
-  const resumenDe = (r) => Object.assign({ id: r.id, tipo: String(r.tipo) === "final" ? "final" : String(r.tipo) === "parcial" ? "parcial" : "inicial", rubro: String(r.rubro || ""), desbloqueo_rubro: String(r.desbloqueo_rubro || ""), ts: Number(r.ts) || 0, empleado: r.empleado || "", fijo: _inventarioPublico(r, false).fijo, desbloqueado_hasta: Number(r.desbloqueado_hasta) || 0, visible_resp_ts: Number(r.visible_resp_ts) || 0, visible_hasta: (Number(r.visible_resp_ts) || 0) > 0 ? (Number(r.visible_resp_ts) || 0) + VISIBLE_RESP_MS : 0, cambios: _jsonObj(r.cambios, []).slice(-1), libera_ts: String(r.tipo) === "final" ? _liberaCierreTs(r.ts) : 0 }, _resumenConteo(r, catalogo));
+  const resumenDe = (r) => Object.assign({ id: r.id, tipo: String(r.tipo) === "final" ? "final" : String(r.tipo) === "parcial" ? "parcial" : "inicial", rubro: String(r.rubro || ""), desbloqueo_rubro: String(r.desbloqueo_rubro || ""), habilito: _habilitoDe(r), ts: Number(r.ts) || 0, empleado: r.empleado || "", fijo: _inventarioPublico(r, false).fijo, desbloqueado_hasta: Number(r.desbloqueado_hasta) || 0, visible_resp_ts: Number(r.visible_resp_ts) || 0, visible_hasta: (Number(r.visible_resp_ts) || 0) > 0 ? (Number(r.visible_resp_ts) || 0) + VISIBLE_RESP_MS : 0, cambios: _jsonObj(r.cambios, []).slice(-1), libera_ts: String(r.tipo) === "final" ? _liberaCierreTs(r.ts) : 0 }, _resumenConteo(r, catalogo));
   const regsCtl = base ? _leerCrudo("Registros") : null;
   const cmp = base ? _compararConteoTotal(base, elegido, local, catalogo, regsCtl) : null;   // TOTAL: cámara + local
   const cmpCam = base ? _compararConteo(base, elegido, local, catalogo, regsCtl) : null;     // solo cámara (dato secundario)
