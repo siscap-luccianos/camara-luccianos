@@ -1,4 +1,4 @@
-// (1.242.0) Con kilos reales los BALDES (tipo b) se cargan en kilos igual que las vasquetas SOLO en los conteos (Conteo cámara: casillas y total;
+// (1.243.0) Con kilos reales los BALDES (tipo b) se cargan en kilos igual que las vasquetas SOLO en los conteos (Conteo cámara: casillas y total;
 // Conteo local), con límites propios (12 kg o más = raro, más de 15 kg = imposible, sin mínimo). Salida, Ingreso, remito, Stock y
 // escáner siguen por unidad. Sin kilos reales los baldes siguen por unidad, sin cambios.
 const { chromium } = require("playwright");

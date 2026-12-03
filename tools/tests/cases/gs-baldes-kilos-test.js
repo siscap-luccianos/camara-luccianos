@@ -1,4 +1,4 @@
-// Code.gs 1.128.0: con Locales.kilos_reales=SI los BALDES (tipo "b") van en kilos como las vasquetas (registrar, conteo, conteoParcial,
+// Code.gs 1.129.0: con Locales.kilos_reales=SI los BALDES (tipo "b") van en kilos como las vasquetas (registrar, conteo, conteoParcial,
 // y guardarInventario, SOLO en los conteos), con límites propios (más de 15 kg por balde = imposible, sin mínimo).
 // En un local SIN kilos reales no cambia nada.
 const vm=require("vm"),fs=require("fs");
@@ -28,7 +28,7 @@ const emp={id:"1",nombre:"Gabi",rol:"admin"}; sb.emp=emp;
 const run=c=>vm.runInContext(c,sb);
 let f=0; const ok=(c,m)=>{console.log((c?"OK   ":"FALLA")+" "+m); if(!c)f++};
 let r;
-ok(run("BACKEND_VERSION")==="1.128.0","BACKEND_VERSION 1.128.0");
+ok(run("BACKEND_VERSION")==="1.129.0","BACKEND_VERSION 1.129.0");
 // ---- helpers
 ok(run(`_esBaldeKg(_tagKR(_leerCrudo("Sabores"),true)[1])`)===true && run(`_esBaldeKg(_tagKR(_leerCrudo("Sabores"),false)[1])`)===false,"_tagKR marca los baldes solo con kilos reales");
 ok(run(`_tagKR(_leerCrudo("Sabores"),true)[1]!==_leerCrudo("Sabores")[1] && _leerCrudo("Sabores")[1]._kr===undefined`),"_tagKR copia: no ensucia las filas originales");

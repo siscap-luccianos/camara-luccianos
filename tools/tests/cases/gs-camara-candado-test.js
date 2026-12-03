@@ -41,7 +41,8 @@ E("encargado"); ok(bloq()===false,"y el responsable puede recontar mientras no h
 E("supervisor"); r=run(`desbloquearConteoCamara("Galerías","1234","por un error de carga",emp)`); ok(r.ok&&r.desbloqueado_hasta>NOW,"con PIN y motivo se desbloquea 24 h");
 ok(audit.some(a=>a[0]==="desbloquear_conteo_camara"),"queda en Auditoría");
 E("encargado"); ok(bloq()===false,"el responsable puede recontar la cámara");
-sb._coberturaMes=()=>({tipo:"inicial",ts:NOW}); ok(bloq()===true,"con el conteo inicial guardado la cámara queda cerrada");
+sb._coberturaMes=()=>({tipo:"inicial",ts:NOW}); ok(bloq()===false,"(1.129.0) con el desbloqueo vigente (reapertura) la cámara sigue abierta aunque haya conteo inicial");
+run(`_camaraRecerrar("Galerías")`); ok(bloq()===true,"cerrado el desbloqueo, con el conteo inicial guardado la cámara queda cerrada");
 sb._coberturaMes=()=>null;
 const cc=run(`_camaraContadaMes("Galerías")`); ok(cc&&cc.empleado==="Laura","controlDetalle sabe quién y cuándo contó la cámara");
 console.log(f?"FALLAS "+f:"TODO OK"); process.exit(f?1:0);
