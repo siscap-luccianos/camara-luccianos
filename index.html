@@ -6222,7 +6222,7 @@ function conteoInicialHubHTML(){
   const quien=ts=>ini&&ts&&!(S.camaraBloqueada&&!S.inicialMes)?`<span class="htWho">Contada el ${fch(ts)}${ini.emp?" por "+esc(ini.emp):""}</span>`:"";
   const tile=(hecho,cerrado,id,tit,icono,pend,v,paso,desc,verbo,ts,espera,reabHasta)=>{
     const chip=reabHasta?"Reabierto":cerrado?"Hecho · 🔒":hecho?"✓ Hecho":pend;
-    const accion=reabHasta?`<span class="htAcc">Ajustar · reabierto hasta las ${reaHora(reabHasta)}</span>`:cerrado?`<span class="htAcc off">Cerrado: lo desbloquea supervisión</span>`:pideSup?`<span class="htAcc off">Lo pide supervisión</span>`:espera?`<span class="htAcc off">Primero contá la cámara</span>`:`<span class="htAcc${hecho?" ghost":""}">${hecho?"Volver a contar":verbo}</span>`;
+    const accion=reabHasta?`<span class="htAcc">Ajustar · Reabierto hasta las ${reaHora(reabHasta)}</span>`:cerrado?`<span class="htAcc off">Cerrado: lo desbloquea supervisión</span>`:pideSup?`<span class="htAcc off">Lo pide supervisión</span>`:espera?`<span class="htAcc off">Primero contá la cámara</span>`:`<span class="htAcc${hecho?" ghost":""}">${hecho?"Volver a contar":verbo}</span>`;
     const cuerpo=`<span class="htTop"><span class="htIco">${ic(icono)}</span><span class="htChip ${hecho?"ok":"warn"}">${chip}</span></span><span class="htTx"><small>${paso}</small><b>${tit}</b><em class="htDesc">${desc}</em></span>${hecho?kg(v)+quien(ts):""}${accion}`;
     return (!reabHasta&&(cerrado||espera||pideSup))?`<div class="hubTile stkOff${espera?" espera":""}" aria-disabled="true">${cuerpo}</div>`:`<button type="button" class="hubTile" id="${id}" aria-label="${verbo}">${cuerpo}</button>`;
   };
@@ -6781,7 +6781,7 @@ function invHorasHTML(x){
   if(!x) return "";
   const f=ts=>new Date(ts).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
   const cam=x.camara_ts?`Cámara contada: <b>${f(x.camara_ts)}</b> · `:"";
-  return `<p class="invHint" style="margin:6px 0">${cam}Local guardado: <b>${f(x.ts)}</b></p>${x.fuera_jornada?`<div class="note" style="background:#FFF1CC;border-color:#E7C873;margin:6px 0">⚠ Cerrado fuera de la jornada: el conteo cruzó el corte de las 04:00. Lo revisa supervisión.</div>`:""}`;
+  return `<p class="invHint" style="margin:6px 0">${cam}Local guardado: <b>${f(x.ts)}</b></p>`;
 }
 function invCambiosHTML(d){
   if(!d.cambios.length) return "";
