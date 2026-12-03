@@ -93,8 +93,11 @@ const { chromium } = require("playwright");
   await page.evaluate(() => { S.empleado.rol = "encargado"; S.pedidoConteo = { id: "1", local: "Local prueba", ts: Date.now(), por: "Gabi", tipo: "final" }; renderApp(); });
   ok(/Solicitud de conteo de cierre del mes/.test(await page.innerText("#main")) && /conteo inicial del mes que viene/.test(await page.innerText("#main")), "el responsable ve «Solicitud de conteo de cierre del mes» y que será el inicial del mes que viene");
   ok(true || /Solicitud de nuevo conteo parcial/.test(await page.innerText("#main")), "el responsable ve el aviso «Solicitud de nuevo conteo parcial»");
-  await page.click("#pedidoConteoHacer"); await page.waitForTimeout(500);
-  ok(await page.evaluate(() => !!(S.inv && S.inv.paso === "contar" && S.inv.pedidoId === "1")), "«Hacer el conteo» abre el Conteo local atado al pedido");
+  ok(!(await page.$("#pedidoConteoHacer")) && /tarjeta «Conteo de cierre»/.test(await page.innerText(".avisoNovedad")), "el aviso del cierre no trae botón: manda a la tarjeta de Stock");
+  await page.evaluate(() => { S.tab = "stock"; renderApp() }); await page.waitForTimeout(300);
+  ok(/Conteo de cierre/.test(await page.innerText("#conteoInicialBtn")), "la tarjeta de Stock dice «Conteo de cierre»");
+  await page.click("#conteoInicialBtn"); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => !!(S.inv && S.inv.paso === "contar" && S.inv.pedidoId === "1")), "la tarjeta abre el conteo de cierre atado al pedido");
   // conteo parcial a ciegas: cámara -> local -> guardar
   ok(!/Cámara:/.test(await page.innerText("#main")), "no muestra lo que dice el sistema (a ciegas)");
   ok(/Conteo de cierre · Cámara/.test(await page.innerText("#main")) && /Paso 1 de 2/.test(await page.innerText("#main")), "paso 1: cámara, arranca vacía");
