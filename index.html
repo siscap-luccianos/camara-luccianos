@@ -2016,7 +2016,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.242.0";
+const FRONTEND_VERSION = "1.243.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -3644,8 +3644,12 @@ document.addEventListener("change", e=>{
   if(el.dataset.etiqFecha!==undefined){ S.etiq.fecha=el.value; S.etiq.error=null; etiqPintar(); }
   if(el.dataset.etiqCant!==undefined){ const v=Math.floor(+el.value); S.etiq.cant=Math.min(S.etiq.max, Math.max(etiqMin(S.etiq), isNaN(v)?etiqMin(S.etiq):v)); etiqPintar(); }
 });
-/** (1.241.0) Supervisión reabrió el conteo inicial: Cámara y Local vuelven a estar abiertos, con lo ya guardado cargado y lo que faltó en 0. */
-function conteoReabierto(){ return !!(S.pedidoConteo && S.pedidoConteo.tipo==="inicial" && S.pedidoConteo.reabre) }
+/** (1.243.0) Supervisión reabrió el conteo inicial (S.reapertura, del servidor): el conteo inicial NO se modifica; el responsable AJUSTA la cámara (se aplica solo la
+ *  diferencia al stock) y/o el local (se cargan los cambios sobre el mismo conteo, que conserva el original). Cada parte se cierra sola al terminar. */
+function reaCam(){ const r=S.reapertura&&S.reapertura.camara; return !!(r&&r.hasta>Date.now()) }
+function reaLoc(){ const r=S.reapertura&&S.reapertura.local; return !!(r&&r.hasta>Date.now()) }
+function conteoReabierto(){ return reaCam() }
+function reaHora(ts){ return new Date(ts).toLocaleTimeString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",hour:"2-digit",minute:"2-digit",hour12:false}) }
 function iniciarConteo(conBorrador, alcance){
   const st=stockMap();
   const bor=conBorrador?borradorConteo():null;
@@ -4277,9 +4281,9 @@ function ctlDetalleHTML(){
     <div class="ctlKpis">${bloque("INICIAL",ini)}${bloque("PARCIAL",par)}${bloque("CIERRE",cie)}<div class="ctlKpi dif ${esCmp?ctlSem(D.dif.kg,D.dif.pctKg):""}"><small>DIFERENCIA</small><b>${esCmp?(D.dif.kg<0?"−":D.dif.kg>0?"+":"")+ctlKg(Math.abs(D.dif.kg))+" kg":"—"}</b>${esCmp&&D.dif.pctKg!==null?`<i>${D.dif.pctKg<0?"−":"+"}${String(Math.abs(D.dif.pctKg)).replace(".",",")} % del inicial</i>`:""}</div></div></div>`;
   const grp=D.grupos.slice().sort((a,b)=>(GRUPO_PRODUCTO_ORDEN.indexOf(a.g)+1||99)-(GRUPO_PRODUCTO_ORDEN.indexOf(b.g)+1||99));
   const sgn=(v,kg,sig)=>!v?"—":sig+ctlV(v,kg);
-  const celdaCorr=(v,x,kg)=>{ if(!x) return `<span>${v}</span>`; const k=ctlCorrDe({a:x},["a"]); return `<span class="${k.cls}">${v}<em>(antes ${ctlV(x.antes,kg)})</em></span>` };
+  const celdaCorr=(v,x,kg,rc)=>{ if(!x&&!rc) return `<span>${v}</span>`; const k=x?ctlCorrDe({a:x},["a"]):{cls:rc.n>=2?"corrO":"corrY"}; const rt=rc?`<em>(reconteo ${(kg?rc.kg:rc.u)>0?"+":"−"}${ctlV(Math.abs(kg?rc.kg:rc.u),kg)})</em>`:""; return `<span class="${k.cls}">${v}${x?`<em>(antes ${ctlV(x.antes,kg)})</em>`:""}${rt}</span>` };
   const filaProd=(x)=>x.ini!==null&&x.ini!==undefined
-    ? `<div class="ctlPr cmp"><span class="n">${esc(x.nombre)}</span>${celdaCorr(ctlV(x.ini,x.kg),(D.base&&D.base.correcciones||{})[String(x.id)],x.kg)}<span>${sgn(x.ing,x.kg,"+")}</span><span>${sgn(x.sal,x.kg,"−")}</span><span>${sgn(x.merma,x.kg,"−")}</span><span><b>${ctlV(x.esperado,x.kg)}</b></span>${celdaCorr("<b>"+ctlV(x.tot,x.kg)+"</b>",(c.correcciones||{})[String(x.id)],x.kg)}<span>${ctlPill(x.dif,null,x.kg).replace(/ · [^<]*%/,"")}</span></div>`
+    ? `<div class="ctlPr cmp"><span class="n">${esc(x.nombre)}</span>${celdaCorr(ctlV(x.ini,x.kg),(D.base&&D.base.correcciones||{})[String(x.id)],x.kg)}<span>${sgn(x.ing,x.kg,"+")}</span><span>${sgn(x.sal,x.kg,"−")}</span><span>${sgn(x.merma,x.kg,"−")}</span><span><b>${ctlV(x.esperado,x.kg)}</b></span>${celdaCorr("<b>"+ctlV(x.tot,x.kg)+"</b>",(c.correcciones||{})[String(x.id)],x.kg,(c.recCam||{})[String(x.id)])}<span>${ctlPill(x.dif,null,x.kg).replace(/ · [^<]*%/,"")}</span></div>`
     : `<div class="ctlPr"><span class="n">${esc(x.nombre)}</span><span>${ctlV(x.cam,x.kg)}</span><span>${ctlV(x.loc,x.kg)}</span><span><b>${ctlV(x.tot,x.kg)}</b></span><span>—</span><span>—</span></div>`;
   const cabProd=esCmp
     ? `<div class="ctlPr cmp cab"><span class="n">Producto</span><span>Inicial</span><span>Ingresos</span><span>Salidas</span><span>Merma</span><span>Esperado</span><span>Conteo</span><span>Diferencia</span></div>`
@@ -4392,13 +4396,17 @@ function ctlAccionesHTML(c,D){
   const hab=fila(esIni?"Habilitar reconteo del conteo inicial":"Habilitar reconteo del conteo "+(c.tipo==="final"?"de cierre":"parcial"),
     desb?"Habilitado"+(c.desbloqueo_rubro?" solo para "+rubroNombreConteo(c.desbloqueo_rubro):"")+" hasta las "+hh(c.desbloqueado_hasta)+". Después se cierra solo.":esIni?"Permite un ajuste. El inicial original se conserva.":"Permite que el responsable lo vuelva a contar una vez. El original se conserva.",
     desb?`<button type="button" class="btn" disabled>Ya habilitado</button>`:`<button type="button" class="btn" data-ctl-desb="${esc(c.id)}" data-ctl-local="${esc(local)}">Habilitar (PIN)</button>`);
-  const reab=(c.tipo==="inicial"||c.tipo==="final")?fila("Reabrir el conteo inicial","El responsable vuelve a ver la Cámara y el Local completos: lo ya guardado queda cargado y lo que faltó aparece en 0. Al guardar, el candado se cierra solo.",`<button type="button" class="btn" data-ctl-reabrir="${esc(local)}">Reabrir (PIN)</button>`):"";
+  const rea=D&&D.reapertura, reaAb=!!(rea&&((rea.camara&&rea.camara.hasta>Date.now())||(rea.local&&rea.local.hasta>Date.now())));
+  const reaHasta=reaAb?Math.max((rea.camara&&rea.camara.hasta)||0,(rea.local&&rea.local.hasta)||0):0;
+  const reab=(c.tipo==="inicial"||c.tipo==="final")?fila("Reabrir el conteo inicial",reaAb?"Reabierto hasta las "+hh(reaHasta)+(rea.camara&&rea.camara.por?" por "+esc(rea.camara.por):"")+(rea.camara&&rea.camara.mot?" · motivo: «"+esc(rea.camara.mot)+"»":"")+". El responsable ajusta la cámara y el local; cada parte se cierra sola al guardar.":"El conteo inicial no se modifica. El responsable ajusta la cámara (sube o baja el stock por la diferencia) y el local, con todos los productos. Dura 24 h y se cierra solo.",reaAb?`<button type="button" class="btn" disabled>Ya reabierto</button>`:`<button type="button" class="btn" data-ctl-reabrir="${esc(local)}" data-ctl-reabrir-inv="${esc(c.id)}">Reabrir (PIN)</button>`):"";
   const vis=esIni?"":fila("Mostrar el resultado",
     visible?"El responsable lo ve hasta las "+hh(vhasta)+" (quedan "+Math.max(1,Math.round((vhasta-Date.now())/60000))+" min). Después se oculta solo.":auto?"Se muestra solo desde las 12:00.":"Lo ve durante 1 hora para comparar y se oculta solo. No puede copiar ni imprimir.",
     auto?"":`<button type="button" class="btn${visible?" ghost":""}" data-ctl-lib="${esc(c.id)}" data-ctl-libmostrar="${visible?0:1}" data-ctl-local="${esc(local)}">${visible?"Ocultar ahora (PIN)":"Mostrar 1 hora (PIN)"}</button>`);
   const corr=(c.cambios||[]).length?(()=>{ const u=c.cambios[c.cambios.length-1]; return `<div class="ctlAcReg">Corregido por <b>${esc(u.q)}</b> el ${dia(u.ts)}${u.mot?" · motivo: «"+esc(u.mot)+"»":""}. El original se conserva.</div>` })():"";
   const corrRub=Object.keys(c.corrRubros||{}).map(r=>{ const x=c.corrRubros[r]; return `<div class="ctlAcReg ctlCorrRubro" data-corr-rubro="${esc(r)}"><b>${esc(rubroNombreConteo(r))} · corregido ×${x.n}</b>${x.q?" · por "+esc(x.q):""}${x.ts?" el "+dia(x.ts):""}. Los demás rubros no se tocaron.</div>` }).join("");
-  return `<div class="ctlAcc noPrint"><div class="ctlAcCab"><span class="ico">${desb?"🔓":"🔒"}</span><div><b>${CTL_TIPO[c.tipo]||"Conteo"}${c.rubro?" · "+esc(rubroNombreConteo(c.rubro)):""} del ${dia(c.ts)}</b><span>Hecho por ${esc(c.empleado||"—")}</span></div><span class="ctlAcChip ${desb?"ab":"ce"}">${desb?"Habilitado":"Cerrado"}</span></div>${corr}${corrRub}${vis}${reab||hab}</div>`;
+  const recL=(c.recCamLista||[]).map(x=>{ const n=(c.recCamLista||[]).filter(y=>y.prods.some(p=>x.prods.some(q=>q.id===p.id))&&y.ts<=x.ts).length; const cls=n>=2?"corrO":"corrY"; return `<div class="ctlAcReg ctlRecCam ${cls}" data-rec-cam><b>Reconteo de la cámara</b> · ${esc(x.q)} · ${dia(x.ts)} ${hh(x.ts)}${x.mot?" · motivo: «"+esc(x.mot)+"»":""}<br>${x.prods.map(p=>esc(p.nombre)+" <b>"+(p.u>0?"+":"−")+Math.abs(p.u)+(p.kg&&p.k?" ("+(p.k>0?"+":"−")+ctlKg(Math.abs(p.k))+" kg)":"")+"</b>").join(" · ")||"Sin diferencias"}</div>` }).join("");
+  const reaLoc0=(c.cambios||[]).filter(x=>x.rea).length?`<div class="ctlAcReg ctlRecLoc ${(c.cambios||[]).filter(x=>x.rea).length>1?"corrO":"corrY"}" data-rec-local><b>Reconteo del local</b> · ${esc(c.cambios[c.cambios.length-1].q)} · ${dia(c.cambios[c.cambios.length-1].ts)} ${hh(c.cambios[c.cambios.length-1].ts)}<br>${(c.cambios||[]).filter(x=>x.rea).slice(-12).map(x=>esc((S.saboresPorId[x.s]||{nombre:"#"+x.s}).nombre)+" <b>"+(x.despues>=x.antes?"+":"−")+ctlKg(Math.abs(x.despues-x.antes))+"</b>").join(" · ")}</div>`:"";
+  return `<div class="ctlAcc noPrint"><div class="ctlAcCab"><span class="ico">${desb||reaAb?"🔓":"🔒"}</span><div><b>${CTL_TIPO[c.tipo]||"Conteo"}${c.rubro?" · "+esc(rubroNombreConteo(c.rubro)):""} del ${dia(c.ts)}</b><span>Hecho por ${esc(c.empleado||"—")}</span></div><span class="ctlAcChip ${desb||reaAb?"ab":"ce"}">${reaAb?"Reabierto":desb?"Habilitado":"Cerrado"}</span></div>${corr}${corrRub}${recL}${reaLoc0}${vis}${reab||hab}</div>`;
 }
 function camaraCardHTML(D){
   const c=D&&D.camaraCont; if(!c) return "";
@@ -4457,7 +4465,7 @@ function ctlDesbloquear(inventarioId, local, despues, accion, opts){
     const falta=alc==="rubro"&&!rub.length;
     ov.innerHTML=`<div class="mantenerBox" role="dialog" aria-modal="true" aria-labelledby="ctlTit">
     <p class="mantTit" id="ctlTit" style="margin:0">${accion==="reabrir"?"Reabrir el conteo inicial":accion==="camara"?"Desbloquear conteo":"Habilitar reconteo"}</p>
-    <p class="mantSub" style="margin:0">${esc(local)} · ${accion==="reabrir"?"el responsable ve la Cámara y el Local completos, con lo ya guardado cargado. Al guardar se cierra solo. Queda tu nombre y el motivo; el conteo anterior se conserva.":"habilita una corrección y después se vuelve a cerrar. Queda registrado con tu nombre y el motivo; el conteo original se conserva."}</p>
+    <p class="mantSub" style="margin:0">${esc(local)} · ${accion==="reabrir"?"el conteo inicial no se modifica. El responsable ajusta la cámara (el stock sube o baja por la diferencia) y el local, con todos los productos. Dura 24 h y se cierra solo. Queda tu nombre y el motivo.":"habilita una corrección y después se vuelve a cerrar. Queda registrado con tu nombre y el motivo; el conteo original se conserva."}</p>
     ${eleg}${fijoTx}
     <input id="ctlMotivo" type="text" maxlength="200" placeholder="Motivo (obligatorio)" value="${esc(motivo)}" name="ctl_motivo" autocomplete="off" data-lpignore="true" data-1p-ignore style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line)">
     <input id="ctlPin" type="text" inputmode="numeric" maxlength="4" class="inputMasked" placeholder="Tu PIN" value="${esc(pin)}" name="ctl_codigo" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line)">
@@ -4477,8 +4485,8 @@ function ctlDesbloquear(inventarioId, local, despues, accion, opts){
       if(!/^\d{4}$/.test(pin)){ err("Escribí tu PIN de 4 números."); return }
       const bSi=ov.querySelector("[data-ctl-si]"), txt0=bSi.textContent; bSi.disabled=true; bSi.textContent="Guardando…"; ov.querySelector("#ctlErr").style.display="none";
       const rubroEnv=alc==="rubro"?rub.join(","):undefined;
-      const r=await (accion==="reabrir"?api("reabrirConteoInicial",{local, pin, motivo}):accion==="camara"?api("desbloquearConteoCamara",{local, pin, motivo}):api("desbloquearInventario",{local, inventarioId, pin, motivo, rubro:rubroEnv}));
-      if(r && r.ok){ ov.remove(); toast(accion==="reabrir"?"Conteo reabierto: el responsable lo ve al entrar":rubroEnv?"Reconteo habilitado: "+rubroNombreConteo(rubroEnv):"Desbloqueado: se puede hacer una corrección"); if(despues) despues(); else ctlRefrescar() }
+      const r=await (accion==="reabrir"?api("reabrirConteoInicial",{local, pin, motivo, inventarioId}):accion==="camara"?api("desbloquearConteoCamara",{local, pin, motivo}):api("desbloquearInventario",{local, inventarioId, pin, motivo, rubro:rubroEnv}));
+      if(r && r.ok){ ov.remove(); toast(accion==="reabrir"?"Conteo reabierto por 24 h: el responsable ajusta cámara y local":rubroEnv?"Reconteo habilitado: "+rubroNombreConteo(rubroEnv):"Desbloqueado: se puede hacer una corrección"); if(despues) despues(); else ctlRefrescar() }
       else { bSi.disabled=false; bSi.textContent=txt0; err((r&&r.error)||"No se pudo desbloquear."); }
     }
   });
@@ -4520,7 +4528,7 @@ function controlClick(t){
   if(t.dataset.ctlPedir1){ ctlPedirUno(t.dataset.ctlPedir1); return true }
   if(t.dataset.ctlMasivo!==undefined){ ctlPedirMasivo(); return true }
   if(t.dataset.ctlCancelmas!==undefined){ ctlCancelarMasivo(); return true }
-  if(t.dataset.ctlReabrir){ ctlDesbloquear("", t.dataset.ctlReabrir, null, "reabrir"); return true }
+  if(t.dataset.ctlReabrir){ ctlDesbloquear(t.dataset.ctlReabrirInv||"", t.dataset.ctlReabrir, null, "reabrir"); return true }
   if(t.dataset.ctlCamdesb){ ctlDesbloquear("", t.dataset.ctlCamdesb, null, "camara"); return true }
   if(t.dataset.ctlLib){ ctlLiberar(t.dataset.ctlLib, t.dataset.ctlLocal, t.dataset.ctlLibmostrar==="1"); return true }
   if(t.dataset.ctlDesb){ const D0=controlEstado().detData, c0=D0&&D0.conteo; ctlDesbloquear(t.dataset.ctlDesb, t.dataset.ctlLocal, null, null, {rubros:((D0&&D0.grupos)||[]).map(g=>g.g).filter((g,i,a)=>a.indexOf(g)===i), rubroFijo:c0&&String(c0.id)===String(t.dataset.ctlDesb)?(c0.rubro||""):""}); return true }
@@ -4728,6 +4736,8 @@ async function cargarPedidoConteo(){
   const r=await api("pedidoConteo",{local});
   if(local!==S.local) return;
   const nuevo=(r&&r.ok&&r.pedido)||null;
+  // (1.243.0) La reapertura la habilita supervisión en cualquier momento: se consulta cada minuto mientras se está en Stock.
+  if(S.tab==="stock" && !S.inv && !S.conteo && S.empleado.rol!=="admin" && S.empleado.rol!=="supervisor" && Date.now()-(S._reaTs||0)>60000){ S._reaTs=Date.now(); cargarConteoBloqueado(); }
   if((S.pedidoConteo&&S.pedidoConteo.id)!==(nuevo&&nuevo.id)){ S.pedidoConteo=nuevo; if(!_estaEscribiendo() && !(S.inv && S.inv.paso==="contar")) renderApp(); }
 }
 function pedidoConteoBannerHTML(){
@@ -6180,7 +6190,9 @@ async function cargarConteoBloqueado(){
   const local=S.local, r=await api("inventarios",{local});
   if(local!==S.local) return;
   const b=!!(r&&r.ok&&r.conteoBloqueado), cob=(r&&r.ok&&r.cobertura)||null, cam=(r&&r.ok&&r.camaraBloqueada!==undefined)?!!r.camaraBloqueada:b;
-  const cambio=(S.conteoBloqueado!==b)||(S.camaraBloqueada!==cam)||((S.cobertura&&S.cobertura.ts)!==(cob&&cob.ts))||!S.inicialCargado;
+  const reaN=(r&&r.ok&&r.reapertura)||null;
+  const cambio=(S.conteoBloqueado!==b)||(S.camaraBloqueada!==cam)||((S.cobertura&&S.cobertura.ts)!==(cob&&cob.ts))||!S.inicialCargado||JSON.stringify(S.reapertura||null)!==JSON.stringify(reaN);
+  S.reapertura=reaN;
   S.camaraContada=!!(r&&r.ok&&r.camaraContada); S.conteoBloqueado=b; S.camaraBloqueada=cam; S.cobertura=cob; S.inicialCargado=true; S.rubrosCerrados=(r&&r.ok&&r.rubrosCerrados)||[];
   // kilos del conteo inicial del mes (cámara + local), para las tarjetas
   S.inicialMes=null;
@@ -6198,35 +6210,36 @@ function kgTxt(n){ return (Math.round((+n||0)*10)/10).toLocaleString("es-AR",{mi
 const INICIAL_SOLO_SOLICITUD=true;
 function conteoInicialHubHTML(){
   const ic=d=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const ini=S.inicialMes, reab=conteoReabierto(), locOff0=!reab&&(!!S.conteoBloqueado||!!ini);
-  const camOff=!reab&&!!(S.camaraBloqueada||S.conteoBloqueado||ini), locOff=locOff0;   // un conteo inicial guardado no se repite: queda cerrado 🔒
+  const ini=S.inicialMes, rCam=reaCam(), rLoc=reaLoc(), locOff0=!rLoc&&(!!S.conteoBloqueado||!!ini);
+  const camOff=!rCam&&!!(S.camaraBloqueada||S.conteoBloqueado||ini), locOff=locOff0;   // un conteo inicial guardado no se repite: queda cerrado 🔒
   const camHecho=camOff||!!ini||!!S.camaraContada, locHecho=locOff||!!ini; // «hecho» = ya guardado; «cerrado 🔒» = además bloqueado
   // Un solo camino (Gabi 01/12/2026): el conteo inicial lo pide supervisión desde Control. Sin solicitud, el responsable no lo puede arrancar (admin y supervisor sí).
   const supM=!!S.empleado&&(S.empleado.rol==="admin"||S.empleado.rol==="supervisor"), solic=!!(S.pedidoConteo&&S.pedidoConteo.tipo==="inicial"), pideSup=INICIAL_SOLO_SOLICITUD&&S.local!=="Local prueba"&&!solic&&!camHecho&&!locHecho;   // vale también para admin y supervisor dentro de un local: lo piden desde Control (Local prueba queda libre para probar)
   const fch=ts=>new Date(ts).toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit"});
   const nota=S.cobertura&&S.conteoBloqueado?`<div class="note" style="margin:0 0 12px"><b>${S.cobertura.tipo==="final"?"Arranca con el cierre del "+fch(S.cobertura.ts):"Este mes ya tiene su conteo inicial ("+fch(S.cobertura.ts)+")"} 🔒</b> Otro conteo: lo pide supervisión.</div>`:(!S.conteoBloqueado?"":"");
+  const rea=S.reapertura&&(rCam||rLoc)?S.reapertura:null, reaTxt=rea?`<div class="note" style="margin:0 0 12px"><b>Reabierto por supervisión hasta las ${reaHora(Math.max((rea.camara&&rea.camara.hasta)||0,(rea.local&&rea.local.hasta)||0))}.</b> Ajustá lo que haga falta: el conteo inicial no cambia, queda como estadística.${(rea.camara&&rea.camara.mot)||(rea.local&&rea.local.mot)?" Motivo: "+esc((rea.camara&&rea.camara.mot)||(rea.local&&rea.local.mot)):""}</div>`:"";
   const kg=v=>`<span class="hkg">${v?kgTxt(v):"—"} <small>kg</small></span>`;
   const quien=ts=>ini&&ts&&!(S.camaraBloqueada&&!S.inicialMes)?`<span class="htWho">Contada el ${fch(ts)}${ini.emp?" por "+esc(ini.emp):""}</span>`:"";
-  const tile=(hecho,cerrado,id,tit,icono,pend,v,paso,desc,verbo,ts,espera)=>{
-    const chip=cerrado?"Hecho · 🔒":hecho?"✓ Hecho":pend;
-    const accion=cerrado?`<span class="htAcc off">Cerrado: lo desbloquea supervisión</span>`:pideSup?`<span class="htAcc off">Lo pide supervisión</span>`:espera?`<span class="htAcc off">Primero contá la cámara</span>`:`<span class="htAcc${hecho?" ghost":""}">${hecho?"Volver a contar":verbo}</span>`;
+  const tile=(hecho,cerrado,id,tit,icono,pend,v,paso,desc,verbo,ts,espera,reabHasta)=>{
+    const chip=reabHasta?"Reabierto":cerrado?"Hecho · 🔒":hecho?"✓ Hecho":pend;
+    const accion=reabHasta?`<span class="htAcc">Ajustar · reabierto hasta las ${reaHora(reabHasta)}</span>`:cerrado?`<span class="htAcc off">Cerrado: lo desbloquea supervisión</span>`:pideSup?`<span class="htAcc off">Lo pide supervisión</span>`:espera?`<span class="htAcc off">Primero contá la cámara</span>`:`<span class="htAcc${hecho?" ghost":""}">${hecho?"Volver a contar":verbo}</span>`;
     const cuerpo=`<span class="htTop"><span class="htIco">${ic(icono)}</span><span class="htChip ${hecho?"ok":"warn"}">${chip}</span></span><span class="htTx"><small>${paso}</small><b>${tit}</b><em class="htDesc">${desc}</em></span>${hecho?kg(v)+quien(ts):""}${accion}`;
-    return (cerrado||espera||pideSup)?`<div class="hubTile stkOff${espera?" espera":""}" aria-disabled="true">${cuerpo}</div>`:`<button type="button" class="hubTile" id="${id}" aria-label="${verbo}">${cuerpo}</button>`;
+    return (!reabHasta&&(cerrado||espera||pideSup))?`<div class="hubTile stkOff${espera?" espera":""}" aria-disabled="true">${cuerpo}</div>`:`<button type="button" class="hubTile" id="${id}" aria-label="${verbo}">${cuerpo}</button>`;
   };
   const hechos=(camHecho?1:0)+(locHecho?1:0);
   const estado=hechos===2?"Completo":camHecho?"Falta el local":locHecho?"Falta la cámara":"Pendiente";
   const pie=hechos===2?"Los dos pasos hechos":hechos+" de 2 pasos hechos";
   return `<button class="btn volver" type="button" id="hubVolver" style="margin-bottom:12px">‹ Volver a Stock</button>
   <div class="pdEyebrow">Stock › Conteo inicial</div>
-  ${nota}
+  ${reaTxt}${rea?"":nota}
   <div class="hubR">
     <button type="button" class="hubRes" id="invGuardadosBtn" aria-label="Ver conteos iniciales guardados">
       <span class="htTop"><span class="htIco">${ic('<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9L12 3z"/>')}</span><span class="htChip gold">${estado}</span></span>
       <span class="htTx"><small>Cámara + Local</small><b>Conteo inicial de ${esc(mesActualTxt())}</b><span class="hubBar"><i style="width:${hechos*50}%"></i></span><span>${pie} · tocá para ver el desglose</span></span>
       <span class="hubKg">${ini?kgTxt(ini.tot):"—"} <small>kg</small></span></button>
     <div class="hubDes">
-      ${tile(camHecho,camOff,"conteoBtn","Cámara",'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.6"/>',"Pendiente",ini&&ini.cam,"Paso 1 · Lo que hay en la cámara","Contás lo que hay dentro de la cámara. Hacelo primero.","Contar la cámara",ini&&ini.camTs)}
-      ${tile(locHecho,locOff,"invBtn","Local",'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',invHayBorrador()?"Sin terminar":"Pendiente",ini&&ini.loc,"Paso 2 · Lo que hay afuera","Contás lo que está en el local, fuera de la cámara.","Contar el local",ini&&ini.ts,!camHecho&&!locHecho)}
+      ${tile(camHecho,camOff,"conteoBtn","Cámara",'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.6"/>',"Pendiente",ini&&ini.cam,"Paso 1 · Lo que hay en la cámara","Contás lo que hay dentro de la cámara. Hacelo primero.",rCam?"Ajustar la cámara":"Contar la cámara",ini&&ini.camTs,false,rCam?S.reapertura.camara.hasta:0)}
+      ${tile(locHecho,locOff,"invBtn","Local",'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',invHayBorrador()?"Sin terminar":"Pendiente",ini&&ini.loc,"Paso 2 · Lo que hay afuera","Contás lo que está en el local, fuera de la cámara.",rLoc?"Ajustar el local":"Contar el local",ini&&ini.ts,!rLoc&&!camHecho&&!locHecho,rLoc?S.reapertura.local.hasta:0)}
     </div>
   </div>`;
 }
@@ -6624,7 +6637,7 @@ function invIniciar(){
   if(b) Object.keys(b.tocado||{}).forEach(id=>{ if(S.saboresPorId[id]) tocado[id]=1 });
   const pesos={};
   if(b) Object.keys(b.pesos||{}).forEach(id=>{ if(S.saboresPorId[id] && Array.isArray(b.pesos[id])) pesos[id]=b.pesos[id].map(x=>x===""||x===null?"":+x||0) });
-  if(!b && conteoReabierto() && S.inicialMes && S.inicialMes.items){ Object.keys(S.inicialMes.items).forEach(id=>{ const n=+S.inicialMes.items[id]||0; if(S.saboresPorId[id] && n>0){ items[id]=n; tocado[id]=1 } }) }
+  if(!b && reaLoc() && S.inicialMes && S.inicialMes.items){ Object.keys(S.inicialMes.items).forEach(id=>{ const n=+S.inicialMes.items[id]||0; if(S.saboresPorId[id] && n>0){ items[id]=n; tocado[id]=1 } }) }
   S.inv={paso:"contar", rubro:(b && grupos.includes(b.rubro))?b.rubro:grupos[0], items, tocado, pesos, res:"rubro", det:null, busca:"", ver:null, lista:null, errorLista:null, restaurado:!!(b && Object.keys(tocado).length), guardando:false, inicio:b?(+b.inicio||Date.now()):Date.now()};
   S.filtroFamilia=S.inv.rubro; S.filtroCategoria="todas"; S.q=""; S.catAbierta=false; S.soloAlerta=false;
   window.scrollTo(0,0); renderApp();
@@ -6847,8 +6860,29 @@ async function invCargarLista(){
   else S.inv.errorLista=(r&&/desconocida/i.test(r.error||""))?"Falta actualizar el servidor (Code.gs) para ver los inventarios.":(r&&r.error)||"No se pudo conectar. Probá de nuevo.";
   if(S.inv.paso==="guardados") renderApp();
 }
+/** (1.243.0) Ajuste del LOCAL en una reapertura: se escriben los cambios en el MISMO conteo (el original queda en items_original). Cualquier producto del local. Cierra el candado. */
+async function invGuardarReconteoLocal(){
+  const I=S.inv; if(!I || I.guardando) return;
+  I.guardando=true; renderApp();
+  const rl=S.reapertura&&S.reapertura.local, base=(S.inicialMes&&S.inicialMes.items)||{}, valores={};
+  saboresDelLocal().forEach(sb=>{ const id=String(sb.id), n=+I.items[id]||0, antes=+base[id]||0; if(Math.abs(n-antes)>=0.005) valores[id]=n });
+  const r=await api("corregirInventarioLote",{local:S.local, inventarioId:rl&&rl.inventarioId, valores, motivo:"Reconteo por reapertura"+(rl&&rl.mot?": "+rl.mot:""), cerrar:true});
+  if(!S.inv) return;
+  if(r && r.ok){
+    try{ ls.del(invClaveBorrador()) }catch(e){}
+    S.inv.guardando=false; S.inv.ver=r.inventario; S.inv.paso="ver"; S.inv.lista=null; S.inv.res="rubro"; S.inv.det=null; S.inv.busca="";
+    if(S.reapertura){ S.reapertura.local=null; if(!S.reapertura.camara) S.reapertura=null }
+    toast(r.sinCambios?"Sin cambios: el local quedó igual al conteo inicial. Candado cerrado 🔒":"Reconteo del local guardado: "+r.cambios+" "+(r.cambios===1?"producto cambia":"productos cambian")+". Candado cerrado 🔒");
+    renderApp(); window.scrollTo(0,0); cargarConteoBloqueado();
+  } else {
+    S.inv.guardando=false;
+    toast((r&&/desconocida/i.test(r.error||""))?"Falta actualizar el servidor (Code.gs) para guardar el reconteo.":(r&&r.offline)?"Sin conexión: el reconteo necesita señal. Probá de nuevo cuando la tengas.":(r&&r.error)||"No se pudo guardar el reconteo.");
+    renderApp();
+  }
+}
 async function invGuardarServidor(){
   const I=S.inv; if(!I || I.guardando) return;
+  if(!I.pedidoId && reaLoc()) return invGuardarReconteoLocal();
   I.guardando=true; renderApp();
   const camara=invCamaraLive(), camaraKg={};
   Object.keys(camara).forEach(id=>{ if(camara[id].k!==undefined) camaraKg[id]={k:camara[id].k, ap:camara[id].ap?1:0} });
@@ -6878,10 +6912,10 @@ function invConfirmarGuardar(){
   const ov=document.createElement("div"); ov.id="invConfOv"; ov.className="mantenerOv";
   const hoy=new Date().toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit",year:"numeric"});
   ov.innerHTML=`<div class="mantenerBox" role="dialog" aria-modal="true" aria-labelledby="invConfTit">
-    <p class="mantTit" id="invConfTit" style="margin:0">¿Vas a terminar y guardar el conteo ${S.inv.pedidoId?(S.inv.pedidoTipo==="final"?"de cierre":"parcial"+(S.inv.rubroPedido?" de "+esc(rubroNombreConteo(S.inv.rubroPedido)):"")):"inicial"}?</p>
-    <p class="mantSub" style="margin:0">Vas a guardar el conteo ${S.inv.pedidoId?(S.inv.pedidoTipo==="final"?"de cierre":"parcial"):"inicial"} del <b>${esc(hoy)}</b>: cámara + local = total del local.</p>
+    <p class="mantTit" id="invConfTit" style="margin:0">¿Vas a terminar y guardar ${(!S.inv.pedidoId&&reaLoc())?"el reconteo del local":"el conteo "+(S.inv.pedidoId?(S.inv.pedidoTipo==="final"?"de cierre":"parcial"+(S.inv.rubroPedido?" de "+esc(rubroNombreConteo(S.inv.rubroPedido)):"")):"inicial")}?</p>
+    <p class="mantSub" style="margin:0">${(!S.inv.pedidoId&&reaLoc())?`Vas a guardar los cambios sobre el conteo inicial del local. Queda registrado quién, cuándo y cuánto cambió; el conteo original se conserva y el candado se cierra solo.`:`Vas a guardar el conteo ${S.inv.pedidoId?(S.inv.pedidoTipo==="final"?"de cierre":"parcial"):"inicial"} del <b>${esc(hoy)}</b>: cámara + local = total del local.`}</p>
     <p class="mantSub" style="margin:0">${S.inv.pedidoTipo==="final"?"Es el conteo de CIERRE: el stock de la cámara pasa a ser lo que contaste y es el conteo inicial del mes que viene. Queda bloqueado; solo supervisión lo puede desbloquear.":"Si seguís, el conteo queda guardado y el candado se cierra solo. Ya no vas a poder cambiarlo: lo reabre supervisión."}</p>
-    <div class="mantAcc"><button type="button" class="btn ghost" data-inv-conf-no>Seguir revisando</button><button type="button" class="btn" data-inv-conf-si>Sí, guardar conteo ${S.inv.pedidoId?(S.inv.pedidoTipo==="final"?"de cierre":"parcial"):"inicial"}</button></div></div>`;
+    <div class="mantAcc"><button type="button" class="btn ghost" data-inv-conf-no>Seguir revisando</button><button type="button" class="btn" data-inv-conf-si>${(!S.inv.pedidoId&&reaLoc())?"Sí, guardar reconteo":"Sí, guardar conteo "+(S.inv.pedidoId?(S.inv.pedidoTipo==="final"?"de cierre":"parcial"):"inicial")}</button></div></div>`;
   ov.addEventListener("click", e=>{
     if(e.target===ov || e.target.closest("[data-inv-conf-no]")){ ov.remove(); return }
     if(e.target.closest("[data-inv-conf-si]")){ ov.remove(); invGuardarServidor() }
@@ -7121,7 +7155,7 @@ function filaMovimiento(r){
   const parcialH=r.tipo==="cambio" && r.subtipo==="conteo_parcial";
   const itParcial=()=>Object.entries(r.items||{}).filter(([,q])=>+q).map(([id,q])=>`${esc(nombre(id))} <b>${+q>0?"+":"−"}${Math.abs(+q)}</b>`).join(" · ")||"Sin diferencias";
   const claseTipo=parcialH?"conteo":r.tipo==="cambio"?"cambio":r.subtipo==="devolucion"?"devolucion":r.subtipo==="desperdicio"?"desperdicio":r.subtipo==="produccion"?"produccion":CLASES_CHOCO.includes(r.subtipo)?"venta":r.tipo;
-  const labelTipo=parcialH?"conteo parcial":r.tipo==="cambio"?"cambio de sabor":r.subtipo==="devolucion"?"devolución":r.subtipo==="desperdicio"?"desperdicio":r.subtipo==="produccion"?"producción":CLASES_CHOCO.includes(r.subtipo)?etiquetaSubtipoChoco(r):r.tipo;
+  const labelTipo=parcialH?(/^Reconteo por reapertura/.test(r.motivo||"")?"reconteo":"conteo parcial"):r.tipo==="cambio"?"cambio de sabor":r.subtipo==="devolucion"?"devolución":r.subtipo==="desperdicio"?"desperdicio":r.subtipo==="produccion"?"producción":CLASES_CHOCO.includes(r.subtipo)?etiquetaSubtipoChoco(r):r.tipo;
   return `<div class="h${r.anulado?" anulado":""}"><div class="top"><span class="pill ${claseTipo}">${labelTipo}</span>
     <span class="who">${esc(r.empleado||"Sin nombre")}${r.cargado_por?` <small class="cgPor">cargada por ${esc(r.cargado_por)}</small>`:""}</span><span>${total||""} u.${r.remito?" · Remito "+esc(r.remito):""}${(r.subtipo==="desperdicio"||(r.tipo==="cambio"&&!parcialH)||CLASES_CHOCO.includes(r.subtipo))&&r.motivo&&!r.anulado?" · "+esc(r.motivo):""}</span>
     <time>${textoJornada(r.ts)}</time></div>
@@ -8235,7 +8269,7 @@ function renderBar(){
     const rc=conteoResumen();
     if(S.conteoRevisar){
       const pend=conteoFaltaConfirmar(rc);
-      inn.innerHTML=`<div class="sum"><div class="note" style="margin:0 0 8px"><b>Todavía no se guardó nada.</b> Revisá lo cargado: si está bien, tocá «Guardar definitivo»; si querés cambiar algo, «Seguir contando».</div>${rc.bloqueos.length?`<div class="warn">Corregí ${rc.bloqueos.length} ${rc.bloqueos.length===1?"número imposible":"números imposibles"} para poder guardar.</div>`:pend.length?`<div class="warn">Confirmá ${pend.length} ${pend.length===1?"número":"números"} para poder guardar.</div>`:(conteoParcialActivo()?`Todo confirmado. Reemplaza solo el stock de <b>${esc(etiquetaRubroConteo())}</b> de ${esc(S.local)}.`:`Todo confirmado. Reemplaza el stock actual de <b>${esc(S.local)}</b>.`)}${avisoVK}</div><button class="btn ghost" id="volver" ${S.busy?"disabled":""}>Seguir contando</button><button class="btn" id="ok" ${(S.busy||faltaVencC.length||pend.length||rc.bloqueos.length||!nContados)?"disabled":""}>${S.busy?"Guardando…":"Guardar definitivo 🔒"}</button>`;
+      inn.innerHTML=`<div class="sum"><div class="note" style="margin:0 0 8px"><b>Todavía no se guardó nada.</b> Revisá lo cargado: si está bien, tocá «Guardar definitivo»; si querés cambiar algo, «Seguir contando».</div>${rc.bloqueos.length?`<div class="warn">Corregí ${rc.bloqueos.length} ${rc.bloqueos.length===1?"número imposible":"números imposibles"} para poder guardar.</div>`:pend.length?`<div class="warn">Confirmá ${pend.length} ${pend.length===1?"número":"números"} para poder guardar.</div>`:(conteoParcialActivo()?`Todo confirmado. Reemplaza solo el stock de <b>${esc(etiquetaRubroConteo())}</b> de ${esc(S.local)}.`:(reaCam()?`Todo confirmado. Se aplican solo las <b>diferencias</b> al stock de la cámara de ${esc(S.local)}. El conteo inicial no cambia.`:`Todo confirmado. Reemplaza el stock actual de <b>${esc(S.local)}</b>.`))}${avisoVK}</div><button class="btn ghost" id="volver" ${S.busy?"disabled":""}>Seguir contando</button><button class="btn" id="ok" ${(S.busy||faltaVencC.length||pend.length||rc.bloqueos.length||!nContados)?"disabled":""}>${S.busy?"Guardando…":reaCam()?"Guardar reconteo 🔒":"Guardar definitivo 🔒"}</button>`;
     } else {
       inn.innerHTML=`<div class="sum">${rc.sinContar.length?`<div class="warn">Hay ${rc.sinContar.length} sin contar en rubros que no tocaste: quedan como están. En los rubros que contás, lo que no cuentes queda en 0.</div>`:"Revisá los números y guardá."}${avisoVK}</div><button class="btn ghost" id="cancelConteo">Cancelar</button><button class="btn" id="go" ${(faltaKgTocados.length||faltaOtros)?"disabled":""}>Revisar lo cargado</button>`;
     }
@@ -8489,6 +8523,40 @@ async function guardarContado(terminar,definitivo){
       S.conteoRevisar=false; if(!offline) await cargarDatos();
       if(terminar){ S.conteoAlcance="todo"; S.conteo=null; resetConteoEsc(); S.conteoTocado={}; S.conteoAck={}; S.conteoInicio=0; S.vencConteo={}; S.kilosConteo={}; S.conteoPesos={}; S.vencOmit={}; limpiarLotesExtra("conteo:"); clearTimeout(_borradorTimer); descartarBorradorConteo() }
       else programarBorradorConteo();
+    }
+  } finally { S.busy=false; renderApp() }
+}
+/** (1.243.0) Ajuste de la CÁMARA en una reapertura: se aplican solo las DIFERENCIAS al stock (contado − stock actual, por rubro, con conteoParcial marcado como
+ *  reconteo por reapertura). No crea un conteo inicial nuevo ni cambia el inicial. Al terminar el candado de la cámara se cierra solo. Necesita señal. */
+async function guardarReconteoCamara(){
+  if(S.busy) return;
+  const sabs=saboresDelConteo().filter(sb=>S.conteo[String(sb.id)]!==undefined);
+  const st=stockMap(), km=S.kilosReales?kilosMap():{};
+  const porRubro={};
+  sabs.forEach(sb=>{ (porRubro[grupoProductoDe(sb)]=porRubro[grupoProductoDe(sb)]||[]).push(String(sb.id)) });
+  const cambian=sabs.filter(sb=>{ const id=String(sb.id); const n=S.conteo[id]||0; if(n!==Math.max(0,st[id]||0)) return true; if(S.kilosReales&&esVasquetaKilos(id)&&n>0){ const k=kilosNum(S.kilosConteo[id]); return Math.abs((k||0)-(km[id]||0))>=0.005 } return false });
+  const nombres=cambian.slice(0,5).map(sb=>sb.nombre).join(", ")+(cambian.length>5?" y "+(cambian.length-5)+" más":"");
+  const txt="¿VAS A TERMINAR Y GUARDAR EL RECONTEO DE LA CÁMARA?\n"+(cambian.length?"Cambian "+cambian.length+" "+(cambian.length===1?"producto":"productos")+": "+nombres+".\nSe aplica solo la diferencia al stock (si había 10 y ponés 12, son +2).":"No hay diferencias con el stock actual.")+"\nEl conteo inicial no cambia. El candado de la cámara se cierra solo.";
+  if(!confirm(txt)) return;
+  S.busy=true; renderBar();
+  let fallo=false;
+  try{
+    for(const rubro of Object.keys(porRubro)){
+      const items={}, kilosC={}, kilosDelta={};
+      porRubro[rubro].forEach(id=>{
+        items[id]=S.conteo[id]||0;
+        if(S.kilosReales && esKgConteo(id)){ const k=kilosNum(S.kilosConteo[id]); if(items[id]>0&&k>0) kilosC[id]=k; if(esVasquetaKilos(id)){ const d=Math.round(((kilosC[id]||0)-(km[id]||0))*100)/100; if(d!==0) kilosDelta[id]=d } }
+      });
+      const pesosC=pesosConteoDe(porRubro[rubro]), rotC=rotulosConteoDe(porRubro[rubro]);
+      const r=await api("conteoParcial",{clienteId:uuid(), local:S.local, rubro, items, kilos:Object.keys(kilosC).length?kilosC:undefined, kilosDelta:Object.keys(kilosDelta).length?kilosDelta:undefined, pesos:Object.keys(pesosC).length?pesosC:undefined, rotulos:Object.keys(rotC).length?rotC:undefined, reapertura:true});
+      if(!(r&&r.ok)){ toast((r&&r.offline)?"Sin conexión: el reconteo necesita señal. Probá de nuevo cuando la tengas.":(r&&r.error)||"No se pudo guardar el reconteo."); fallo=true; break }
+    }
+    if(!fallo){
+      const rc=await api("cerrarReapertura",{local:S.local, parte:"camara"});
+      if(S.reapertura){ S.reapertura.camara=null; if(!S.reapertura.local) S.reapertura=null }
+      toast(rc&&rc.ok?"Reconteo de la cámara guardado: "+cambian.length+" "+(cambian.length===1?"producto ajustado":"productos ajustados")+". Candado cerrado 🔒":"Reconteo guardado, pero no se pudo cerrar el candado: avisá a supervisión.");
+      S.conteoAlcance="todo"; S.conteo=null; resetConteoEsc(); S.conteoRevisar=false; S.conteoTocado={}; S.conteoAck={}; S.conteoInicio=0; S.vencConteo={}; S.kilosConteo={}; S.conteoPesos={}; S.vencOmit={}; limpiarLotesExtra("conteo:"); clearTimeout(_borradorTimer); descartarBorradorConteo();
+      await cargarDatos(); cargarConteoBloqueado();
     }
   } finally { S.busy=false; renderApp() }
 }
@@ -9055,7 +9123,7 @@ document.addEventListener("click", async e=>{
   if(t.id==="avisoConteoOk"){ try{ ls.set("avisoConteoInicial","1") }catch(e){} renderApp(); return }
   if(t.id==="conteoInicialBtn"){ S.hubInicial=true; renderApp(); window.scrollTo(0,0); cargarConteoBloqueado(); return }
   if(t.id==="hubVolver"){ S.hubInicial=false; renderApp(); return }
-  if(t.id==="conteoBtn" && (S.conteoBloqueado||S.camaraBloqueada)){ toast("Conteo cámara ya hecho 🔒. Lo desbloquea supervisión."); return }
+  if(t.id==="conteoBtn" && !reaCam() && (S.conteoBloqueado||S.camaraBloqueada)){ toast("Conteo cámara ya hecho 🔒. Lo desbloquea supervisión."); return }
   if(t.id==="conteoBtn"){ if(borradorConteo() && !confirm("Ya tenés un conteo sin terminar. ¿Empezar de cero y descartarlo?")) return; iniciarConteo(false,"todo"); return }
   if(t.dataset.loteAgregar){ const k=t.dataset.loteAgregar; (S.lotesExtra[k]=S.lotesExtra[k]||[]).push({f:"", c:0}); renderApp(); return }
   if(t.dataset.loteQuitar){ const [k,i]=t.dataset.loteQuitar.split("|"); if(S.lotesExtra[k]) S.lotesExtra[k].splice(+i,1); renderApp(); return }
@@ -9127,7 +9195,7 @@ document.addEventListener("click", async e=>{
   if(t.dataset.cverTodos!==undefined){ S.conteoVerTodos=!S.conteoVerTodos; renderApp(); return }
   if(t.id==="continuarConteo"){ iniciarConteo(true); return }
   if(t.id==="descartarBorradorBtn"){ if(!confirm("¿Descartar el conteo sin terminar? Se pierde lo que cargaste. El stock del local no cambia.")) return; descartarBorradorConteo(); renderApp(); return }
-  if(t.id==="ok"){ if(S.tab==="stock"&&S.conteo){ if(conteoResumen().sinContar.length||(candadoRubrosActivo()&&(S.rubrosCerrados||[]).length)) guardarContado(true,true); else guardarConteo() } else guardarMovimiento(); return }
+  if(t.id==="ok"){ if(S.tab==="stock"&&S.conteo&&reaCam()&&!conteoParcialActivo()){ guardarReconteoCamara(); return } if(S.tab==="stock"&&S.conteo){ if(conteoResumen().sinContar.length||(candadoRubrosActivo()&&(S.rubrosCerrados||[]).length)) guardarContado(true,true); else guardarConteo() } else guardarMovimiento(); return }
 });
 /** Los teclados numéricos del PIN (login y bloqueo de pantalla en PC) son
  *  paneles táctiles, pero en PC hace falta poder tipear con el teclado

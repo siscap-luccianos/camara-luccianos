@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.128.0";
+const BACKEND_VERSION = "1.129.0";
 
 function doPost(e) {
   let resultado;
@@ -116,7 +116,7 @@ function _despacharConSesion(accion, body, empleado) {
     case "registrar": return registrar(body.clienteId, body.tipo, body.local, body.items, body.remito, empleado, body.fotoRemito, body.subtipo, body.motivo, body.kilos, body.vencimientos, body.pesos, body.fecha, body.paraEmpleadoId, body.modoLibre, body.rotulos);
     case "leerRemito": return leerRemito(body.foto, body.mime, body.local, empleado);
     case "conteo": return conteo(body.clienteId, body.local, body.items, empleado, body.vencimientos, body.kilos, body.pesos, undefined, body.rotulos);
-    case "conteoParcial": return conteoParcial(body.clienteId, body.local, body.rubro, body.items, empleado, body.kilos, body.kilosDelta, body.pesos, body.rotulos);
+    case "conteoParcial": return conteoParcial(body.clienteId, body.local, body.rubro, body.items, empleado, body.kilos, body.kilosDelta, body.pesos, body.rotulos, body.reapertura === true);
     case "guardarInventario": return guardarInventario(body.clienteId, body.local, body.items, body.camaraKg, empleado, body.pedidoId, body.camaraContada);
     case "corregirInventario": return corregirInventario(body.local, body.inventarioId, body.saborId, body.valor, body.motivo, empleado);
     case "inventarios": return inventarios(body.local, empleado);
@@ -129,7 +129,9 @@ function _despacharConSesion(accion, body, empleado) {
     case "cancelarPedidosMasivo": return cancelarPedidosMasivo(body.locales, empleado);
     case "pedirConteoFinal": return pedirConteo(body.local, "final", empleado, body.rubro);
     case "pedirConteoInicial": return pedirConteo(body.local, "inicial", empleado, body.rubro);
-    case "reabrirConteoInicial": return reabrirConteoInicial(body.local, body.pin, body.motivo, empleado);
+    case "reabrirConteoInicial": return reabrirConteoInicial(body.local, body.pin, body.motivo, empleado, body.inventarioId);
+    case "corregirInventarioLote": return corregirInventarioLote(body.local, body.inventarioId, body.valores, body.motivo, body.cerrar, empleado);
+    case "cerrarReapertura": return cerrarReapertura(body.local, body.parte, empleado);
     case "cancelarPedidoConteo": return cancelarPedidoConteo(body.local, empleado);
     case "pedidoConteo": return pedidoConteo(body.local, empleado);
     case "liberarInventario": return liberarInventario(body.local, body.inventarioId, body.pin, body.mostrar !== false, empleado);
@@ -2375,7 +2377,7 @@ function _coberturaMes(local) {
     if (String(r.tipo) === "parcial") return;
     const m = _jornadaClave(Number(r.ts)).slice(0, 7);
     if (m === mes || (String(r.tipo) === "final" && _mesSiguiente(m) === mes)) {
-      if (!mejor || Number(r.ts) > mejor.ts) mejor = { tipo: String(r.tipo) === "final" ? "final" : "inicial", ts: Number(r.ts) };
+      if (!mejor || Number(r.ts) > mejor.ts) mejor = { tipo: String(r.tipo) === "final" ? "final" : "inicial", ts: Number(r.ts), id: r.id };
     }
   });
   return mejor;
@@ -2446,19 +2448,28 @@ function _camaraContadaMes(local) {
   });
   return mejor;
 }
-/** Hasta cuándo supervisión dejó recontar la cámara de este local (una vez; el candado vuelve a cerrarse al guardar). */
-function _camaraDesbloqueadaHasta(local) {
-  try { return Number(PropertiesService.getScriptProperties().getProperty("camaraDesb:" + String(local).trim())) || 0; } catch (e) { return 0; }
+/** (1.129.0) Reapertura del conteo inicial: supervisión habilita por 24 h el AJUSTE de la cámara y del local. Se guarda en la propiedad del script
+ *  camaraDesb:<local> como JSON {hasta, mot, por, ts, inv} (el formato viejo era solo el número «hasta»). */
+function _camaraDesb(local) {
+  try {
+    const v = PropertiesService.getScriptProperties().getProperty("camaraDesb:" + String(local).trim());
+    if (!v) return null;
+    if (/^\d+$/.test(String(v))) return { hasta: Number(v), mot: "", por: "", ts: 0, inv: "" };
+    const o = JSON.parse(v);
+    return o && Number(o.hasta) ? { hasta: Number(o.hasta), mot: String(o.mot || ""), por: String(o.por || ""), ts: Number(o.ts) || 0, inv: String(o.inv || "") } : null;
+  } catch (e) { return null; }
 }
+/** Hasta cuándo supervisión dejó ajustar la cámara de este local (el candado se cierra al terminar el ajuste). */
+function _camaraDesbloqueadaHasta(local) { const d = _camaraDesb(local); return d ? d.hasta : 0; }
 function _camaraRecerrar(local) {
   try { PropertiesService.getScriptProperties().deleteProperty("camaraDesb:" + String(local).trim()); } catch (e) { /* sin propiedad: nada que cerrar */ }
 }
-/** El Conteo cámara y el conteo suelto quedan cerrados para los responsables: ya hay un conteo inicial que cubre el mes, o la cámara ya se contó este mes (salvo que supervisión la desbloquee). */
+/** El Conteo cámara y el conteo suelto quedan cerrados para los responsables: ya hay un conteo inicial que cubre el mes, o la cámara ya se contó este mes (salvo que supervisión lo desbloquee). */
 function _conteoSueltoBloqueado(local, empleado) {
   if (empleado && (empleado.rol === "admin" || empleado.rol === "supervisor")) return false;
   if (!_candadoActivo()) return false;
-  // (1.127.0) Una solicitud de conteo inicial pendiente (incluida la que reabre el conteo) deja contar la cámara completa.
-  try { const pi = _pedidoPendiente(local); if (pi && _tipoPedido(pi.tipo) === "inicial") return false; } catch (e) { /* sin solicitud: sigue la regla de siempre */ }
+  // (1.129.0) Reapertura de supervisión vigente: el responsable puede ajustar la cámara (por diferencia, con conteoParcial).
+  if (_camaraDesbloqueadaHasta(local) > Date.now()) return false;
   // (1.126.0) La cámara se puede volver a contar hasta que se guarde el conteo inicial completo (cámara + local): recién ahí queda cerrada.
   return !!_coberturaMes(local);
 }
@@ -2562,7 +2573,7 @@ function conteo(clienteId, local, items, empleado, vencimientos, kilos, pesos, e
  *  de cada sabor. Así los demás rubros, sus vencimientos y lo que se movió mientras se contaba quedan intactos; lo que sobre
  *  en chocolatería queda «sin fecha» y lo que falte sale por FEFO. No cuenta como consumo. En locales con kilos reales las
  *  vasquetas llevan sus kilos totales (`kilos`) y la diferencia de kilos (`kilosDelta`, calculada por el cliente). */
-function conteoParcial(clienteId, local, rubro, items, empleado, kilos, kilosDelta, pesos, rotulos) {
+function conteoParcial(clienteId, local, rubro, items, empleado, kilos, kilosDelta, pesos, rotulos, reapertura) {
   if (empleado.rol === "colaborador") return { ok: false, error: "No tenés permiso para hacer el conteo físico." };
   if (!local) return { ok: false, error: "Falta el local." };
   if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
@@ -2608,6 +2619,7 @@ function conteoParcial(clienteId, local, rubro, items, empleado, kilos, kilosDel
       const existente = _leerUltimasFilas("Registros", 500).filter((r) => r.clienteId && String(r.clienteId) === String(clienteId))[0];
       if (existente) return { ok: true, id: existente.id, repetido: true };
     }
+    const esReab = reapertura === true && _camaraDesbloqueadaHasta(local) > Date.now(); // (1.129.0) ajuste de una reapertura: queda marcado en el motivo
     const stock = _stockActualLocal(local);
     const deltas = {};
     Object.keys(contados).forEach((id) => { const d = contados[id] - (Number(stock[id]) || 0); if (d !== 0) deltas[id] = d; });
@@ -2618,7 +2630,7 @@ function conteoParcial(clienteId, local, rubro, items, empleado, kilos, kilosDel
     Object.keys(pesosOk).forEach((id) => { if (deltas[id] !== undefined) pesosParcial[id] = pesosOk[id]; });
     const r = _escribirCrudo("Registros", {
       clienteId: clienteId || "", tipo: "cambio", local: local, empleadoId: empleado.id, empleado: empleado.nombre,
-      items: JSON.stringify(deltas), total: total, remito: "", ts: ts, anulado_por: "", anulado_ts: "", motivo: "Conteo parcial: " + rubro,
+      items: JSON.stringify(deltas), total: total, remito: "", ts: ts, anulado_por: "", anulado_ts: "", motivo: esReab ? "Reconteo por reapertura: " + _camaraDesb(local).mot : "Conteo parcial: " + rubro,
       foto_remito: "", subtipo: "conteo_parcial", kilos: Object.keys(kilosDeltaOk).length ? JSON.stringify(kilosDeltaOk) : "", vencimientos: "", pesos: Object.keys(pesosParcial).length ? JSON.stringify(pesosParcial) : "",
       rotulos: (function () { const r = _normalizarRotulosConteo(rotulos, pesosParcial); return Object.keys(r).length ? JSON.stringify(r) : ""; })(),
     });
@@ -2941,6 +2953,64 @@ function corregirInventario(local, inventarioId, saborId, valor, motivo, emplead
   }
 }
 
+/** (1.129.0) Ajuste del LOCAL en una reapertura: carga o corrige VARIOS productos de un inventario ya guardado de una vez (también productos que no estaban
+ *  cargados). El conteo original se conserva en items_original y cada cambio queda con antes/después, quién, cuándo y motivo. `valores`: {idSabor: lo contado}.
+ *  Con `cerrar` el candado vuelve a cerrarse al guardar. Solo vale con el conteo desbloqueado por una reapertura de supervisión. */
+function corregirInventarioLote(local, inventarioId, valores, motivo, cerrar, empleado) {
+  const err = _invPermiso(empleado, local);
+  if (err) return { ok: false, error: err };
+  motivo = String(motivo || "").trim().slice(0, 200);
+  if (!valores || typeof valores !== "object") return { ok: false, error: "Faltan los valores." };
+  _hojaInventarios();
+  const filaLocal = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
+  const pais = _paisDeLocal(filaLocal);
+  const sabs = _leerCrudo("Sabores"), excl = filaLocal ? _excluidosDelLocal(filaLocal, sabs) : [];
+  const catalogo = {};
+  _tagKR(sabs, !!filaLocal && _esVerdadero(filaLocal.kilos_reales) === true).forEach((s) => { if (_saborEnPais(s, pais) && excl.indexOf(String(s.id)) === -1) catalogo[String(s.id)] = s; });
+  const nuevos = {}, malos = [], imposibles = [];
+  Object.keys(valores).forEach((id) => {
+    const sab = catalogo[String(id)];
+    if (!sab) { malos.push(String(id)); return; }
+    const n = _invNormalizar(sab, valores[id]);
+    if (n === null) { malos.push(sab.nombre); return; }
+    if (n > CONTEO_LOCAL_KG_MAX && _esKgSab(sab)) imposibles.push(sab.nombre + ": " + String(n).replace(".", ",") + " kg");
+    nuevos[String(id)] = n;
+  });
+  if (malos.length) return { ok: false, error: "Hay productos o valores inválidos: " + malos.slice(0, 4).join(", ") + "." };
+  if (imposibles.length) return { ok: false, error: "Números imposibles en el local (más de " + CONTEO_LOCAL_KG_MAX + " kg): " + imposibles.join(", ") + "." };
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    const fila = _leerCrudo("Inventarios").filter((r) => String(r.id) === String(inventarioId))[0];
+    if (!fila || String(fila.local).trim() !== String(local).trim()) return { ok: false, error: "No se encontró ese inventario." };
+    const log = _jsonObj(fila.desbloqueo, []), ult = log.length ? log[log.length - 1] : null;
+    if (!((Number(fila.desbloqueado_hasta) || 0) > Date.now()) || !(ult && ult.rea)) return { ok: false, error: "El conteo tiene candado: supervisión lo reabre con su PIN y un motivo." };
+    if (motivo.length < 3) motivo = "Reconteo por reapertura: " + String(ult.mot || "").trim();
+    const items = _jsonObj(fila.items, {}), cambios = _jsonObj(fila.cambios, []), camara = _jsonObj(fila.camara, {});
+    const ahora = Date.now(), recId = Number(ult.ts) || 0;
+    let n = 0;
+    Object.keys(nuevos).forEach((id) => {
+      const antes = Number(items[id]) || 0, despues = nuevos[id];
+      if (antes === despues) return;
+      if (despues > 0) items[id] = despues; else delete items[id];
+      cambios.push({ ts: ahora, q: empleado.nombre, r: empleado.rol, s: id, antes: antes, despues: despues, mot: motivo, rb: _rubroDeSabor(catalogo[id]), rec: recId, rea: 1 });
+      n++;
+    });
+    const precios = _jsonObj(fila.precios, null);
+    const valorTotal = precios && Object.keys(precios).length ? _invValor(items, camara, precios, catalogo) : (fila.valor_total === undefined ? "" : fila.valor_total);
+    const cambiosFila = { items: JSON.stringify(items), cambios: JSON.stringify(cambios), valor_total: valorTotal };
+    if (!fila.items_original) cambiosFila.items_original = String(fila.items || "{}"); // el conteo inicial original no se pierde
+    if (cerrar === true) cambiosFila.desbloqueado_hasta = 0;
+    if (n || cambiosFila.items_original) _actualizarCrudo("Inventarios", fila.id, cambiosFila);
+    _auditar("corregir_inventario", empleado.id, empleado.nombre, local + ": reconteo del local, inventario " + fila.id + ", " + n + " productos cambian (" + motivo + ")");
+    _invalidarCacheDatos(local);
+    const publica = _inventarioPublico(Object.assign({}, fila, { desbloqueado_hasta: cerrar === true ? 0 : fila.desbloqueado_hasta, items: JSON.stringify(items), cambios: JSON.stringify(cambios), valor_total: valorTotal, items_original: fila.items_original || String(fila.items || "{}") }), _invVerValor(filaLocal, empleado));
+    return { ok: true, cambios: n, sinCambios: n === 0, inventario: publica };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** Últimos inventarios guardados de un local (los precios y el valor solo los ve quien puede ver el stock valorizado). */
 /** (1.123.0) Cierre definitivo del conteo por rubro: «Guardar definitivo» cierra el candado de ese rubro en ese local durante el mes (hoja CierresConteo). Hasta entonces «Guardar y seguir contando» se puede repetir. Supervisión puede seguir contando. */
 const COLUMNAS_CIERRES = ["id", "ts", "local", "rubro", "mes", "empleadoId", "empleado"];
@@ -2998,7 +3068,7 @@ function inventarios(local, empleado) {
   const lista = todos.filter((r) => _visibleParaResponsable(r, verTodo)).map((r) => _inventarioPublico(r, verValor));
   // Lo que todavía no se le muestra al responsable: solo que existe (tipo, fecha y si se libera sola), sin kilos.
   const ocultos = todos.filter((r) => !_visibleParaResponsable(r, verTodo)).map((r) => ({ id: r.id, empleado: r.empleado || "", tipo: String(r.tipo) === "final" ? "final" : "parcial", rubro: String(r.rubro || ""), ts: Number(r.ts) || 0, libera_ts: String(r.tipo) === "final" ? _liberaCierreTs(r.ts) : 0 }));
-  return { ok: true, rubrosCerrados: _rubrosCerrados(local), inventarios: lista, ocultos: ocultos, verValor: verValor, conteoBloqueado: _candadoActivo() && !_soloSupervision(empleado) && !!_coberturaMes(local) && !_pedidoInicialPendiente(local), camaraBloqueada: _conteoSueltoBloqueado(local, empleado), camaraContada: !!_camaraContadaMes(local), cobertura: _coberturaMes(local), verDiferencias: _soloSupervision(empleado) || _esVerdadero(filaLocal && filaLocal.ver_diferencias) === true };
+  return { ok: true, rubrosCerrados: _rubrosCerrados(local), inventarios: lista, ocultos: ocultos, verValor: verValor, conteoBloqueado: _candadoActivo() && !_soloSupervision(empleado) && !!_coberturaMes(local), reapertura: _reaperturaEstado(local), camaraBloqueada: _conteoSueltoBloqueado(local, empleado), camaraContada: !!_camaraContadaMes(local), cobertura: _coberturaMes(local), verDiferencias: _soloSupervision(empleado) || _esVerdadero(filaLocal && filaLocal.ver_diferencias) === true };
 }
 
 
@@ -3067,11 +3137,6 @@ function _pedidoPendiente(local) {
   return _leerCrudo("PedidosConteo").filter((q) => String(q.local).trim() === String(local).trim() && String(q.estado) === "pendiente").sort((a, b) => Number(b.ts) - Number(a.ts))[0] || null;
 }
 
-/** (1.127.0) ¿Hay una solicitud de conteo inicial pendiente (nueva o de reapertura)? */
-function _pedidoInicialPendiente(local) {
-  try { const pi = _pedidoPendiente(local); return !!(pi && _tipoPedido(pi.tipo) === "inicial"); } catch (e) { return false; }
-}
-
 function _soloSupervision(empleado) {
   return empleado.rol === "admin" || empleado.rol === "supervisor";
 }
@@ -3106,8 +3171,26 @@ function pedirConteo(local, tipo, empleado, rubro) {
 }
 
 
-/** (1.127.0) Supervisión reabre el conteo inicial de un local: el responsable vuelve a ver la Cámara y el Local completos (todos los productos, desde cero). PIN personal y motivo. El conteo anterior se conserva; el nuevo pasa a ser el vigente. */
-function reabrirConteoInicial(local, pin, motivo, empleado) {
+/** (1.129.0) Estado de la reapertura de un local para el responsable: {camara: {hasta, mot, por}|null, local: {hasta, inventarioId}|null}. null si no hay nada abierto. */
+function _reaperturaEstado(local) {
+  const d = _camaraDesb(local), ahora = Date.now();
+  const cam = d && d.hasta > ahora ? { hasta: d.hasta, mot: d.mot, por: d.por, ts: d.ts } : null;
+  let loc = null;
+  try {
+    _leerCrudo("Inventarios").forEach((r) => {
+      if (String(r.local || "").trim() !== String(local).trim()) return;
+      const h = Number(r.desbloqueado_hasta) || 0, log = _jsonObj(r.desbloqueo, []), ult = log.length ? log[log.length - 1] : null;
+      if (h > ahora && ult && ult.rea && (!loc || h > loc.hasta)) loc = { hasta: h, inventarioId: String(r.id), mot: String(ult.mot || ""), por: String(ult.q || "") };
+    });
+  } catch (e) { loc = null; }
+  return cam || loc ? { camara: cam, local: loc } : null;
+}
+
+/** (1.129.0) Supervisión REABRE el conteo inicial (o de cierre) de un local por 24 h, con su PIN y un motivo. El conteo inicial NO se modifica:
+ *  queda siempre igual como estadística. Se habilitan dos ajustes: (a) la CÁMARA (el responsable cuenta con todo el catálogo y se aplica solo la
+ *  diferencia al stock, con conteoParcial) y (b) el LOCAL (el conteo vigente queda desbloqueado para cargar o corregir cualquier producto, en la
+ *  misma fila de Inventarios, con corregirInventarioLote). Cada ajuste se cierra solo al terminarlo (cerrarReapertura). */
+function reabrirConteoInicial(local, pin, motivo, empleado, inventarioId) {
   if (!_soloSupervision(empleado)) return { ok: false, error: "Solo supervisión puede reabrir el conteo inicial." };
   motivo = String(motivo || "").trim().slice(0, 200);
   if (motivo.length < 3) return { ok: false, error: "Escribí el motivo." };
@@ -3119,15 +3202,43 @@ function reabrirConteoInicial(local, pin, motivo, empleado) {
   const lock = LockService.getScriptLock();
   lock.tryLock(10000);
   try {
-    const ya = _pedidoPendiente(local);
-    if (ya) {
-      if (_tipoPedido(ya.tipo) === "inicial") return { ok: true, repetido: true, pedido: _pedidoPublico(ya) };
-      return { ok: false, error: "Ya hay una solicitud de conteo " + _TXT_TIPO_PEDIDO[_tipoPedido(ya.tipo)] + " para este local: anulala primero." };
+    _hojaInventarios();
+    const cob = _coberturaMes(local);
+    const fila = _leerCrudo("Inventarios").filter((r) => String(r.local || "").trim() === String(local).trim() && String(r.id) === String(inventarioId || (cob && cob.id)))[0];
+    if (!fila || String(fila.tipo) === "parcial") return { ok: false, error: "Este local no tiene un conteo inicial o de cierre para reabrir." };
+    const ahora = Date.now(), hasta = ahora + 24 * 3600 * 1000;
+    try { PropertiesService.getScriptProperties().setProperty("camaraDesb:" + String(local).trim(), JSON.stringify({ hasta: hasta, mot: motivo, por: empleado.nombre, ts: ahora, inv: String(fila.id) })); } catch (e) { return { ok: false, error: "No se pudo guardar la reapertura." }; }
+    const log = _jsonObj(fila.desbloqueo, []);
+    log.push({ ts: ahora, q: empleado.nombre, mot: motivo, rubro: "", rea: 1 });
+    _actualizarCrudo("Inventarios", fila.id, { desbloqueado_hasta: hasta, desbloqueo: JSON.stringify(log), desbloqueo_rubro: "" });
+    _auditar("reabrir_conteo_inicial", empleado.id, empleado.nombre, local + ": reabrió el conteo " + fila.id + " por 24 h para ajustar cámara y local (" + motivo + ")");
+    _invalidarCacheDatos(local);
+    return { ok: true, hasta: hasta, inventarioId: String(fila.id), reapertura: _reaperturaEstado(local) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** (1.129.0) El responsable termina un ajuste de reapertura: parte «camara», «local» o «todo». Cierra el candado de esa parte. */
+function cerrarReapertura(local, parte, empleado) {
+  const err = _invPermiso(empleado, local);
+  if (err) return { ok: false, error: err };
+  parte = String(parte || "todo");
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    if (parte === "camara" || parte === "todo") _camaraRecerrar(local);
+    if (parte === "local" || parte === "todo") {
+      _hojaInventarios();
+      _leerCrudo("Inventarios").forEach((r) => {
+        if (String(r.local || "").trim() !== String(local).trim() || (Number(r.desbloqueado_hasta) || 0) <= Date.now()) return;
+        const log = _jsonObj(r.desbloqueo, []), ult = log.length ? log[log.length - 1] : null;
+        if (ult && ult.rea) _actualizarCrudo("Inventarios", r.id, { desbloqueado_hasta: 0 });
+      });
     }
-    const ts = Date.now();
-    const r = _escribirCrudo("PedidosConteo", { local: local, ts: ts, pedido_por_id: empleado.id, pedido_por: empleado.nombre, estado: "pendiente", tipo: "inicial", rubro: "", reabre: "SI", motivo: motivo });
-    _auditar("reabrir_conteo_inicial", empleado.id, empleado.nombre, local + ": reabrió el conteo inicial (cámara y local completos) (" + motivo + ")");
-    return { ok: true, pedido: _pedidoPublico({ id: r.id, local: local, ts: ts, pedido_por: empleado.nombre, estado: "pendiente", tipo: "inicial", rubro: "", reabre: "SI" }) };
+    _auditar("cerrar_reapertura", empleado.id, empleado.nombre, local + ": terminó el ajuste (" + parte + "); el candado se cerró");
+    _invalidarCacheDatos(local);
+    return { ok: true, reapertura: _reaperturaEstado(local) };
   } finally {
     lock.releaseLock();
   }
@@ -3691,7 +3802,28 @@ function controlDetalle(local, inventarioId, empleado) {
     });
     return out;
   };
-  const sel = Object.assign(resumenDe(elegido), { correcciones: correccionesDe(elegido), corrRubros: corrRubrosDe(elegido) });
+  // (1.129.0) Reconteos de la CÁMARA hechos después de un conteo inicial/cierre (reapertura): ajustes por diferencia, uno por rubro guardado.
+  // recCam: {sabor: {n, u (unidades), kg, ts, q}} y recCamLista: cada ajuste con quién, cuándo, motivo y qué cambió. El conteo original no se toca.
+  let recCam = {}, recCamLista = [];
+  if (String(elegido.tipo) !== "parcial") {
+    const tsDesde = Number(elegido.ts) || 0, sig = mios.filter((r) => String(r.tipo) !== "parcial" && Number(r.ts) > tsDesde)[0], tsHasta = sig ? Number(sig.ts) : Infinity;
+    _leerCrudo("Registros").forEach((r) => {
+      if (String(r.local || "").trim() !== String(local).trim() || r.anulado_ts || String(r.tipo) !== "cambio" || String(r.subtipo) !== "conteo_parcial") return;
+      if (String(r.motivo || "").indexOf("Reconteo por reapertura") !== 0) return;
+      const ts = Number(r.ts) || 0; if (ts <= tsDesde || ts >= tsHasta) return;
+      const it = _jsonObj(r.items, {}), ks = _jsonObj(r.kilos, {}), prods = [];
+      Object.keys(it).forEach((id) => {
+        const sab = catalogo[id]; if (!sab) return;
+        const d = Number(it[id]) || 0, dk = Number(ks[id]) || 0, esKg = _invEsKg(sab);
+        const x = recCam[id] || (recCam[id] = { n: 0, u: 0, kg: 0, ts: 0, q: "" });
+        x.n++; x.u += d; x.kg = Math.round((x.kg + dk) * 100) / 100; if (ts >= x.ts) { x.ts = ts; x.q = String(r.empleado || ""); }
+        prods.push({ id: id, nombre: sab.nombre, kg: esKg, u: d, k: dk });
+      });
+      recCamLista.push({ ts: ts, q: String(r.empleado || ""), mot: String(r.motivo || "").replace(/^Reconteo por reapertura:\s*/, ""), prods: prods });
+    });
+    recCamLista.sort((a, b) => a.ts - b.ts);
+  }
+  const sel = Object.assign(resumenDe(elegido), { correcciones: correccionesDe(elegido), corrRubros: corrRubrosDe(elegido), recCam: recCam, recCamLista: recCamLista });
   const bsel = base ? Object.assign(resumenDe(base), { correcciones: correccionesDe(base), corrRubros: corrRubrosDe(base) }) : null;
   let dk = 0, du = 0;
   let lk = 0, lu = 0; // variación del local (cuánto cambió lo que hay en el local entre el inicial y este conteo)
@@ -3705,6 +3837,7 @@ function controlDetalle(local, inventarioId, empleado) {
     camaraCont: (function () { const c = _camaraContadaMes(local); return c ? { ts: c.ts, empleado: c.empleado, desbloqueado_hasta: _camaraDesbloqueadaHasta(local) } : null; })(),
     mov: cmp ? _movimientosPeriodo(base, Number(elegido.ts) || 0, local, catalogo, null) : null,
     pedido: _pedidoPublico(_pedidoPendiente(local)),
+    reapertura: _reaperturaEstado(local),
   };
 }
 
