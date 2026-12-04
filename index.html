@@ -2019,7 +2019,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.245.0";
+const FRONTEND_VERSION = "1.245.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -5320,6 +5320,13 @@ document.addEventListener("keydown",e=>{
 });
 window.addEventListener("resize",()=>{ if(!S.local&&S.tab==="informe") infAjustar() });
 /** Aviso de novedad (Conteo inicial). Se muestra a todos hasta tocar «Entendido» o hasta el 15/12/2026. */
+/** Aviso de una sola vez (04/12/2026): la chocolatería ahora suma cámara + local en un solo total. «Entendido» lo cierra para esa persona en ese equipo. */
+function avisoChocoTotalHTML(){
+  if(!S.empleado || !S.local || (S.tab!=="salida" && S.tab!=="stock")) return "";
+  if(!S.sabores.some(s=>grupoProductoDe(s)==="chocolateria") || !saboresDelLocal().some(s=>grupoProductoDe(s)==="chocolateria")) return "";
+  if(ls.get("avisoChocoTotal:"+S.empleado.id,"")) return "";
+  return `<div class="avisoNovedad" role="note" id="avisoChocoTotal"><span class="avisoIco">📣</span><div class="avisoTx"><b>Novedad en chocolatería</b><span>Ahora el stock suma la cámara y el local en un solo total. Si ves más unidades que antes, es por eso.</span><button type="button" class="btn ghost" id="avisoChocoOk" style="align-self:flex-start;margin-top:6px">Entendido</button></div></div>`;
+}
 function avisoConteoInicialHTML(){
   return ""; // Gabi 01/12/2026: sin aviso de novedad en pantalla
   if(Date.now()>=Date.parse("2026-12-02T00:00:00-03:00")) return ""; // visible hasta el fin del 1/12, sin botón para cerrarlo
@@ -5354,7 +5361,7 @@ function renderMain(){
   // Si la última carga falló y lo que se ve viene de la copia guardada en este equipo, se avisa (antes quedaba en
   // silencio y faltaba lo que solo manda el servidor, como la solapa Gestión).
   if(S.errorCarga && S.sabores.length) h = `<div class="note" style="border-color:var(--warn,#C98A1B)">No se pudieron actualizar los datos de este local: se muestra lo último guardado en este equipo y se reintenta solo.<br><button class="btn ghost" id="reintentarCarga" style="margin-top:8px">Reintentar ahora</button></div>` + h;
-  return modoLibreBarHTML()+pedidoConteoBannerHTML()+avisoConteoInicialHTML()+h;
+  return modoLibreBarHTML()+pedidoConteoBannerHTML()+avisoConteoInicialHTML()+avisoChocoTotalHTML()+h;
 }
 
 const CATEGORIA_COLOR = { "Chocolates":"#5C3A25", "Cremas":"#C9A46B", "Frutales":"#D9546B", "Dulces de leche":"#B5762E" };
@@ -9212,6 +9219,7 @@ document.addEventListener("click", async e=>{
   }
   if(t.id==="avisoConteoOk"){ try{ ls.set("avisoConteoInicial","1") }catch(e){} renderApp(); return }
   if(t.id==="conteoInicialBtn"){ if(S.pedidoConteo&&S.pedidoConteo.tipo==="final"){ S.tab="stock"; S.hubInicial=true; S.inv=null; invIniciarParcial(S.pedidoConteo.id, "final", S.pedidoConteo.rubro); return } S.hubInicial=true; renderApp(); window.scrollTo(0,0); cargarConteoBloqueado(); return }
+  if(t.id==="avisoChocoOk"){ if(S.empleado) ls.set("avisoChocoTotal:"+S.empleado.id,"1"); renderApp(); return }
   if(t.id==="hubVolver"){ S.hubInicial=false; renderApp(); return }
   if(t.id==="verCamaraGuardada"){ S.inv={paso:"camGuardada", rubro:invGrupos()[0], items:{}, tocado:{}, res:"rubro", det:null, busca:"", ver:null, lista:null, errorLista:null, restaurado:false, guardando:false, inicio:Date.now()}; renderApp(); window.scrollTo(0,0); return }
   if(t.id==="conteoBtn" && !reaCam() && (S.conteoBloqueado||S.camaraBloqueada)){ toast("Conteo cámara ya hecho 🔒. Lo desbloquea supervisión."); return }
