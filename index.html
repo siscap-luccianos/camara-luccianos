@@ -2019,7 +2019,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.244.2";
+const FRONTEND_VERSION = "1.245.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -2312,15 +2312,28 @@ function remitoDuplicado(remito, local){
   return regsActivos().find(r=>r.tipo==="ingreso" && !r.subtipo && r.local===local && String(r.remito||"").trim().toLowerCase()===v) || null;
 }
 
-function stockMapHasta(hasta){
+function stockMapHasta(hasta, soloCamara){
   const base=(S.stock&&S.stock.base)||{}, bts=(S.stock&&S.stock.ts)||0, m={};
   S.sabores.forEach(s=>m[s.id]=+base[s.id]||0);
   for(const r of regsActivos()){ if(r.ts<=bts || r.ts>hasta) continue;
     const sg=(r.tipo==="ingreso"||r.tipo==="cambio")?1:r.tipo==="salida"?-1:0; // el cambio de sabor trae items firmados (−N en un sabor, +N en el otro)
     for(const [id,q] of Object.entries(r.items||{})) if(id in m) m[id]+=sg*(+q||0); }
+  // Chocolatería: UN solo total, cámara + local (1.245.0). Se suma lo contado en el Local en el último inventario vigente.
+  const cl=soloCamara?null:chocoLocalVigente(hasta);
+  if(cl) for(const [id,q] of Object.entries(cl.items)) if(id in m && S.saboresPorId[id] && S.saboresPorId[id].familia==="chocolateria") m[id]+=+q||0;
   return m;
 }
+/** Lo contado en el LOCAL de chocolatería (inventario inicial o de cierre más reciente), mientras no sea anterior al último
+ *  conteo físico de la cámara: ese conteo cuenta todo junto y lo reemplaza. `S.chocoLocal` = {ts,tipo,items} que trae datos(). */
+function chocoLocalVigente(hasta){
+  const c=S.chocoLocal; if(!c||!c.items) return null;
+  const bts=(S.stock&&S.stock.ts)||0;
+  if(hasta!==undefined && c.ts>hasta) return null;
+  return (c.ts>=bts || (c.tipo==="final" && bts-c.ts<=120000)) ? c : null;
+}
 function stockMap(){ return stockMapHasta(Date.now()) }
+/** Stock de la cámara sola (sin el local de chocolatería): lo que muestra la parte «Cámara» del Stock definitivo. */
+function stockMapCamara(){ return stockMapHasta(Date.now(), true) }
 /* ============================================================
    KILOS REALES EN CÁMARA (Locales.kilos_reales=SI, solo vasquetas)
    Entran con el remito (o a mano) y con el conteo, salen pesando cada vasqueta.
@@ -3048,7 +3061,7 @@ function aplicarLogin(r){
     S.sabores = r.datos.sabores; S.saboresPorId = {}; S.sabores.forEach(s=>S.saboresPorId[s.id]=s);
     S.saboresExcluidos = r.datos.excluidos || []; S.saboresFuera = r.datos.fueraDePais || []; S.paisLocal = r.datos.pais || "";
     S.controlEquipos = !!r.datos.controlEquipos; S.escanerPeso = !!r.datos.escanerPeso; S.escanerSalida = !!(r.datos.escanerSalida||r.datos.escanerPeso); S.escanerConteo = !!(r.datos.escanerConteo||r.datos.escanerPeso); S.sinEscaner = !!r.datos.sinEscaner; S.kilosReales = !!r.datos.kilosReales; S.stockValorizado = !!r.datos.stockValorizado; S.ventaDia = !!r.datos.ventaDia; S.produccionLocal = !!r.datos.produccion; S.produccionRubros = r.datos.produccionRubros || []; S.produccionSabores = (r.datos.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.datos.ingresoSoloProduccion;
-    S.regs = r.datos.registros; S.stock = r.datos.stock;
+    S.regs = r.datos.registros; S.stock = r.datos.stock; S.chocoLocal = r.datos.chocoLocal || null;
     // Lo guardamos ya mismo (no solo cuando corra el próximo cargarDatos()) —
     // si el dispositivo se queda sin señal antes del primer polling (30 s),
     // que no se pierda este primer dato ya recibido.
@@ -6595,7 +6608,7 @@ function invCamaraLive(){
     });
     return o;
   }
-  const st=stockMap(), km=kilosMap(), out={};
+  const st=stockMapCamara(), km=kilosMap(), out={}; // la parte «Cámara» del inventario no incluye el local de chocolatería
   invSabores().forEach(s=>{
     const u=Math.max(0,st[s.id]||0);
     if(!invEsKg(s)){ if(u>0) out[s.id]={u}; return }
@@ -6951,6 +6964,7 @@ async function invGuardarServidor(){
   const items={}; Object.keys(I.items).forEach(id=>{ if(+I.items[id]>0) items[id]=+I.items[id] });
   const clienteId="inv-"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   const r=await api("guardarInventario",{clienteId, local:S.local, items, camaraKg, pedidoId:I.pedidoId||undefined, camaraContada:I.pedidoId?camara:undefined});
+  if(r && r.ok) setTimeout(cargarDatos,0); // chocolatería: lo contado en el local ya suma al stock (y el cierre deja el stock de la cámara)
   if(!S.inv) return;
   if(r && r.ok){
     try{ ls.del(invClaveBorrador()) }catch(e){}
@@ -8395,6 +8409,7 @@ function renderBar(){
 ============================================================ */
 function _datosCacheKey(local){ return "datosCache_"+local }
 function guardarDatosCache(local, d){
+  if(d.chocoLocal===undefined) d.chocoLocal=S.chocoLocal||null; // chocolatería: el local suma al stock
   const txt=JSON.stringify(d);
   try{ ls.set(_datosCacheKey(local), txt); return }catch(e){}
   // sin lugar (localStorage ~5 MB): se borran las copias de otros locales y se reintenta una vez
@@ -8416,7 +8431,7 @@ function precargarDatosCache(local){
     S.saboresExcluidos = d.excluidos || []; S.saboresFuera = d.fueraDePais || []; S.paisLocal = d.pais || "";
     S.escanerPeso = !!d.escanerPeso; S.escanerSalida = !!(d.escanerSalida||d.escanerPeso); S.escanerConteo = !!(d.escanerConteo||d.escanerPeso); S.sinEscaner = !!d.sinEscaner; S.kilosReales = !!d.kilosReales; S.ventaDia = !!d.ventaDia; S.produccionLocal = !!d.produccion; S.produccionRubros = d.produccionRubros || []; S.produccionSabores = (d.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!d.ingresoSoloProduccion;
     S.stockValorizado = !!d.stockValorizado; S.controlEquipos = !!d.controlEquipos; // para que la solapa Gestión salga desde el primer dibujo
-    S.regs = d.registros; S.stock = d.stock;
+    S.regs = d.registros; S.stock = d.stock; S.chocoLocal = d.chocoLocal || null;
     return true;
   }catch(e){ return false; }
 }
@@ -8438,7 +8453,7 @@ async function cargarDatos(){
   S.saboresExcluidos = r.excluidos || []; S.saboresFuera = r.fueraDePais || []; S.paisLocal = r.pais || "";
   S.controlEquipos = !!r.controlEquipos; S.escanerPeso = !!r.escanerPeso; S.escanerSalida = !!(r.escanerSalida||r.escanerPeso); S.escanerConteo = !!(r.escanerConteo||r.escanerPeso); S.sinEscaner = !!r.sinEscaner; S.kilosReales = !!r.kilosReales; S.stockValorizado = !!r.stockValorizado; S.ventaDia = !!r.ventaDia; S.produccionLocal = !!r.produccion; S.produccionRubros = r.produccionRubros || []; S.produccionSabores = (r.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.ingresoSoloProduccion;
   S.regs = r.registros;
-  S.stock = r.stock;
+  S.stock = r.stock; S.chocoLocal = r.chocoLocal || null;
   if(S.stockValorizado && S.preciosLocal!==local && !S.errorPrecios) cargarPrecios(); // se piden de fondo, antes de que se abra Gestión
   guardarDatosCache(local, {sabores:r.sabores, excluidos:r.excluidos||[], produccion:!!r.produccion, escanerPeso:!!r.escanerPeso, escanerSalida:!!(r.escanerSalida||r.escanerPeso), escanerConteo:!!(r.escanerConteo||r.escanerPeso), sinEscaner:!!r.sinEscaner, kilosReales:!!r.kilosReales, ventaDia:!!r.ventaDia, produccionRubros:r.produccionRubros||[], produccionSabores:r.produccionSabores||[], ingresoSoloProduccion:!!r.ingresoSoloProduccion, registros:r.registros, stock:r.stock});
   cargarPedidoConteo();
@@ -8455,7 +8470,7 @@ function iniciarPolling(){
   S.pollTimer = setInterval(()=>{ cargarDatos(); colaFlush(); }, POLL_MS);
 }
 function setLocal(local){
-  S.local = local; S.hubInicial=false; resetIngresoMenu(); resetSalidaMenu(); S.stockValorizado=false; S.precios=null; S.preciosLocal=""; S.errorPrecios=null; S.invGestion=null; S.invGestionLocal=""; S.gvDef=null; S.filtroValor="todos"; S.catValor="todas"; S.catValorAbierta=false; S.controlEquipos=false; S.equipos=undefined; S.subEquipo="empleados"; S.sabores=[]; S.saboresPorId={}; S.saboresExcluidos=[]; S.saboresFuera=[]; S.paisLocal=""; S.produccionLocal=false; S.escanerPeso=false; S.ventaDia=false; S.produccionRubros=[]; S.produccionSabores=[]; S.ingresoSoloProduccion=false; S.regs=[]; limpiarPesos(); S.stock=undefined; S.errorCarga=null;
+  S.local = local; S.chocoLocal = null; S.hubInicial=false; resetIngresoMenu(); resetSalidaMenu(); S.stockValorizado=false; S.precios=null; S.preciosLocal=""; S.errorPrecios=null; S.invGestion=null; S.invGestionLocal=""; S.gvDef=null; S.filtroValor="todos"; S.catValor="todas"; S.catValorAbierta=false; S.controlEquipos=false; S.equipos=undefined; S.subEquipo="empleados"; S.sabores=[]; S.saboresPorId={}; S.saboresExcluidos=[]; S.saboresFuera=[]; S.paisLocal=""; S.produccionLocal=false; S.escanerPeso=false; S.ventaDia=false; S.produccionRubros=[]; S.produccionSabores=[]; S.ingresoSoloProduccion=false; S.regs=[]; limpiarPesos(); S.stock=undefined; S.errorCarga=null;
   try{ ls.set("ultimoLocal", local); }catch(e){}
   S.cart={salida:{},ingreso:{},devolucion:{},desperdicio:{},produccion:{},venta:{}}; S.kilosProduccion={}; S.vencimientos={}; S.vencOmit={}; S.lotePick={}; limpiarLotesExtra("ing:"); S.modoDevolucion=false; S.modoDesperdicio=false; S.modoVenta=false; S.fechaVenta=""; resetTipoChoco(); S.modoProduccion=false; S.motivoDesperdicio=""; S.inv=null; S.conteo=null; resetConteoEsc(); S.conteoAlcance="todo"; S.conteoRevisar=false; S.conteoTocado={}; S.conteoAck={}; S.conteoInicio=0; S.verPedido=false; S.verResumenPedido=false; S.confirm=false; S.equipo=undefined; S.errorEquipo=null; S.pedidoAdj={}; S.categoriaHist="todas"; S.tipoHist="todos"; S.rangoHist="s0"; S.calHist=null; S.rangoMenu=false;
   // Pintamos al toque con lo último que vimos de este local (si lo vimos antes)

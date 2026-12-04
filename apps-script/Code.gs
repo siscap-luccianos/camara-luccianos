@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.131.0";
+const BACKEND_VERSION = "1.132.0";
 
 function doPost(e) {
   let resultado;
@@ -1012,7 +1012,7 @@ function _datosSinCache(local, empleado) {
   // Locales.stock_valorizado=SI: el local tiene la solapa Gestión (stock valorizado de referencia). Solo es la bandera:
   // los precios NO viajan acá, los entrega preciosStock() solo a los roles autorizados.
   const stockValorizado = filaLocal ? _esVerdadero(filaLocal.stock_valorizado) === true : false;
-  return { stockValorizado: stockValorizado, registros: registros, stock: stock, sabores: sabores, excluidos: excluidos, pais: pais, fueraDePais: fueraDePais, produccion: produccion, produccionRubros: produccionRubros, produccionSabores: produccionSabores, ingresoSoloProduccion: ingresoSoloProduccion, escanerPeso: escanerPeso, escanerSalida: escanerSalida, escanerConteo: escanerConteo, sinEscaner: sinEscaner, ventaDia: ventaDia, controlEquipos: controlEquipos, kilosReales: kilosReales };
+  return { chocoLocal: _chocoLocalDe(local, saboresFilas), stockValorizado: stockValorizado, registros: registros, stock: stock, sabores: sabores, excluidos: excluidos, pais: pais, fueraDePais: fueraDePais, produccion: produccion, produccionRubros: produccionRubros, produccionSabores: produccionSabores, ingresoSoloProduccion: ingresoSoloProduccion, escanerPeso: escanerPeso, escanerSalida: escanerSalida, escanerConteo: escanerConteo, sinEscaner: sinEscaner, ventaDia: ventaDia, controlEquipos: controlEquipos, kilosReales: kilosReales };
 }
 
 function _cacheKeyDatos(local) {
@@ -1076,7 +1076,7 @@ function datos(local, empleado) {
     try { _cachePonerGrande(cache, key, JSON.stringify(base), DATOS_CACHE_SEGUNDOS); } catch (err) { /* no crítico */ }
   }
 
-  return { ok: true, registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
+  return { ok: true, registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
 }
 
 /** Quién ve la solapa Gestión (stock valorizado): admin, supervisor y responsable de local. */
@@ -1147,6 +1147,8 @@ function relevar(empleado) {
   const stockPorLocal = {};
   _leerCrudo("Stock").forEach((f) => { stockPorLocal[String(f.local || "").trim()] = _stockPublico(f); });
 
+  let invFilas = []; try { invFilas = _leerCrudo("Inventarios"); } catch (err) { invFilas = []; }
+  const idsChocoRel = _idsChoco(saboresFilas);
   const regsPorLocal = {};
   _leerCrudo("Registros").forEach((r) => {
     if (r.anulado_ts || Number(r.ts) < limite) return;
@@ -1174,6 +1176,9 @@ function relevar(empleado) {
         stock[id] += signo * (Number(items[id]) || 0);
       });
     });
+    // (1.132.0) Chocolatería: cámara + local (lo contado en el Local en el último inventario vigente).
+    const clRel = _chocoLocalVigente(_chocoLocalDeFilas(invFilas, nombre, idsChocoRel), bts);
+    if (clRel) Object.keys(clRel.items).forEach((id) => { if (stock[id] !== undefined) stock[id] += Number(clRel.items[id]) || 0; });
     _excluidosDelLocal(l, saboresFilas).forEach((id) => { delete stock[id]; });
     const paisLocal = _paisDeLocal(l);
     saboresFilas.forEach((sb) => { if (!_saborEnPais(sb, paisLocal)) delete stock[String(sb.id)]; });
@@ -1575,17 +1580,7 @@ function registrar(clienteId, tipo, local, items, remito, empleado, fotoRemito, 
     // ni cargar el carrito), esto es la red de seguridad real.
     if (tipo === "salida") {
       const infoLocal = _datosSinCache(local);
-      const stockBase = infoLocal.stock ? infoLocal.stock.base : {};
-      const bts = infoLocal.stock ? infoLocal.stock.ts : 0;
-      const stockActual = Object.assign({}, stockBase);
-      infoLocal.registros.forEach((rg) => {
-        if (rg.anulado || rg.ts <= bts) return;
-        const signo = (rg.tipo === "ingreso" || rg.tipo === "cambio") ? 1 : rg.tipo === "salida" ? -1 : 0;
-        if (!signo) return;
-        Object.keys(rg.items || {}).forEach((id) => {
-          stockActual[id] = (Number(stockActual[id]) || 0) + signo * (Number(rg.items[id]) || 0);
-        });
-      });
+      const stockActual = _stockDeInfo(infoLocal); // (1.132.0) chocolatería: cámara + local
       const nombreDe = {};
       infoLocal.sabores.forEach((s) => { nombreDe[s.id] = s.nombre; });
       const faltantes = [];
@@ -2132,14 +2127,7 @@ function etiquetar(clienteId, local, items, vencimientos, empleado) {
     // No etiquetar más unidades que las que hay en cámara (red de seguridad;
     // la cantidad exacta sin fecha la valida la pantalla con los lotes).
     const infoLocal = _datosSinCache(local);
-    const stockActual = Object.assign({}, infoLocal.stock ? infoLocal.stock.base : {});
-    const bts = infoLocal.stock ? infoLocal.stock.ts : 0;
-    infoLocal.registros.forEach((rg) => {
-      if (rg.anulado || rg.ts <= bts) return;
-      const signo = (rg.tipo === "ingreso" || rg.tipo === "cambio") ? 1 : rg.tipo === "salida" ? -1 : 0;
-      if (!signo) return;
-      Object.keys(rg.items || {}).forEach((id) => { stockActual[id] = (Number(stockActual[id]) || 0) + signo * (Number(rg.items[id]) || 0); });
-    });
+    const stockActual = _stockDeInfo(infoLocal); // (1.132.0) chocolatería: cámara + local
     const excede = Object.keys(items2).filter((id) => items2[id] > (Number(stockActual[id]) || 0)).map((id) => nombreDe[id] || ("Sabor " + id));
     if (excede.length) return { ok: false, error: "Hay más unidades de las que tenés en cámara de: " + excede.join(", ") + "." };
 
@@ -2214,8 +2202,16 @@ function cambiarVencimiento(clienteId, local, id, de, f, k, c, empleado) {
 }
 
 /** Stock actual de un local por sabor (base del último conteo + ingresos − salidas ± cambios de sabor). */
-function _stockActualLocal(local) {
-  const info = _datosSinCache(local);
+function _stockActualLocal(local, soloCamara) {
+  return _stockDeInfo(_datosSinCache(local), soloCamara);
+}
+
+/** Stock de un local a partir de lo que devuelve _datosSinCache(): base del último conteo + ingresos − salidas ± cambios.
+ *  (1.132.0) En CHOCOLATERÍA el stock es UN solo total, cámara + local: se suma lo que se contó en el Local en el último
+ *  inventario vigente (_chocoLocalDe), siempre que ese inventario no sea anterior al último conteo físico de la cámara
+ *  (ese conteo cuenta todo junto y ya lo reemplazó). `soloCamara` lo deja afuera (lo usa el propio inventario para
+ *  guardar la parte «Cámara», que si no contaría dos veces el local). */
+function _stockDeInfo(info, soloCamara) {
   const stock = Object.assign({}, info.stock ? info.stock.base : {});
   const bts = info.stock ? info.stock.ts : 0;
   info.registros.forEach((rg) => {
@@ -2224,7 +2220,44 @@ function _stockActualLocal(local) {
     if (!signo) return;
     Object.keys(rg.items || {}).forEach((id) => { stock[id] = (Number(stock[id]) || 0) + signo * (Number(rg.items[id]) || 0); });
   });
+  const cl = soloCamara ? null : _chocoLocalVigente(info.chocoLocal, bts);
+  if (cl) Object.keys(cl.items).forEach((id) => { stock[id] = (Number(stock[id]) || 0) + (Number(cl.items[id]) || 0); });
   return stock;
+}
+
+/** (1.132.0) Lo contado en el LOCAL (no en la cámara) de chocolatería en el último inventario vigente del local: tipo inicial o
+ *  final (no parcial), no anulado, el más reciente. Usa el `items` actual (ya con correcciones). Devuelve
+ *  {ts, tipo, items:{idSabor: unidades}} solo con sabores de chocolatería, o null si no hay. */
+function _chocoLocalDe(local, saboresFilas) {
+  let filas;
+  try { filas = _leerCrudo("Inventarios"); } catch (err) { return null; } // la hoja se crea sola al primer inventario
+  return _chocoLocalDeFilas(filas, local, _idsChoco(saboresFilas));
+}
+function _idsChoco(saboresFilas) {
+  const choco = {};
+  (saboresFilas || _leerCrudoCache("Sabores")).forEach((sb) => { if (String(sb.familia || "") === "chocolateria") choco[String(sb.id)] = 1; });
+  return choco;
+}
+function _chocoLocalDeFilas(filas, local, choco) {
+  let mejor = null;
+  filas.forEach((r) => {
+    if (String(r.local || "").trim() !== String(local).trim()) return;
+    if (String(r.tipo) === "parcial" || r.anulado_ts || r.anulado_por) return;
+    if (!mejor || Number(r.ts) > Number(mejor.ts)) mejor = r;
+  });
+  if (!mejor) return null;
+  const crudo = _jsonObj(mejor.items, {}), items = {};
+  Object.keys(crudo).forEach((id) => { const n = Number(crudo[id]) || 0; if (choco[String(id)] && n > 0) items[String(id)] = n; });
+  return { ts: Number(mejor.ts) || 0, tipo: String(mejor.tipo) === "final" ? "final" : "inicial", items: items };
+}
+
+/** (1.132.0) ¿Ese inventario sigue sumando al stock? Solo si no es anterior al último conteo físico de la cámara.
+ *  El conteo de cierre guarda primero el inventario y enseguida aplica su stock: se tolera esa diferencia de unos segundos. */
+function _chocoLocalVigente(cl, bts) {
+  if (!cl || !cl.items || !Object.keys(cl.items).length) return null;
+  bts = Number(bts) || 0;
+  if (cl.ts >= bts || (cl.tipo === "final" && bts - cl.ts <= 120000)) return cl;
+  return null;
 }
 
 /** ¿Anular (o borrar) este movimiento dejaría algún sabor en negativo? Un ingreso, una devolución, una producción o el
@@ -2851,7 +2884,7 @@ function _guardarInventarioInterno(clienteId, local, items, camaraKg, empleado, 
       Object.keys(camaraContada || {}).forEach((id) => { const d = camaraContada[id] || {}; fueraDeRubro(id, (Number(d.u) || 0) + (Number(d.k) || 0)); });
       if (fuera.length) return { ok: false, error: "Esta solicitud es solo de " + _txtRubro(rubroPedido) + ". Sacá de la carga: " + fuera.slice(0, 5).join(", ") + "." };
     }
-    const stock = _stockActualLocal(local);
+    const stock = _stockActualLocal(local, true); // solo la cámara: el local ya viene en `items`
     const camara = {};
     const aMirar = {};
     Object.keys(stock).forEach((id) => { if ((Number(stock[id]) || 0) > 0) aMirar[id] = 1; });
@@ -2902,7 +2935,8 @@ function _guardarInventarioInterno(clienteId, local, items, camaraKg, empleado, 
       tipo: pedidoFila ? (String(pedidoFila.tipo) === "final" ? "final" : "parcial") : "inicial", pedido_id: pedidoFila ? pedidoFila.id : "",
       rubro: rubroPedido,
     });
-    if (pedidoFila) _actualizarCrudo("PedidosConteo", pedidoFila.id, { estado: "hecho", inventario_id: r.id, hecho_ts: ts, hecho_por: empleado.nombre });
+    _invalidarCacheDatos(local); // (1.132.0) el local de chocolatería suma al stock
+        if (pedidoFila) _actualizarCrudo("PedidosConteo", pedidoFila.id, { estado: "hecho", inventario_id: r.id, hecho_ts: ts, hecho_por: empleado.nombre });
     else { try { const pi = _pedidoPendiente(local); if (pi && _tipoPedido(pi.tipo) === "inicial") _actualizarCrudo("PedidosConteo", pi.id, { estado: "hecho", inventario_id: r.id, hecho_ts: ts, hecho_por: empleado.nombre }); } catch (e) { /* cerrar la solicitud no debe tumbar el guardado */ } }
     _auditar(pedidoFila ? (String(pedidoFila.tipo) === "final" ? "conteo_final_inventario" : "conteo_parcial_inventario") : "guardar_inventario", empleado.id, empleado.nombre, local + ": " + (pedidoFila ? "conteo " + (String(pedidoFila.tipo) === "final" ? "de cierre del mes" : "parcial" + (rubroPedido ? " de " + _txtRubro(rubroPedido) : "")) + " pedido por supervisión" : "inventario del local") + " (" + Object.keys(contados).length + " productos con algo en el local)");
     const _pub = {ok: true, _final: (pedidoFila && String(pedidoFila.tipo) === "final") ? _armarStockFinal(catalogo, camara) : null, inventario: _inventarioPublico({ id: r.id, ts: ts, fecha: fecha, local: local, empleado: empleado.nombre, camara_ts: camaraTs, fuera_jornada: fueraJornada ? "SI" : "NO", tipo: pedidoFila ? (String(pedidoFila.tipo) === "final" ? "final" : "parcial") : "inicial", rubro: rubroPedido, items: JSON.stringify(contados), camara: JSON.stringify(camara), precios: Object.keys(precios).length ? JSON.stringify(precios) : "", valor_total: valor, aprox: aprox ? "SI" : "NO", cambios: "[]" }, _invVerValor(filaLocal, empleado)) };
@@ -2955,6 +2989,7 @@ function corregirInventario(local, inventarioId, saborId, valor, motivo, emplead
     if (!rubroHab) cambiosFila.desbloqueado_hasta = 0; // una corrección y el candado vuelve a cerrarse (con un rubro habilitado queda abierto hasta que vence)
     if (!fila.items_original && empleado.rol !== "admin") cambiosFila.items_original = String(fila.items || "{}");
     _actualizarCrudo("Inventarios", fila.id, cambiosFila);
+    _invalidarCacheDatos(local); // (1.132.0) el local de chocolatería suma al stock: datos() se rearma con el número corregido
     _auditar("corregir_inventario", empleado.id, empleado.nombre, local + ": inventario " + fila.id + ", " + sab.nombre + " " + antes + " → " + nuevo + " (" + motivo + ")");
     const publica = _inventarioPublico(Object.assign({}, fila, { desbloqueado_hasta: rubroHab ? fila.desbloqueado_hasta : 0, items: JSON.stringify(items), cambios: JSON.stringify(cambios), valor_total: valorTotal, items_original: fila.items_original || String(fila.items || "{}") }), _invVerValor(filaLocal, empleado));
     return { ok: true, inventario: publica };
