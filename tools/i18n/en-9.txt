@@ -1,0 +1,23 @@
+gramos ⇒ grams
+Gramos ⇒ Grams
+¿Cuántos gramos? ⇒ How many grams?
+. Ej.: 30 = 30 g · 2500 = 1 caja (2.500 g). ⇒ . E.g.: 30 = 30 g · 2500 = 1 box (2,500 g).
+Escribí los gramos. Ej.: 30 = 30 g ⇒ Enter the grams. E.g.: 30 = 30 g
+(ej. 30 = 30 g) o tocá «+1 caja». ⇒ (e.g. 30 = 30 g) or tap «+1 box».
+y escribí los gramos (ej. 30 = 30 g). Caja entera: tocá «+1 caja». ⇒ and enter the grams (e.g. 30 = 30 g). Whole box: tap «+1 box».
+Se llevó la caja cerrada: sale de la cámara y se anota 1 caja (2.500 g). Si la caja ya estaba abierta, no uses esto: pesala y volvela a la cámara. ⇒ The sealed box was taken: it leaves the cold room and 1 box (2,500 g) is recorded. If the box was already open, do not use this: weigh it and put it back in the cold room.
+Escribí cuánto quedó (en gramos, como marca la balanza) ⇒ Enter how much is left (in grams, as the scale shows)
+Escribí los gramos como los marca la balanza. Ej.: 30 = 30 g · 1800 = 1.800 g ⇒ Enter the grams as the scale shows them. E.g.: 30 = 30 g · 1800 = 1,800 g
+Todo se escribe en ⇒ Everything is entered in
+Queda guardado en ese momento. ⇒ It is saved right then.
+Reposición de Geladot's · ⇒ Geladot's restock ·
+Solo se sacaron ⇒ Taken out, at most:
+Geladot's: cómo se retira ⇒ Geladot's: how to take them out
+gramos que marca la balanza ⇒ grams the scale shows
+Si no se pesa, el sistema no sabe cuánto se consumió y el Control marca una diferencia. Si la abierta se termina y abrís otra, elegí «La abierta se terminó y abro una nueva». Una rotura va en Desperdicio, también en gramos. ⇒ If you do not weigh it, the system does not know how much was used and Control flags a difference. If the open box runs out and you open another, choose «The open one ran out and I open a new one». Breakage goes in Waste, also in grams.
+Hoy en la cámara hay ⇒ Today the cold room holds
+cobertura ⇒ coverage
+de Geladot's ⇒ of Geladot's
+Gramos que vuelven de ⇒ Grams returned from
+Gramos que marca la balanza ⇒ Grams the scale shows
+Kg promedio ⇒ Average kg

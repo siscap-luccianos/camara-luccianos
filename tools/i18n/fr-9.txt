@@ -1,0 +1,22 @@
+gramos ⇒ grammes
+Gramos ⇒ Grammes
+¿Cuántos gramos? ⇒ Combien de grammes ?
+. Ej.: 30 = 30 g · 2500 = 1 caja (2.500 g). ⇒ . Ex. : 30 = 30 g · 2500 = 1 carton (2.500 g).
+Escribí los gramos. Ej.: 30 = 30 g ⇒ Saisissez les grammes. Ex. : 30 = 30 g
+(ej. 30 = 30 g) o tocá «+1 caja». ⇒ (ex. 30 = 30 g) ou touchez « +1 carton ».
+y escribí los gramos (ej. 30 = 30 g). Caja entera: tocá «+1 caja». ⇒ et saisissez les grammes (ex. 30 = 30 g). Carton entier : touchez « +1 carton ».
+Se llevó la caja cerrada: sale de la cámara y se anota 1 caja (2.500 g). Si la caja ya estaba abierta, no uses esto: pesala y volvela a la cámara. ⇒ Le carton fermé a été emporté : il sort de la chambre froide et 1 carton (2.500 g) est enregistré. Si le carton était déjà ouvert, ne l'utilisez pas : pesez-le et remettez-le en chambre froide.
+Escribí cuánto quedó (en gramos, como marca la balanza) ⇒ Saisissez ce qu'il reste (en grammes, comme l'indique la balance)
+Escribí los gramos como los marca la balanza. Ej.: 30 = 30 g · 1800 = 1.800 g ⇒ Saisissez les grammes comme l'indique la balance. Ex. : 30 = 30 g · 1800 = 1.800 g
+Todo se escribe en ⇒ Tout se saisit en
+Queda guardado en ese momento. ⇒ C'est enregistré à ce moment-là.
+Reposición de Geladot's · ⇒ Réapprovisionnement Geladot's ·
+Solo se sacaron ⇒ Quantité sortie, au maximum :
+Geladot's: cómo se retira ⇒ Geladot's : comment les retirer
+gramos que marca la balanza ⇒ grammes indiqués par la balance
+Si no se pesa, el sistema no sabe cuánto se consumió y el Control marca una diferencia. Si la abierta se termina y abrís otra, elegí «La abierta se terminó y abro una nueva». Una rotura va en Desperdicio, también en gramos. ⇒ Si on ne pèse pas, le système ne sait pas combien a été consommé et le Contrôle signale une différence. Si le carton ouvert est terminé et que vous en ouvrez un autre, choisissez « L'ouverte est terminée et j'en ouvre une nouvelle ». Une casse va dans Pertes, aussi en grammes.
+Hoy en la cámara hay ⇒ Aujourd'hui la chambre froide contient
+cobertura ⇒ couverture
+Gramos que vuelven de ⇒ Grammes qui reviennent de
+Gramos que marca la balanza ⇒ Grammes indiqués par la balance
+Kg promedio ⇒ Kg moyen

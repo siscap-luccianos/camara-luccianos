@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.130.0";
+const BACKEND_VERSION = "1.131.0";
 
 function doPost(e) {
   let resultado;
@@ -2734,7 +2734,9 @@ function _invValor(items, camara, precios, catalogoPorId) {
     if (!pr || !sab) return;
     const cam = (camara || {})[id] || {}, local = Number((items || {})[id]) || 0;
     const qty = _invEsKg(sab) ? (Number(cam.k) || 0) + local : (Number(cam.u) || 0) + local;
-    total += qty * pr;
+    // Geladot: cam.k y el conteo del local están en KILOS (g/1000) y el precio de lista es por CAJA de 2.500 g → kilos × 1000 ÷ 2500 × precio.
+    const f = String(sab.tipo || "") === "g" ? 1000 / 2500 : 1;
+    total += qty * f * pr;
   });
   return Math.round(total);
 }
