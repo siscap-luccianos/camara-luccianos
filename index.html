@@ -2019,7 +2019,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.245.1";
+const FRONTEND_VERSION = "1.245.2";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -5322,7 +5322,7 @@ window.addEventListener("resize",()=>{ if(!S.local&&S.tab==="informe") infAjusta
 /** Aviso de novedad (Conteo inicial). Se muestra a todos hasta tocar «Entendido» o hasta el 15/12/2026. */
 /** Aviso de una sola vez (04/12/2026): la chocolatería ahora suma cámara + local en un solo total. «Entendido» lo cierra para esa persona en ese equipo. */
 function avisoChocoTotalHTML(){
-  if(!S.empleado || !S.local || (S.tab!=="salida" && S.tab!=="stock")) return "";
+  if(!S.empleado || !S.local || (S.tab!=="salida" && S.tab!=="stock") || S.conteo || S.inv || S.hubInicial) return ""; // no durante un conteo
   if(!S.sabores.some(s=>grupoProductoDe(s)==="chocolateria") || !saboresDelLocal().some(s=>grupoProductoDe(s)==="chocolateria")) return "";
   if(ls.get("avisoChocoTotal:"+S.empleado.id,"")) return "";
   return `<div class="avisoNovedad" role="note" id="avisoChocoTotal"><span class="avisoIco">📣</span><div class="avisoTx"><b>Novedad en chocolatería</b><span>Ahora el stock suma la cámara y el local en un solo total. Si ves más unidades que antes, es por eso.</span><button type="button" class="btn ghost" id="avisoChocoOk" style="align-self:flex-start;margin-top:6px">Entendido</button></div></div>`;

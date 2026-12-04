@@ -12,7 +12,7 @@ const { chromium } = require("playwright");
   await page.waitForSelector("[data-authemp]"); await page.click("[data-authemp]"); if (await page.waitForSelector("[data-tecla]", { timeout: 900 }).catch(() => null)) { for (const d of "1234") await page.click('[data-tecla="' + d + '"]') }
   await page.waitForSelector("header"); await page.waitForTimeout(300);
   await page.fill("#local", "Local prueba"); await page.press("#local", "Enter"); await page.waitForTimeout(1500);
-  const bannerVisible = async () => (await page.$(".avisoNovedad")) !== null;
+  const bannerVisible = async () => (await page.$(".avisoNovedad:not(#avisoChocoTotal)")) !== null;
   ok(!(await bannerVisible()), "ya no hay aviso de novedad al abrir la app (Gabi 01/12)");
   ok(!/Desde hoy la aplicación trabaja en kilos/.test(await page.innerText("#main")), "no queda el texto del aviso");
   await page.click("#tabs [data-t='stock']"); await page.waitForTimeout(400);
