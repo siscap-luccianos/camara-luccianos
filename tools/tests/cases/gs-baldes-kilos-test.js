@@ -28,19 +28,19 @@ const emp={id:"1",nombre:"Gabi",rol:"admin"}; sb.emp=emp;
 const run=c=>vm.runInContext(c,sb);
 let f=0; const ok=(c,m)=>{console.log((c?"OK   ":"FALLA")+" "+m); if(!c)f++};
 let r;
-ok(/^1\.129\./.test(run("BACKEND_VERSION")),"BACKEND_VERSION 1.129.x");
+ok(/^1\.1(29|30)\./.test(run("BACKEND_VERSION")),"BACKEND_VERSION 1.129/1.130");
 // ---- helpers
 ok(run(`_esBaldeKg(_tagKR(_leerCrudo("Sabores"),true)[1])`)===true && run(`_esBaldeKg(_tagKR(_leerCrudo("Sabores"),false)[1])`)===false,"_tagKR marca los baldes solo con kilos reales");
 ok(run(`_tagKR(_leerCrudo("Sabores"),true)[1]!==_leerCrudo("Sabores")[1] && _leerCrudo("Sabores")[1]._kr===undefined`),"_tagKR copia: no ensucia las filas originales");
 // ---- fuera de los conteos los baldes siguen por unidad (aunque el local tenga kilos reales)
-r=run(`registrar("b1","ingreso","Con kilos",{"108":3},"R1",emp,"","",undefined,{},{},{})`); ok(r.ok,"ingreso de baldes sin kilos pasa (por unidad): "+JSON.stringify(r).slice(0,80));
-r=run(`registrar("b3","ingreso","Con kilos",{"108":2},"R1",emp,"","",undefined,{"108":300},{},{})`); ok(r.ok,"ingreso: no se controlan los kilos de baldes");
-r=run(`registrar("s1","salida","Con kilos",{"108":2},"",emp,"","",undefined,{},{},{})`); ok(r.ok,"salida de baldes sin pesar pasa (por unidad)");
+r=run(`registrar("b1","ingreso","Con kilos",{"108":3},"R1",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Faltan los kilos totales de: Choco torta/.test(r.error),"(1.130.0) ingreso de baldes sin kilos se rechaza: "+r.error);
+r=run(`registrar("b3","ingreso","Con kilos",{"108":2},"R1",emp,"","",undefined,{"108":300},{},{})`); ok(!r.ok&&/no pueden pesar 300 kg/.test(r.error),"(1.130.0) ingreso: 2 baldes con 300 kg es imposible: "+r.error);
+r=run(`registrar("s1","salida","Con kilos",{"108":2},"",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Falta pesar cada vasqueta o balde de: Choco torta/.test(r.error),"(1.130.0) salida de baldes sin pesar se rechaza: "+r.error);
 r=run(`registrar("b6","ingreso","Con kilos",{"4":2},"R1",emp,"","",undefined,{"4":2},{},{})`); ok(!r.ok&&/con 2 kg/.test(r.error),"la vasqueta mantiene su mínimo de 1,5 kg: "+r.error);
 r=run(`registrar("b7","ingreso","Con kilos",{"4":1},"R1",emp,"","",undefined,{"4":13},{},{})`); ok(!r.ok,"la vasqueta mantiene su máximo de 12 kg");
 r=run(`registrar("s5","salida","Con kilos",{"49":2,"4":1},"",emp,"","",undefined,{},{},{"4":[3.6]})`); ok(r.ok,"icepops no piden peso y la vasqueta sí lo tiene: "+JSON.stringify(r));
-r=run(`registrar("s6","salida","Con kilos",{"4":1},"",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Falta pesar cada vasqueta de/.test(r.error),"la salida de vasquetas sigue pidiendo peso");
-r=run(`cambioSabor("x3","Con kilos","108","109",1,0,"error",emp)`); ok(r.ok,"cambio de sabor de baldes sigue sin kilos");
+r=run(`registrar("s6","salida","Con kilos",{"4":1},"",emp,"","",undefined,{},{},{})`); ok(!r.ok&&/Falta pesar cada vasqueta o balde de/.test(r.error),"la salida de vasquetas sigue pidiendo peso");
+r=run(`cambioSabor("x3","Con kilos","108","109",1,0,"error",emp)`); ok(!r.ok&&/Faltan los kilos/.test(r.error),"(1.130.0) cambio de sabor de baldes pide kilos: "+r.error);
 // ---- conteo cámara
 r=run(`conteo("c1","Con kilos",{"108":3},emp,{},{})`); ok(!r.ok&&/Faltan los kilos totales de: Choco torta/.test(r.error),"conteo de baldes sin kilos se rechaza: "+r.error);
 r=run(`conteo("c2","Con kilos",{"108":2},emp,{},{"108":31})`); ok(!r.ok&&/no pueden pesar 31 kg/.test(r.error),"conteo: 2 baldes con 31 kg es imposible: "+r.error);
@@ -68,6 +68,6 @@ r=inv("Sin kilos",{"4":2},{"108":{k:21}}); ok(r.ok&&r.inventario.camara["108"].k
 ok(run(`_invEsKg(_tagKR(_leerCrudo("Sabores"),true)[1])`)===true && run(`_invEsKg(_tagKR(_leerCrudo("Sabores"),false)[1])`)===false,"_invEsKg: balde en kilos solo con kilos reales");
 ok(run(`_invEsKg(_leerCrudo("Sabores")[0])`)===true,"_invEsKg: vasqueta siempre en kilos");
 // ---- _kgVasqImposible (ingreso) no controla baldes
-r=run(`_kgVasqImposible("",{"108":2},{"108":31},_leerCrudo("Sabores"))`); ok(r===null,"_kgVasqImposible: el ingreso de baldes no se controla");
+r=run(`_kgVasqImposible("",{"108":2},{"108":31},_leerCrudo("Sabores"))`); ok(r===null,"_kgVasqImposible sin marcar kilos reales no controla baldes (el servidor los marca con _tagKR)");
 console.log(f?"RESULTADO: "+f+" fallo(s)":"RESULTADO: todo OK");
 process.exit(f?1:0);

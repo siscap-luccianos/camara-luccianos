@@ -17,7 +17,7 @@ sabores.push({id:"118",nombre:"Alfajor Blanco",tipo:"c",familia:"chocolateria",c
   db.regs.push({id:"801",tipo:"ingreso",subtipo:"",local:"Local prueba",empleadoId:"1",empleado:"Gabi Busquets",items:{"117":30,"118":20},kilos:{},pesos:{},vencimientos:{"117":[{f:f(3),c:10},{f:f(30),c:20}]},total:50,ts}); })();
 sabores.push({id:"194",nombre:"Geladot Frutilla",tipo:"g",familia:"icepops",categoria:"Geladot",minimo:5000,orden:194,peso:2.5,cantidad_maestra:2500},{id:"195",nombre:"Geladot Pistacchio",tipo:"g",familia:"icepops",categoria:"Geladot",minimo:5000,orden:195,peso:2.5,cantidad_maestra:2500});
 sabores.push({id:"108",nombre:"Choco torta",tipo:"b",familia:"vasquetas",categoria:"",minimo:2,orden:108,peso:6,cantidad_maestra:0},{id:"109",nombre:"Dulce con dulce",tipo:"b",familia:"vasquetas",categoria:"",minimo:2,orden:109,peso:6,cantidad_maestra:0}); // baldes (1.242.0): con kilos_reales van en kilos
-const vasq=id=>{const s=sabores.find(x=>x.id===String(id));return s&&s.tipo==="v"&&s.familia==="vasquetas"};
+const vasq=id=>{const s=sabores.find(x=>x.id===String(id));return s&&((s.tipo==="v"&&s.familia==="vasquetas")||s.tipo==="b")}; // 1.244.0: con kilos reales los baldes también van en kilos
 const nom=id=>(sabores.find(x=>x.id===String(id))||{}).nombre;
 function resp(b){
   const a=b.accion, l=locales.find(x=>x.nombre===b.local)||{};

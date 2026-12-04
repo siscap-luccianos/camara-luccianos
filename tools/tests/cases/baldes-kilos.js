@@ -83,11 +83,11 @@ const { chromium } = require("playwright");
   const faltan = await page.evaluate(() => [108].filter(id => S.conteo[id] > 0 && esKgConteo(id) && !(kilosNum(S.kilosConteo[id]) > 0)).length);
   ok(faltan === 1, "un balde contado sin kilos queda marcado como faltante (como la vasqueta)");
 
-  // ---- 5) fuera de los conteos el balde sigue por unidad: Ingreso sin campo de kilos, Salida suma de a 1 sin «¿Cuánto pesa?»
+  // ---- 5) (1.244.0: ahora también va en kilos fuera de los conteos) Ingreso sin campo de kilos, Salida suma de a 1 sin «¿Cuánto pesa?»
   const fuera = await page.evaluate(() => { S.conteo = null; S.inv = null; S.tab = "ingreso"; S.salidaElegida = false; S.cart.ingreso = { "108": 3 }; S.kilosProduccion = {}; renderApp(); return { f: kilosFilaHTML("108", 3), ini: kilosInlineHTML("108"), pes: esPesable("108") } });
-  ok(fuera.f === "" && fuera.ini === "" && !fuera.pes, "Ingreso y Salida: el balde no pide kilos ni se pesa");
+  ok(fuera.f !== "" && fuera.ini !== "" && fuera.pes, "(1.244.0) Ingreso y Salida: el balde pide kilos y se pesa como la vasqueta");
   const km0 = await page.evaluate(() => { const m = kilosMap(); return "108" in m });
-  ok(!km0, "kilosMap (Stock) no incluye baldes");
+  ok(km0, "(1.244.0) kilosMap (Stock) incluye baldes");
 
   // ---- 8) Conteo local (inventario): baldes en casillas, kg y suman al helado
   await page.evaluate(() => { S.cart.ingreso = {}; S.tab = "stock"; S.filtroFamilia = "vasquetas"; renderApp() }); await page.waitForTimeout(300);

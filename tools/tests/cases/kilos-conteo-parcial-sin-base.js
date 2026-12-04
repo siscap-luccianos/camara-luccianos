@@ -2,7 +2,7 @@
 const fs = require("fs"), path = require("path");
 const src = fs.readFileSync(path.join(__dirname, "..", "..", "..", "index.html"), "utf8");
 const i = src.indexOf("function kilosMap(hasta){"), j = src.indexOf("return out;\n}", i) + "return out;\n}".length;
-const fn = new Function("S", "regsActivos", "esVasquetaKilos", src.slice(i, j) + "\nreturn kilosMap;");
+const fn = new Function("S", "regsActivos", "esKgConteo", src.slice(i, j) + "\nreturn kilosMap;");
 let f = 0; const ok = (c, m) => { console.log((c ? "OK   " : "FALLA") + " " + m); if (!c) f++ };
 const mk = regs => { const S = { kilosReales: true, stock: { base: { "4": 10, "5": 6 }, ts: 1000 }, sabores: [{ id: "4" }, { id: "5" }] }; return fn(S, () => regs, () => true)(); };
 const conteoViejo = { id: "1", tipo: "conteo", ts: 1000, items: { "4": 10, "5": 6 }, kilos: {} };
