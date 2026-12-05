@@ -19,7 +19,7 @@ const { chromium } = require("playwright");
     return {camMsg:camMsg&&camMsg.t||null, man:manMsg&&manMsg.t||""};
   });
   ok(!r.camMsg, "cámara con lectura a medias: sin error");
-  ok(/caja 28/.test(r.man) && /12 le/.test(r.man), "lector con 12 dígitos: el mensaje nombra vasqueta 20, caja 28 y etiqueta 13: "+r.man);
+  ok(/caja 28/.test(r.man) && /Leyó 12 números: 123456789012/.test(r.man), "lector con 12 dígitos: el mensaje nombra vasqueta 20, caja 28 y etiqueta 13: "+r.man);
   ok(err.length===0,"sin errores de consola "+err.join("|"));
   await b.close(); process.exit(fallas?1:0);
 })();
