@@ -2031,7 +2031,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.246.3";
+const FRONTEND_VERSION = "1.247.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -10162,6 +10162,7 @@ function abrirEscaner(modo){
     <input type="text" id="escCodigo" class="escCampo" inputmode="none" autocomplete="off" autocapitalize="off" placeholder="Código del rótulo" aria-label="Código del rótulo">
     <video id="escVideo" class="escVideo" playsinline muted></video>
     <div class="escMsg" id="escMsg" role="status" aria-live="polite">Esperando el código…</div>
+    ${ing?"":`<button type="button" class="btn ghost" data-esc-sabor style="margin:6px 0">¿No lo lee? Cargar por sabor</button><div id="escPick"></div>`}
     <div class="escLista" id="escLista"></div>
     <div class="mantAcc">
       <button type="button" class="btn ghost" data-esc-camara>Usar la cámara</button>
@@ -10171,6 +10172,8 @@ function abrirEscaner(modo){
   ov.addEventListener("click", e=>{
     if(e.target===ov){ cerrarEscaner(); return }
     const b=e.target.closest("button"); if(!b) return;
+    if(b.dataset.escSabor!==undefined){ escPickerAbrir(); return }
+    if(b.dataset.escPick!==undefined){ const id=b.dataset.escPick; cerrarEscaner(); abrirKilos(id,"salida"); return }
     if(b.dataset.escQuitar!==undefined){ if(S.escaner&&S.escaner.modo==="ingreso") quitarEscItemIng(+b.dataset.escQuitar); else quitarEscItem(+b.dataset.escQuitar); renderEscaner(); const i=document.getElementById("escCodigo"); if(i) i.focus(); return }
     if(b.dataset.escCaja!==undefined){ cajaSalidaRespuesta(b.dataset.escCaja==="si"); const i=document.getElementById("escCodigo"); if(i) i.focus(); return }
     if(b.dataset.escCerrar!==undefined) cerrarEscaner();
@@ -10179,6 +10182,7 @@ function abrirEscaner(modo){
   // Se espera un instante a que el lector termine de "tipear": antes se procesaba al llegar a 20 dígitos y, si el código tenía 28 (caja), se cortaba y los 8 que sobraban ensuciaban el próximo escaneo.
   let tIn=null;
   ov.addEventListener("input", e=>{
+    if(e.target.id==="escBusca"){ escPickerPintar(e.target.value); return }
     if(e.target.id!=="escCodigo") return;
     clearTimeout(tIn);
     tIn=setTimeout(()=>{ const i=document.getElementById("escCodigo"); if(!i) return; const d=i.value.replace(/\D/g,""); if(d.length===20||d.length===28||(d.length===13&&parseCodigoRotulo(d))){ i.value=""; procesarEscaneo(d) } },180);
@@ -10217,6 +10221,20 @@ function renderEscaner(){
   }
   if(v) v.classList.toggle("on", !!e.camara);
   if(cb) cb.textContent=e.camara?"Apagar cámara":"Usar la cámara";
+}
+/** «¿No lo lee? Cargar por sabor» (Gabi 05/12/2026): si un rótulo no se lee, se elige el sabor desde el mismo escáner y se pone el peso con «¿Cuánto pesa?». */
+function escPickerAbrir(){
+  const c=document.getElementById("escPick"); if(!c) return;
+  if(c.innerHTML){ c.innerHTML=""; const i=document.getElementById("escCodigo"); if(i) i.focus(); return }
+  c.innerHTML='<input type="search" id="escBusca" class="escCampo" placeholder="Buscar el sabor…" aria-label="Buscar el sabor" autocomplete="off"><div id="escPickLista" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;margin-top:6px"></div>';
+  escPickerPintar("");
+  const b=document.getElementById("escBusca"); if(b) b.focus();
+}
+function escPickerPintar(q){
+  const l=document.getElementById("escPickLista"); if(!l) return;
+  const n=String(q||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+  const lista=saboresDelLocal().filter(x=>esVasquetaNormal(x.id)&&disponibleParaPesar(x.id,"salida")>0&&(!n||String(x.nombre).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(n))).sort((a,b)=>String(a.nombre).localeCompare(b.nombre,"es")).slice(0,30);
+  l.innerHTML=lista.length?lista.map(x=>`<button type="button" class="btn ghost" data-esc-pick="${x.id}" style="text-align:left">${esc(x.nombre)}</button>`).join(""):'<div class="note">No hay vasquetas con ese nombre y con stock.</div>';
 }
 /** Respuesta a «¿La caja está cerrada y completa?»: Sí suma 2 vasquetas del sabor (cada una con la mitad de los kilos de la caja); No pide escanear de a una. */
 function cajaSalidaRespuesta(si){
