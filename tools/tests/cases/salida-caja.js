@@ -20,26 +20,16 @@ const { chromium } = require("playwright");
   await page.click("#tabs [data-t='salida']"); await page.waitForTimeout(400); await page.click(".menuHero"); await page.waitForTimeout(500);
   await page.click("#irEscaner"); await page.waitForSelector("#escanerOv");
 
-  // 1) la caja pregunta y no suma hasta confirmar
+  // 1) la caja se suma directo, sin preguntar (Gabi 05/12/2026): 2 vasquetas con la mitad de los kilos cada una
   await scan(caja);
-  ok(await E(() => !!S.escaner.cajaPend), "escanear una caja abre la pregunta");
-  ok(/cerrada y completa/i.test(await page.innerText("#escMsg")), "el aviso dice «¿La caja está cerrada y completa?»");
-  ok(await page.$("[data-esc-caja='si']") !== null && await page.$("[data-esc-caja='no']") !== null, "están los botones Sí y No");
-  ok((await E(() => S.cart.salida["4"] || 0)) === 0, "todavía no suma nada");
-
-  // 2) «No, una por una» no suma y pide escanear de a una
-  await page.click("[data-esc-caja='no']"); await page.waitForTimeout(150);
-  ok((await E(() => S.cart.salida["4"] || 0)) === 0 && /una por una/i.test(await page.innerText("#escMsg")), "«No» no suma y pide escanear las vasquetas una por una");
-
-  // 3) «Sí» suma 2 con la mitad de los kilos cada una
-  await scan(caja); await page.click("[data-esc-caja='si']"); await page.waitForTimeout(200);
-  ok((await E(() => S.cart.salida["4"])) === 2, "«Sí» suma 2 vasquetas");
+  ok(!(await E(() => !!S.escaner.cajaPend)) && await page.$("[data-esc-caja]") === null, "no pregunta si la caja esta cerrada y completa");
+  ok((await E(() => S.cart.salida["4"])) === 2, "la caja suma 2 vasquetas directo");
   ok(JSON.stringify(await E(() => S.pesos.salida["4"])) === "[3.89,3.89]", "cada una pesa 3,89 kg (la mitad de 7,78)");
   ok((await E(() => escDuplicados().length)) === 0, "las 2 vasquetas de la misma caja no se marcan como repetidas");
   ok((await page.$$(".escRow")).length === 1 && /7,78/.test(await page.innerText("#escLista")), "la lista muestra UNA fila de caja con 7,78 kg");
 
   // 4) la misma caja otra vez avisa repetido; la ✕ saca la caja entera (2 vasquetas)
-  await scan(caja); await page.click("[data-esc-caja='si']"); await page.waitForTimeout(200);
+  await scan(caja);
   ok((await E(() => S.cart.salida["4"])) === 4 && (await E(() => escDuplicados().length)) > 0, "la segunda caja igual suma 4 y avisa código repetido");
   await page.click(".escRow.dup .escX"); await page.waitForTimeout(200);
   ok((await E(() => S.cart.salida["4"])) === 2 && (await E(() => S.pesos.salida["4"].length)) === 2, "la ✕ saca la caja entera: vuelve a 2 vasquetas");

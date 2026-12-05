@@ -2031,7 +2031,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.246.2";
+const FRONTEND_VERSION = "1.246.3";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -10248,9 +10248,8 @@ function procesarEscaneo(txt, cam){
     if(!esVasquetaNormal(sc.id)){ e.msg={tipo:"err", t:"Ese rótulo es de una caja de "+sc.nombre+": la caja solo se saca con el escáner si son vasquetas. Cerrá y tocá el sabor."}; pitido(false); renderEscaner(); return }
     const disp=disponibleParaPesar(sc.id,"salida");
     if(disp<2){ e.msg={tipo:"err", t:"No hay 2 vasquetas de "+sc.nombre+" para sacar una caja (quedan "+disp+"). Escaneá las vasquetas una por una."}; pitido(false); renderEscaner(); return }
-    e.cajaPend={p, s:sc};
-    e.msg={tipo:"ask", titulo:"¿La caja está cerrada y completa?", t:sc.nombre+" · caja de 2 vasquetas · "+fmtKg(p.kg)+" kg. Si está abierta o le falta algo, escaneá las vasquetas una por una."};
-    pitido(true); renderEscaner(); return;
+    // Gabi 05/12/2026: la caja se suma directo (sin preguntar «¿cerrada y completa?»); si estaba abierta, se quita con la ✕ de esa fila y se escanean las vasquetas una por una.
+    e.cajaPend={p, s:sc}; cajaSalidaRespuesta(true); return;
   }
   if(!p){ e.msg={tipo:"err", t:"No se pudo leer ese código: la vasqueta trae 20 números, la caja 28 y la etiqueta de producción 13. Leyó "+String(txt).replace(/\D/g,"").length+" números: "+String(txt).replace(/\D/g,"").slice(0,30)+". Si en la caja hay otro código de barras, escaneá el largo; si el rótulo está dañado, cerrá y tocá el sabor."}; pitido(false); renderEscaner(); return }
   const ahora=Date.now();
@@ -10808,7 +10807,7 @@ function ayudaTemas(){
   if(escanerDisponible()) T.push({id:"escaner", titulo:"Cómo usar el escáner", sub:"Sacar vasquetas con su peso real", html:li([
     "En Salida tocá <b>Activar escáner</b>.",
     "Pasá el lector por cada rótulo: pip, pip, pip. Cada pip suma 1 vasqueta con su peso real.",
-    "<b>Caja cerrada:</b> escaneá el rótulo de la caja y tocá <b>Sí, cerrada y completa</b>: suma 2 vasquetas con los kilos de la caja. Si está abierta o le falta algo, escaneá las vasquetas una por una. Si después vuelve una sola, en Devolución se pesa.",
+    "<b>Caja cerrada:</b> escaneá el rótulo de la caja: suma 2 vasquetas con los kilos de la caja. Si estaba abierta o le falta algo, tocá la ✕ de esa fila y escaneá las vasquetas una por una. Si después vuelve una sola, en Devolución se pesa.",
     "Si suena triple y sale <b>amarillo</b>, ese código ya se escaneó. Si fue un error, tocá la <b>✕</b> de esa fila para quitar solo esa vasqueta.",
     "Si un rótulo no se lee: cerrá, tocá el sabor y escribí cuánto pesa (con coma, ej. 3,40). Con «Agregar otra» cargás varias seguidas.",
     "Revisá el total de abajo y tocá <b>Confirmar salida</b>."])+nota("Sin peso no se puede sacar una vasqueta: así los kilos en cámara siempre cierran.")});
