@@ -598,12 +598,12 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .hMovWrap{border-top:1px solid var(--line)}
 .hMovWrap.anulado .hMov{opacity:.55}
 .hMovWrap.anulado .hMov .who,.hMovWrap.anulado .hMov .det{text-decoration:line-through;text-decoration-thickness:1px;text-decoration-color:rgba(120,100,90,.6)}
-.hMov{display:grid;grid-template-columns:150px 140px minmax(0,1fr) 78px 70px 28px;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 2px;background:none;border:0;font-family:inherit;color:inherit;text-align:left;cursor:pointer}
+.hMov{display:grid;grid-template-columns:150px 140px minmax(0,1fr) minmax(78px,max-content) minmax(70px,max-content) 28px;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 2px;background:none;border:0;font-family:inherit;color:inherit;text-align:left;cursor:pointer}
 .hMov .pill{text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:13px;padding:5px 10px}
 .hMov .who{font-weight:800;font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hMov .det{font-size:.84rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hMov time{font-size:.78rem;color:var(--muted);text-align:right;white-space:nowrap}
-.hMov .tot{font-family:'Fraunces',serif;font-weight:600;font-size:1rem;text-align:right;white-space:nowrap}
+.hMov .tot{font-family:'Fraunces',serif;font-weight:600;font-size:1rem;text-align:right;white-space:nowrap;min-width:0}
 .hMov .chev{width:28px;height:28px;border-radius:14px;background:var(--line);display:flex;align-items:center;justify-content:center;transition:transform .15s}
 .hMov .chev.up{transform:rotate(180deg);background:var(--ink);color:var(--surface)}
 .hDet{margin:2px 0 10px;border-radius:16px;background:rgba(var(--accent-rgb),.06);border:1px solid var(--line);padding:4px 16px 12px}
@@ -2019,7 +2019,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.245.2";
+const FRONTEND_VERSION = "1.246.3";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -7543,23 +7543,47 @@ function histView(){
     }
     const ids=S.sabores.filter(s=>sem[s.id]);
     const tagHtml=s=>S.categoriaHist==="todas"?`<span class="tagHist">${etiquetaProductoDe(S.saboresPorId[s.id]||{})}</span>`:"";
+    // Geladot's va en gramos: nunca se suma con las unidades. Se muestra abreviado en kilos (2,5 = 2.500 g) y aparte.
+    ids.forEach(s=>{ if(s.tipo==="g") kgSab[s.id]=sem[s.id].reduce((a,b)=>a+b,0)/1000 });
+    const hayGel=ids.some(s=>s.tipo==="g");
+    const fk=n=>n.toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:2});
+    const celda=(s,x)=>s.tipo==="g"?(x?fk(x/1000):"·"):(x||"·");
     const hayKg=ids.some(s=>kgSab[s.id]), totalKgTabla=ids.reduce((a,s)=>a+(kgSab[s.id]||0),0);
     const thKg=hayKg?"<th>Kg</th>":"", tdKg=s=>hayKg?`<td>${kgSab[s.id]?`<b>${fmtKg(kgSab[s.id])}</b>`:"·"}</td>`:"";
+    const nDias=esSemana?7:0, nCols=1+nDias+1+(hayKg?1:0);
+    const sumaSem=s=>sem[s.id].reduce((a,b)=>a+b,0);
+    const filaSabor=s=>`<tr><td>${esc(s.nombre)}${tagHtml(s)}</td>${esSemana?sem[s.id].map(x=>`<td>${celda(s,x)}</td>`).join(""):""}<td><b>${s.tipo==="g"?fk(sumaSem(s)/1000)+" kg":sumaSem(s)}</b></td>${tdKg(s)}</tr>`;
+    const vacioDia=()=>esSemana?"<td>·</td>".repeat(7):"";
+    const filaSub=(tit,lista,gel,sinKg)=>{ const dias=[0,0,0,0,0,0,0]; lista.forEach(s=>sem[s.id].forEach((x,i)=>dias[i]+=x)); const tot=dias.reduce((a,b)=>a+b,0), kg=lista.reduce((a,s)=>a+(kgSab[s.id]||0),0);
+      return `<tr class="totalFila"><td><b>${tit}</b></td>${esSemana?dias.map(x=>`<td><b>${x?(gel?fk(x/1000):x):"·"}</b></td>`).join(""):""}<td><b>${gel?fk(tot/1000)+" kg":tot}</b></td>${hayKg?`<td><b>${kg&&!sinKg?fmtKg(kg):"·"}</b></td>`:""}</tr>` };
+    const cabeza=`<thead><tr><th>Sabor</th>${esSemana?diasSem.map(d=>`<th>${d}</th>`).join(""):""}<th>Total</th>${thKg}</tr></thead>`;
     if(!ids.length) tabla=`<div class="empty">Sin salidas en este período.</div>`;
-    else if(esSemana){
-      const totalesDia=[0,0,0,0,0,0,0]; ids.forEach(s=>sem[s.id].forEach((x,i)=>totalesDia[i]+=x));
-      tabla=`<div class="tbl"><table><thead><tr><th>Sabor</th>${diasSem.map(d=>`<th>${d}</th>`).join("")}<th>Total</th>${thKg}</tr></thead><tbody>
-        ${ids.map(s=>`<tr><td>${esc(s.nombre)}${tagHtml(s)}</td>${sem[s.id].map(x=>`<td>${x||"·"}</td>`).join("")}<td><b>${sem[s.id].reduce((a,b)=>a+b,0)}</b></td>${tdKg(s)}</tr>`).join("")}
-        <tr class="totalFila"><td><b>Total</b></td>${totalesDia.map(x=>`<td><b>${x||"·"}</b></td>`).join("")}<td><b>${totalesDia.reduce((a,b)=>a+b,0)}</b></td>${hayKg?`<td><b>${fmtKg(totalKgTabla)}</b></td>`:""}</tr>
+    else if(!hayGel && S.categoriaHist!=="todas"){
+      tabla=`<div class="tbl"><table>${cabeza}<tbody>
+        ${ids.map(filaSabor).join("")}
+        ${filaSub("Total",ids,false)}
+        </tbody></table></div>`;
+    } else if(!hayGel){
+      // Sin Geladot's: igual que antes, una sola tabla con su Total.
+      tabla=`<div class="tbl"><table>${cabeza}<tbody>
+        ${ids.map(filaSabor).join("")}
+        ${filaSub("Total",ids,false)}
         </tbody></table></div>`;
     } else {
-      tabla=`<div class="tbl"><table><thead><tr><th>Sabor</th><th>Total</th>${thKg}</tr></thead><tbody>
-        ${ids.map(s=>`<tr><td>${esc(s.nombre)}${tagHtml(s)}</td><td><b>${sem[s.id].reduce((a,b)=>a+b,0)}</b></td>${tdKg(s)}</tr>`).join("")}
-        <tr class="totalFila"><td><b>Total</b></td><td><b>${ids.reduce((a,s)=>a+sem[s.id].reduce((x,y)=>x+y,0),0)}</b></td>${hayKg?`<td><b>${fmtKg(totalKgTabla)}</b></td>`:""}</tr>
+      // Con Geladot's: un bloque por rubro (con su unidad y subtotal), el Geladot's aparte y los totales sin mezclar unidades con gramos.
+      const grupos=GRUPO_PRODUCTO_ORDEN.filter(g=>ids.some(s=>grupoProductoDe(s)===g));
+      const bloques=grupos.map(g=>{ const lista=ids.filter(s=>grupoProductoDe(s)===g), gel=g==="geladot";
+        const tit=(GRUPO_PRODUCTO_LABEL[g]||g)+` <small style="font-weight:600;text-transform:none;letter-spacing:0">${gel?"en kilos (2,5 = 2.500 g)":"en unidades"}</small>`;
+        return `<tr class="grpFila"><td colspan="${nCols}" style="text-align:left;background:var(--line);font-weight:800;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase">${tit}</td></tr>${lista.map(filaSabor).join("")}${lista.length>1||gel?filaSub("Subtotal "+(GRUPO_PRODUCTO_LABEL[g]||g).toLowerCase(),lista,gel):""}` }).join("");
+      const uni=ids.filter(s=>s.tipo!=="g"), gel=ids.filter(s=>s.tipo==="g");
+      tabla=`<div class="tbl"><table>${cabeza}<tbody>
+        ${bloques}
+        ${uni.length?filaSub("Total unidades",uni,false,true):""}
+        ${filaSub("Total Geladot's (kg)",gel,true)}
+        ${hayKg?`<tr class="totalFila"><td><b>Total helado (kg)</b></td>${esSemana?"<td></td>".repeat(7):""}<td></td><td><b>${fmtKg(totalKgTabla)}</b></td></tr>`:""}
         </tbody></table></div>`;
     }
   }
-
   // La lista de abajo sigue a la pill de categoría igual que la tabla de arriba
   const regsCategoria=regs.filter(r=>movimientoEnCategoria(r, S.categoriaHist));
   // Filtro por tipo (Salidas, Ingresos, Conteos…): solo los tipos que hay en el período, con su cantidad
@@ -10202,6 +10226,7 @@ function procesarEscaneo(txt, cam){
   const e=S.escaner; if(!e) return;
   if(e.modo==="conteo") return procesarEscaneoConteo(txt, cam);
   if(e.modo==="ingreso") return procesarEscaneoIng(txt, cam);
+  if(cam && ![13,20,28].includes(String(txt).replace(/\D/g,"").length)) return; // la cámara a veces lee el código a medias: se sigue leyendo sin mostrar error
   const p=parseCodigoRotulo(txt);
   e.cajaPend=null;
   if(p && p.tipo==="caja"){
@@ -10211,11 +10236,10 @@ function procesarEscaneo(txt, cam){
     if(!esVasquetaNormal(sc.id)){ e.msg={tipo:"err", t:"Ese rótulo es de una caja de "+sc.nombre+": la caja solo se saca con el escáner si son vasquetas. Cerrá y tocá el sabor."}; pitido(false); renderEscaner(); return }
     const disp=disponibleParaPesar(sc.id,"salida");
     if(disp<2){ e.msg={tipo:"err", t:"No hay 2 vasquetas de "+sc.nombre+" para sacar una caja (quedan "+disp+"). Escaneá las vasquetas una por una."}; pitido(false); renderEscaner(); return }
-    e.cajaPend={p, s:sc};
-    e.msg={tipo:"ask", titulo:"¿La caja está cerrada y completa?", t:sc.nombre+" · caja de 2 vasquetas · "+fmtKg(p.kg)+" kg. Si está abierta o le falta algo, escaneá las vasquetas una por una."};
-    pitido(true); renderEscaner(); return;
+    // Gabi 05/12/2026: la caja se suma directo (sin preguntar «¿cerrada y completa?»); si estaba abierta, se quita con la ✕ de esa fila y se escanean las vasquetas una por una.
+    e.cajaPend={p, s:sc}; cajaSalidaRespuesta(true); return;
   }
-  if(!p){ e.msg={tipo:"err", t:"No se pudo leer ese código: el rótulo de fábrica tiene 20 números y la etiqueta de producción 13 ("+String(txt).replace(/\D/g,"").length+" leídos). Si el rótulo está dañado, cerrá y tocá el sabor."}; pitido(false); renderEscaner(); return }
+  if(!p){ e.msg={tipo:"err", t:"No se pudo leer ese código: la vasqueta trae 20 números, la caja 28 y la etiqueta de producción 13. Leyó "+String(txt).replace(/\D/g,"").length+" números: "+String(txt).replace(/\D/g,"").slice(0,30)+". Si en la caja hay otro código de barras, escaneá el largo; si el rótulo está dañado, cerrá y tocá el sabor."}; pitido(false); renderEscaner(); return }
   const ahora=Date.now();
   if(cam){ // la cámara repite la misma lectura varios cuadros seguidos; el lector de mano no (1.200.4: antes también se descartaba la 2.ª vasqueta idéntica si llegaba en menos de 2,5 s)
     if(e.ultimo && e.ultimo.crudo===p.crudo && ahora-e.ultimo.ts<2500){ e.ultimo.ts=ahora; return }
@@ -10285,6 +10309,7 @@ function renderEscanerIng(){
 }
 function procesarEscaneoIng(txt, cam){
   const e=S.escaner; if(!e) return;
+  if(cam && ![13,20,28].includes(String(txt).replace(/\D/g,"").length)) return; // la cámara a veces lee el código a medias: se sigue leyendo sin mostrar error
   const p=parseCodigoRotulo(txt);
   if(!p){ e.msg={tipo:"err", t:"No se pudo leer ese código ("+String(txt).replace(/\D/g,"").length+" números). Si el rótulo está dañado, cerrá y cargá el sabor a mano."}; pitido(false); renderEscaner(); return }
   const ahora=Date.now();
@@ -10478,6 +10503,7 @@ function renderEscanerConteo(){
 function procesarEscaneoConteo(txt, cam){
   const e=S.escaner; if(!e||e.modo!=="conteo") return;
   if(e.pregunta||e.asignar){ if(cam) return; /* la cámara sigue leyendo: no redibujar, si no se cierra el desplegable */ e.msg={tipo:"warn", t:"Primero respondé la pregunta de abajo."}; renderEscanerConteo(); return }
+  if(cam && ![13,20,28].includes(String(txt).replace(/\D/g,"").length)) return; // la cámara a veces lee el código a medias: se sigue leyendo sin mostrar error
   const p=parseCodigoRotulo(txt);
   if(!p || p.plu!==undefined){ e.msg={tipo:"err", t:"No se pudo leer ese código: la vasqueta trae 20 números y la caja 28 ("+String(txt).replace(/\D/g,"").length+" leídos). Si el rótulo está dañado, cerrá y escribí el número a mano."}; pitido(false); renderEscanerConteo(); return }
   const ahora=Date.now();
@@ -10769,7 +10795,7 @@ function ayudaTemas(){
   if(escanerDisponible()) T.push({id:"escaner", titulo:"Cómo usar el escáner", sub:"Sacar vasquetas con su peso real", html:li([
     "En Salida tocá <b>Activar escáner</b>.",
     "Pasá el lector por cada rótulo: pip, pip, pip. Cada pip suma 1 vasqueta con su peso real.",
-    "<b>Caja cerrada:</b> escaneá el rótulo de la caja y tocá <b>Sí, cerrada y completa</b>: suma 2 vasquetas con los kilos de la caja. Si está abierta o le falta algo, escaneá las vasquetas una por una. Si después vuelve una sola, en Devolución se pesa.",
+    "<b>Caja cerrada:</b> escaneá el rótulo de la caja: suma 2 vasquetas con los kilos de la caja. Si estaba abierta o le falta algo, tocá la ✕ de esa fila y escaneá las vasquetas una por una. Si después vuelve una sola, en Devolución se pesa.",
     "Si suena triple y sale <b>amarillo</b>, ese código ya se escaneó. Si fue un error, tocá la <b>✕</b> de esa fila para quitar solo esa vasqueta.",
     "Si un rótulo no se lee: cerrá, tocá el sabor y escribí cuánto pesa (con coma, ej. 3,40). Con «Agregar otra» cargás varias seguidas.",
     "Revisá el total de abajo y tocá <b>Confirmar salida</b>."])+nota("Sin peso no se puede sacar una vasqueta: así los kilos en cámara siempre cierran.")});
