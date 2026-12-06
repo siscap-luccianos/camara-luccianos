@@ -25,6 +25,15 @@ const { chromium } = require("playwright");
   ok(!(await page.$("#avisoChocoTotal")), "no vuelve a aparecer en Stock");
   await page.reload(); await page.waitForSelector("header"); await page.waitForTimeout(800);
   ok(!(await page.$("#avisoChocoTotal")), "después de recargar tampoco");
+  // Vence solo después del 10/12/2026: el 10/12 a las 23:00 se ve, desde el 11/12 no, aunque nadie lo haya cerrado
+  await page.evaluate(()=>{ ls.del("avisoChocoTotal:"+S.empleado.id); S.tab="salida"; renderApp() }); await page.waitForTimeout(300);
+  const antes=await page.$("#avisoChocoTotal")!==null;
+  const hoy=await page.evaluate(()=>{ const real=Date.now; const r={};
+    Date.now=()=>Date.parse("2026-12-10T23:00:00-03:00"); renderApp(); r.dia10=!!document.getElementById("avisoChocoTotal");
+    Date.now=()=>Date.parse("2026-12-11T00:30:00-03:00"); renderApp(); r.dia11=!!document.getElementById("avisoChocoTotal");
+    Date.now=real; renderApp(); return r });
+  ok(hoy.dia10===true, "el 10/12 a las 23:00 todavía se ve");
+  ok(hoy.dia11===false, "desde el 11/12 ya no aparece aunque nadie lo haya cerrado");
   ok(err.length===0,"sin errores de consola "+err.join("|"));
   await b.close(); process.exit(f?1:0);
 })();
