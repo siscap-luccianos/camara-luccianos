@@ -20,7 +20,7 @@ sb.preciosStock=()=>({ok:true,precios});
 const run=c=>vm.runInContext(c,sb);
 sb.emp={id:"1",nombre:"Karina",rol:"encargado"};
 let f=0; const ok=(c,m)=>{console.log((c?"OK   ":"FALLA")+" "+m); if(!c)f++};
-ok(/^1\.13[12]\./.test(run("BACKEND_VERSION")),"BACKEND_VERSION 1.131/1.132");
+ok(/^1.13[123]\./.test(run("BACKEND_VERSION")),"BACKEND_VERSION 1.131-1.133");
 // Local: 1,25 kg (1.250 g, guardado en kilos); cámara: u=7000 g, k=7 kg. Total Geladot = 8,25 kg = 3,3 cajas -> 132.000. Vasqueta: (17,5+2,5)*8000 = 160.000.
 const r=run(`guardarInventario("g1","Galerías",{"4":2.5,"194":1.25},{"4":{k:17.5,ap:1},"194":{k:7}},emp)`);
 ok(r.ok,"guarda: "+JSON.stringify(r).slice(0,100));

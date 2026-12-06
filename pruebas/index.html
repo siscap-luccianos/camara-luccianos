@@ -2031,7 +2031,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.247.1";
+const FRONTEND_VERSION = "1.248.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -5842,7 +5842,7 @@ function gruposParaSelectSabor(){
     const clave = g==="icepops" ? (s.categoria||"Icepops") : GRUPO_PRODUCTO_LABEL[g];
     (porClave[clave]=porClave[clave]||[]).push(s);
   });
-  const orden=["Vasquetas","Baldes",...ICEPOP_CATEGORIAS,"Gluten Free"];
+  const orden=["Vasquetas","Baldes",...ICEPOP_CATEGORIAS,"Geladot's","Gluten Free"];
   return orden.filter(k=>porClave[k]).map(k=>({label:k, sabores:porClave[k]}));
 }
 function lectorRemitoView(){
@@ -5868,7 +5868,8 @@ function lectorRemitoView(){
     <div class="empty">No encontramos renglones de Vasquetas, Icepops, Sin Gluten o Cannolis en esta foto${lr.remitos.length?` (remito N° ${esc(lr.remitos.join(" + "))})`:""}. Si esos productos están en otra página del remito, sacale una foto a esa página.</div>
     <button class="btn ghost" type="button" id="remitoCancelar" style="margin-top:10px">Volver</button>`;
   }
-  const total=lr.items.reduce((a,it)=>a+(it.ignorar?0:(it.cantidad||0)),0);
+  const total=lr.items.reduce((a,it)=>a+((it.ignorar||(it.saborId&&esGel(it.saborId)))?0:(it.cantidad||0)),0); // el Geladot va en gramos: no se suma con las unidades
+  const gelG=lr.items.reduce((a,it)=>a+((!it.ignorar&&it.saborId&&esGel(it.saborId))?(it.cantidad||0):0),0);
   const sinResolver=lr.items.filter(it=>!it.saborId && !it.ignorar).length;
   const kgMalRem=S.kilosReales?lr.items.filter(it=>!it.ignorar && it.saborId && esKgConteo(it.saborId) && kgVasqProblema(it.saborId,it.cantidad,+it.kilos||0,true)).length:0;
   const fila=(it,i)=>{
@@ -5876,7 +5877,7 @@ function lectorRemitoView(){
     const dudoso=it.saborId && it.confianza==="media" && !it.ignorar;
     return `<div class="row${flag?" flag":""}">
       ${it.saborId?plateHTML(it.saborId):`<span class="plate" style="display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--warn);font-weight:800">?</span>`}
-      <div class="nm"><b>${esc(it.saborId?it.nombreSabor:it.nombreDetectado)}</b>${it.saborId&&!it.ignorar?`<div class="meta">El remito dice: ${esc(nombreSinSeccion(it.nombreDetectado))}${it.repetido?` — <b style="color:var(--alert)">otro renglón del remito quedó en este mismo sabor, revisá cuál es cuál</b>`:""}</div>`:""}${flag?`<div class="meta">Detectado como "${esc(it.nombreDetectado)}" — no está en tu catálogo. ${it.bultos} bulto${it.bultos===1?"":"s"} en el remito — elegí el sabor para calcular la cantidad real, o cargala a mano.</div>`:it.ignorar?`<div class="meta">Se va a ignorar</div>`:dudoso?`<div class="meta">Lo matcheamos por parecido con "${esc(it.nombreDetectado)}" — revisá que sea el sabor correcto.</div>`:""}</div>
+      <div class="nm"><b>${esc(it.saborId?it.nombreSabor:it.nombreDetectado)}</b>${it.saborId&&!it.ignorar?`<div class="meta">El remito dice: ${esc(nombreSinSeccion(it.nombreDetectado))}${it.repetido?` — <b style="color:var(--alert)">otro renglón del remito quedó en este mismo sabor, revisá cuál es cuál</b>`:""}</div>`:""}${flag?`<div class="meta">Detectado como "${esc(it.nombreDetectado)}" — no está en tu catálogo. ${it.bultos} bulto${it.bultos===1?"":"s"} en el remito — elegí el sabor para calcular la cantidad real, o cargala a mano.</div>`:it.ignorar?`<div class="meta">Se va a ignorar</div>`:dudoso?`<div class="meta">Lo matcheamos por parecido con "${esc(it.nombreDetectado)}" — revisá que sea el sabor correcto.</div>`:""}${(it.saborId&&!it.ignorar&&esGel(it.saborId))?`<div class="meta">${fmtG(it.cantidad)} · 1 caja = 2.500 g</div>`:""}</div>
       <div class="right"><input type="number" min="0" data-remito-qty="${i}" value="${it.cantidad}" ${it.ignorar?"disabled":""}></div>
       ${(S.kilosReales && it.saborId && !it.ignorar && esKgConteo(it.saborId))?(()=>{ const kg=+it.kilos||0, por=(kg>0&&it.cantidad>0)?kg/it.cantidad:0; return `<div class="lotesFull"><div class="kgFila"><label for="rkg-${i}">Kilos del renglón</label><input type="text" id="rkg-${i}" inputmode="decimal" data-remito-kg="${i}" value="${kg>0?esc(String(kg).replace(".",",")):""}" placeholder="0,00"> kg${!(kg>0)?`<span class="kgAv">No se leyeron los kilos: escribilos a mano.</span>`:kgVasqProblema(it.saborId,it.cantidad,kg,true)?`<span class="kgAv" style="color:#C62828;font-weight:800">${esc(kgVasqProblema(it.saborId,it.cantidad,kg,true))} Corregilo para cargar.</span>`:kgPorRaro(it.saborId,por)?`<span class="kgAv">Da ${fmtKg(por)} kg por ${unidad(it.saborId,1)} — revisá cantidad y kilos.</span>`:""}</div></div>` })():""}
       ${flag||it.ignorar||dudoso?`<div class="flagPick"><select data-remito-elegir="${i}">
@@ -5899,7 +5900,7 @@ function lectorRemitoView(){
     const g=grupoProductoDe(sabor);
     return g==="icepops" ? (sabor.categoria||"Icepops") : GRUPO_PRODUCTO_LABEL[g];
   };
-  const ORDEN_GRUPOS_REMITO=["Sin identificar","Vasquetas","Baldes",...ICEPOP_CATEGORIAS,"Gluten Free","Chocolatería"];
+  const ORDEN_GRUPOS_REMITO=["Sin identificar","Vasquetas","Baldes",...ICEPOP_CATEGORIAS,"Geladot's","Gluten Free","Chocolatería"];
   const porGrupoItems={};
   lr.items.forEach((it,i)=>{ const g=grupoDeItem(it); (porGrupoItems[g]=porGrupoItems[g]||[]).push(i) });
   const gruposItems=ORDEN_GRUPOS_REMITO.filter(g=>porGrupoItems[g]).map(g=>({label:g, indices:porGrupoItems[g]}));
@@ -5926,7 +5927,7 @@ function lectorRemitoView(){
   const bultosCmp = (vasquetasLinea||baldesLinea||palitosLinea) ? `<div class="note">${vasquetasLinea}${baldesLinea}${palitosLinea}</div>` : "";
   const paginasTxt = lr.paginasLeidas===1?"1 página cargada":`${lr.paginasLeidas} páginas cargadas`;
   return `<p class="sec">Detectado en el remito</p>
-  <div class="remitoResumen">${paginasTxt} · ${lr.items.length} renglones, ${total} unidades en total${S.kilosReales?` · ${fmtKg(lr.items.reduce((a,it)=>a+((!it.ignorar&&it.saborId&&esKgConteo(it.saborId))?(+it.kilos||0):0),0))} kg${lr.items.some(it=>!it.ignorar&&it.saborId&&esBalde(it.saborId))?" de vasquetas y baldes":" de vasquetas"}`:""}.${sinResolver?` ${sinResolver} sin resolver — elegí el sabor o ignorá el renglón antes de cargar.`:""}</div>
+  <div class="remitoResumen">${paginasTxt} · ${lr.items.length} renglones, ${total} unidades en total${gelG>0?` + ${fmtG(gelG)} de Geladot's`:""}${S.kilosReales?` · ${fmtKg(lr.items.reduce((a,it)=>a+((!it.ignorar&&it.saborId&&esKgConteo(it.saborId))?(+it.kilos||0):0),0))} kg${lr.items.some(it=>!it.ignorar&&it.saborId&&esBalde(it.saborId))?" de vasquetas y baldes":" de vasquetas"}`:""}.${sinResolver?` ${sinResolver} sin resolver — elegí el sabor o ignorá el renglón antes de cargar.`:""}</div>
   ${lr.remitos.length?`<p class="lede" style="margin:8px 0 0;color:var(--muted)">N° de remito detectado: <b style="color:var(--ink)">${esc(lr.remitos.join(" + "))}</b></p>`:""}
   ${bultosCmp}
   ${gruposItems.map(g=>`<p class="sec" style="margin-top:14px">${esc(g.label)}${g.label==="Sin identificar"?` (${g.indices.length})`:""}</p><div class="rows">${g.indices.map(i=>fila(lr.items[i],i)).join("")}</div>`).join("")}
@@ -9534,7 +9535,7 @@ document.addEventListener("change", e=>{
       // si cambia la regla (tipo "m" sin multiplicar, el resto × cantidad_maestra),
       // hay que tocar los dos lados, acá no hay forma de compartir el código.
       const s=S.saboresPorId[v];
-      if(s && it.bultos!==undefined) it.cantidad = s.tipo==="m" ? it.bultos : it.bultos*(s.cantidad_maestra||1);
+      if(s && it.bultos!==undefined) it.cantidad = s.tipo==="m" ? it.bultos : s.tipo==="g" ? it.bultos*(s.cantidad_maestra>0?s.cantidad_maestra:2500) : it.bultos*(s.cantidad_maestra||1); // Geladot: cajas -> gramos (1 caja = 2.500 g)
     }
     else { it.saborId=null; it.nombreSabor=null; it.ignorar=false; }
     renderApp();
