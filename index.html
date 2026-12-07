@@ -2019,7 +2019,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.248.1";
+const FRONTEND_VERSION = "1.249.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -9912,6 +9912,7 @@ function abrirReposicion(id){
   const cuenta=()=>{ // consumo según la caja elegida y lo que quedó
     const q=gDeStr(d.val);
     if(d.caja==="entera") return {consumo:GEL_CAJA, listo:d.cajas>0, resto:d.st-GEL_CAJA, formula:`1 caja entera = ${GEL_CAJA.toLocaleString("es-AR")} g`};
+    if(d.caja==="todaab") return {consumo:d.ab, listo:d.ab>0, resto:d.st-d.ab, formula:`Se terminó la caja abierta = ${d.ab.toLocaleString("es-AR")} g`};
     if(!d.caja||d.val==="") return null;
     const base=d.caja==="abierta"?d.ab:d.caja==="nueva"?GEL_CAJA:d.ab+GEL_CAJA, max=d.caja==="abierta"?d.ab:GEL_CAJA;
     const consumo=base-q, f=d.caja==="ambas"?`${d.ab.toLocaleString("es-AR")} + (${GEL_CAJA.toLocaleString("es-AR")} − ${q.toLocaleString("es-AR")}) = ${consumo.toLocaleString("es-AR")} g de consumo`:`${base.toLocaleString("es-AR")} − ${q.toLocaleString("es-AR")} = ${consumo.toLocaleString("es-AR")} g de consumo`;
@@ -9922,7 +9923,7 @@ function abrirReposicion(id){
     const c=cuenta(), nombre=esc(sb.nombre), op=(k,tit,sub,dis)=>`<button type="button" class="repOp" data-rep-caja="${k}" aria-pressed="${d.caja===k}" ${dis?"disabled":""}><b>${tit}</b><span>${sub}</span></button>`;
     const resumenCajas=d.cajas?`<b>${d.cajas} ${d.cajas===1?"caja cerrada":"cajas cerradas"}</b>`:"<b>ninguna caja cerrada</b>";
     const abierta=d.ab>0?` y <b>1 caja ABIERTA de ${d.ab.toLocaleString("es-AR")} g</b>`:". No hay ninguna caja abierta.";
-    const pedirQuedo=d.caja&&d.caja!=="entera";
+    const pedirQuedo=d.caja&&d.caja!=="entera"&&d.caja!=="todaab";
     const maxQ=d.caja==="abierta"?d.ab:GEL_CAJA;
     ov.innerHTML=`<div class="mantenerBox" role="dialog" aria-modal="true" aria-labelledby="repTit">
       <p class="mantTit" id="repTit">Reposición de Geladot's · ${nombre}</p>
@@ -9931,6 +9932,7 @@ function abrirReposicion(id){
       <div class="repPaso"><i>2</i> ¿Qué caja usás?</div>
       ${op("abierta","La caja abierta",d.ab>0?`La que dice ABIERTA · pesa ${d.ab.toLocaleString("es-AR")} g`:"No hay ninguna abierta",d.ab<=0)}
       ${op("nueva","Una caja nueva",d.cajas>0?`Abro una cerrada · ${GEL_CAJA.toLocaleString("es-AR")} g`:"No hay cajas cerradas",d.cajas<=0)}
+      ${d.ab>0?op("todaab","Se terminó la caja abierta","Usé todo lo que quedaba (sale "+d.ab.toLocaleString("es-AR")+" g de la cámara, sin pesar)",false):""}
       ${d.ab>0&&d.cajas>0?op("ambas","La abierta se terminó y abro una nueva","Usé toda la abierta y además abrí una cerrada",false):""}
       ${d.cajas>0?op("entera","Saqué una caja entera y no la pesé","Se llevó la caja cerrada: sale de la cámara y se anota 1 caja (2.500 g). Si la caja ya estaba abierta, no uses esto: pesala y volvela a la cámara.",false):""}
       ${d.ab>0?'<div class="repRegla">☝ <b>Siempre usá primero la caja ABIERTA.</b> Si no hay abierta, abrí una cerrada.</div>':""}
@@ -9941,7 +9943,7 @@ function abrirReposicion(id){
         <div class="gelAyuda" style="text-align:center;margin:4px 0 8px">${d.val?`= <b>${fmtG(gDeStr(d.val))}</b>`:"Escribí los gramos como los marca la balanza. Ej.: 30 = 30 g · 1800 = 1.800 g"}</div>
         <div class="kgPad" role="group" aria-label="Teclado numérico">${["1","2","3","4","5","6","7","8","9","C","0","⌫"].map(k=>`<button type="button" data-rep-tecla="${k}" aria-label="${k==="C"?"borrar todo":k==="⌫"?"borrar":k}">${k==="C"?"Borrar":k}</button>`).join("")}</div>`:""}
       ${c&&c.pasa?`<div class="escMsg err" role="status">Esa caja no puede pesar más de ${maxQ.toLocaleString("es-AR")} g. Revisá el número.</div>`:""}
-      ${c&&c.cero?`<div class="escMsg err" role="status">Con ese número no se usó nada. Revisá el peso.</div>`:""}
+      ${c&&c.cero?`<div class="escMsg err" role="status">Con ese número no se usó nada: escribí cuánto QUEDÓ en la caja, no cuánto sacaste. Si se terminó, tocá «Se terminó la caja abierta».</div>`:""}
       ${c&&c.listo?`<div class="repCuenta"><small>La app hace la cuenta</small><b>Usaste ${fmtG(c.consumo)}</b><br>En la cámara queda: <b>${fmtG(c.resto)}</b><br>${c.formula}</div>`:""}
       <div class="mantAcc" style="margin-top:10px"><button type="button" class="btn ghost" data-rep-cancel>Cancelar</button><button type="button" class="btn" data-rep-ok ${(c&&c.listo&&!d.busy)?"":"disabled"}>${d.busy?"Guardando…":"Confirmar reposición"}</button></div>
     </div>`;
@@ -9967,7 +9969,7 @@ function abrirReposicion(id){
     if(b.dataset.repOk!==undefined){
       const c=cuenta(); if(!c||!c.listo||d.busy) return;
       d.busy=true; render();
-      const payload={clienteId:uuid(), tipo:"salida", local:S.local, items:{[d.id]:c.consumo}, subtipo:"reposicion", motivo:d.caja==="entera"?"Caja entera sin pesar":"Reposición: quedó "+gDeStr(d.val)+" g"};
+      const payload={clienteId:uuid(), tipo:"salida", local:S.local, items:{[d.id]:c.consumo}, subtipo:"reposicion", motivo:d.caja==="entera"?"Caja entera sin pesar":d.caja==="todaab"?"Se terminó la caja abierta":"Reposición: quedó "+gDeStr(d.val)+" g"};
       const r=await api("registrar",payload);
       if(r&&r.ok){ cerrar(); toast("Reposición registrada: "+sb.nombre+", usaste "+fmtG(c.consumo)+". En cámara: "+fmtG(c.resto)+"."); await cargarDatos(); renderApp(); return }
       if(r&&r.offline){ colaAgregar("registrar",payload); agregarRegistroOptimista(payload); cerrar(); toast("Sin conexión: se guardó y se va a enviar solo."); renderApp(); return }
