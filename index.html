@@ -2019,7 +2019,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.249.0";
+const FRONTEND_VERSION = "1.251.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -5834,6 +5834,13 @@ function gruposParaSelectSabor(){
   const orden=["Vasquetas","Baldes",...ICEPOP_CATEGORIAS,"Geladot's","Gluten Free"];
   return orden.filter(k=>porClave[k]).map(k=>({label:k, sabores:porClave[k]}));
 }
+/** Chocolatería: más de 10 cajas de un mismo producto en un renglón es casi seguro un error de lectura
+ *  (ej. el lector devolvió unidades en vez de cajas y se multiplicó dos veces: 3600 alfajores en vez de 60). */
+function remitoCantRara(it){
+  if(!it||it.ignorar||!it.saborId) return false;
+  const s=S.saboresPorId[it.saborId]; if(!s||grupoProductoDe(s)!=="chocolateria") return false;
+  const m=Number(s.cantidad_maestra)||0; return m>0 && (+it.cantidad||0)>10*m;
+}
 function lectorRemitoView(){
   const lr=S.lectorRemito;
   if(lr.paso==="leyendo"){
@@ -5860,6 +5867,10 @@ function lectorRemitoView(){
   const total=lr.items.reduce((a,it)=>a+((it.ignorar||(it.saborId&&esGel(it.saborId)))?0:(it.cantidad||0)),0); // el Geladot va en gramos: no se suma con las unidades
   const gelG=lr.items.reduce((a,it)=>a+((!it.ignorar&&it.saborId&&esGel(it.saborId))?(it.cantidad||0):0),0);
   const sinResolver=lr.items.filter(it=>!it.saborId && !it.ignorar).length;
+  lr.items.forEach(it=>{ it._rara=remitoCantRara(it) }); // lo que se muestra ahora (para repintar solo si cambia al editar)
+  const cantRaras=lr.items.filter(it=>it._rara).length;
+  const cortadas=lr.cortadas||[];
+  const avisoCortada=cortadas.map(n=>`<div class="escMsg err" role="status" style="margin-top:10px"><b>La foto de la página ${n} salió cortada:</b> no se ve entera la columna «Cantidad». Las cantidades de esa página pueden estar mal (por ejemplo, unidades leídas como cajas).<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn" data-remito-repetir="${n}">Sacar la foto de nuevo</button><button type="button" class="btn ghost" data-remito-completa="${n}">La foto está completa</button></div></div>`).join("");
   const kgMalRem=S.kilosReales?lr.items.filter(it=>!it.ignorar && it.saborId && esKgConteo(it.saborId) && kgVasqProblema(it.saborId,it.cantidad,+it.kilos||0,true)).length:0;
   const fila=(it,i)=>{
     const flag=!it.saborId && !it.ignorar;
@@ -5868,6 +5879,7 @@ function lectorRemitoView(){
       ${it.saborId?plateHTML(it.saborId):`<span class="plate" style="display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--warn);font-weight:800">?</span>`}
       <div class="nm"><b>${esc(it.saborId?it.nombreSabor:it.nombreDetectado)}</b>${it.saborId&&!it.ignorar?`<div class="meta">El remito dice: ${esc(nombreSinSeccion(it.nombreDetectado))}${it.repetido?` — <b style="color:var(--alert)">otro renglón del remito quedó en este mismo sabor, revisá cuál es cuál</b>`:""}</div>`:""}${flag?`<div class="meta">Detectado como "${esc(it.nombreDetectado)}" — no está en tu catálogo. ${it.bultos} bulto${it.bultos===1?"":"s"} en el remito — elegí el sabor para calcular la cantidad real, o cargala a mano.</div>`:it.ignorar?`<div class="meta">Se va a ignorar</div>`:dudoso?`<div class="meta">Lo matcheamos por parecido con "${esc(it.nombreDetectado)}" — revisá que sea el sabor correcto.</div>`:""}${(it.saborId&&!it.ignorar&&esGel(it.saborId))?`<div class="meta">${fmtG(it.cantidad)} · 1 caja = 2.500 g</div>`:""}</div>
       <div class="right"><input type="number" min="0" data-remito-qty="${i}" value="${it.cantidad}" ${it.ignorar?"disabled":""}></div>
+      ${remitoCantRara(it)?(()=>{ const m=Number(S.saboresPorId[it.saborId].cantidad_maestra)||0, cajas=Math.round(it.cantidad/m*10)/10, fix=(it.bultos>0&&it.bultos%m===0&&it.bultos<=10*m)?it.bultos:0; return `<div class="lotesFull"><div class="escMsg err" role="status"><b>${it.cantidad.toLocaleString("es-AR")} unidades son ${cajas.toLocaleString("es-AR")} cajas: parece un error de lectura.</b> Corregí la cantidad para poder cargarlo.${fix?` <button type="button" class="btn ghost" data-remito-fix="${i}" style="margin-top:6px">Usar ${fix} (${fix/m} ${fix/m===1?"caja":"cajas"})</button>`:""}</div></div>` })():""}
       ${(S.kilosReales && it.saborId && !it.ignorar && esKgConteo(it.saborId))?(()=>{ const kg=+it.kilos||0, por=(kg>0&&it.cantidad>0)?kg/it.cantidad:0; return `<div class="lotesFull"><div class="kgFila"><label for="rkg-${i}">Kilos del renglón</label><input type="text" id="rkg-${i}" inputmode="decimal" data-remito-kg="${i}" value="${kg>0?esc(String(kg).replace(".",",")):""}" placeholder="0,00"> kg${!(kg>0)?`<span class="kgAv">No se leyeron los kilos: escribilos a mano.</span>`:kgVasqProblema(it.saborId,it.cantidad,kg,true)?`<span class="kgAv" style="color:#C62828;font-weight:800">${esc(kgVasqProblema(it.saborId,it.cantidad,kg,true))} Corregilo para cargar.</span>`:kgPorRaro(it.saborId,por)?`<span class="kgAv">Da ${fmtKg(por)} kg por ${unidad(it.saborId,1)} — revisá cantidad y kilos.</span>`:""}</div></div>` })():""}
       ${flag||it.ignorar||dudoso?`<div class="flagPick"><select data-remito-elegir="${i}">
         <option value="" ${!it.saborId&&!it.ignorar?"selected":""}>Elegí a qué sabor corresponde…</option>
@@ -5919,12 +5931,13 @@ function lectorRemitoView(){
   <div class="remitoResumen">${paginasTxt} · ${lr.items.length} renglones, ${total} unidades en total${gelG>0?` + ${fmtG(gelG)} de Geladot's`:""}${S.kilosReales?` · ${fmtKg(lr.items.reduce((a,it)=>a+((!it.ignorar&&it.saborId&&esKgConteo(it.saborId))?(+it.kilos||0):0),0))} kg${lr.items.some(it=>!it.ignorar&&it.saborId&&esBalde(it.saborId))?" de vasquetas y baldes":" de vasquetas"}`:""}.${sinResolver?` ${sinResolver} sin resolver — elegí el sabor o ignorá el renglón antes de cargar.`:""}</div>
   ${lr.remitos.length?`<p class="lede" style="margin:8px 0 0;color:var(--muted)">N° de remito detectado: <b style="color:var(--ink)">${esc(lr.remitos.join(" + "))}</b></p>`:""}
   ${bultosCmp}
+  ${avisoCortada}
   ${gruposItems.map(g=>`<p class="sec" style="margin-top:14px">${esc(g.label)}${g.label==="Sin identificar"?` (${g.indices.length})`:""}</p><div class="rows">${g.indices.map(i=>fila(lr.items[i],i)).join("")}</div>`).join("")}
   <input type="file" accept="image/*" id="inputRemitoFoto" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
   <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
     <button class="btn ghost" type="button" id="remitoCancelar">Cancelar</button>
     <button class="btn ghost" type="button" id="remitoAgregarPagina">+ Agregar otra página</button>
-    <button class="btn" type="button" id="remitoCargar" ${(sinResolver||kgMalRem)?"disabled":""} style="flex:1">Cargar al carrito de ingreso</button>
+    <button class="btn" type="button" id="remitoCargar" ${(sinResolver||kgMalRem||cantRaras||cortadas.length)?"disabled":""} style="flex:1">Cargar al carrito de ingreso</button>
   </div>`;
 }
 /** Las fotos de celular pueden pasar de 5 MB o venir en HEIC, y la API de
@@ -5950,6 +5963,11 @@ async function leerRemitoFoto(base64, mime){
   const r = await api("leerRemito", {foto:base64, mime, local:S.local}, 60000);
   const lr=S.lectorRemito;
   if(r && r.ok){
+    const pag=(lr.pagSeq=(lr.pagSeq||0)+1);
+    (r.items||[]).forEach(it=>{ it.pag=pag });
+    lr.pagBultos=lr.pagBultos||{}; lr.pagFoto=lr.pagFoto||{};
+    lr.pagBultos[pag]={s:r.bultosLeidosSabores||0,b:r.bultosLeidosBaldes||0,p:r.bultosLeidosPalitos||0}; lr.pagFoto[pag]=r.fotoUrl||"";
+    if(r.fotoCortada) lr.cortadas=(lr.cortadas||[]).concat(pag);
     lr.items = lr.items.concat(r.items);
     lr.paginasLeidas += 1;
     lr.bultosLeidosSabores += (r.bultosLeidosSabores||0);
@@ -9223,6 +9241,17 @@ document.addEventListener("click", async e=>{
   if(t.id==="remitoCancelar"){ S.lectorRemito=null; reiniciarInactividad(); renderApp(); return }
   if(t.id==="remitoVolverRevision"){ S.lectorRemito.paso="revision"; S.lectorRemito.error=""; renderApp(); return }
   if(t.id==="remitoAgregarPagina"){ $("#inputRemitoFoto").click(); return }
+  if(t.dataset && t.dataset.remitoCompleta!==undefined){ const lr=S.lectorRemito; lr.cortadas=(lr.cortadas||[]).filter(x=>String(x)!==t.dataset.remitoCompleta); renderApp(); return }
+  if(t.dataset && t.dataset.remitoRepetir!==undefined){
+    const lr=S.lectorRemito, n=+t.dataset.remitoRepetir, pb=(lr.pagBultos||{})[n];
+    lr.items=lr.items.filter(it=>it.pag!==n); lr.cortadas=(lr.cortadas||[]).filter(x=>x!==n);
+    if(pb){ lr.bultosLeidosSabores-=pb.s; lr.bultosLeidosBaldes-=pb.b; lr.bultosLeidosPalitos-=pb.p }
+    const u=(lr.pagFoto||{})[n]; if(u) lr.fotoUrls=lr.fotoUrls.filter(x=>x!==u);
+    lr.paginasLeidas=Math.max(0,lr.paginasLeidas-1);
+    if(!lr.items.length){ S.lectorRemito=null; renderApp(); const b=$("#btnLeerRemitoFoto"); if(b) b.click(); return }
+    renderApp(); const inp=$("#inputRemitoFoto"); if(inp) inp.click(); return
+  }
+  if(t.dataset && t.dataset.remitoFix!==undefined){ const it=S.lectorRemito.items[+t.dataset.remitoFix]; if(it&&it.bultos>0){ it.cantidad=it.bultos; renderApp() } return }
   if(t.id==="remitoCargar"){
     const lr=S.lectorRemito;
     let sumados=0, omitidos=0;
@@ -9511,6 +9540,11 @@ document.addEventListener("change", e=>{
     };
     comprimirFotoRemito(file).then(procesar).catch(()=>toast("No pude leer esa foto. Probá con otra o sacála de nuevo.")).finally(()=>{ try{ entrada.value="" }catch(_){} });
     return;
+  }
+  if(e.target.dataset.remitoQty!==undefined){ // al terminar de escribir, se actualiza el aviso de cantidad rara (solo si cambia, para no perder el foco al pasar de un campo a otro)
+    const it=S.lectorRemito.items[+e.target.dataset.remitoQty], nuevo=remitoCantRara(it);
+    if(!!it._rara!==nuevo){ it._rara=nuevo; renderApp() }
+    return
   }
   if(e.target.dataset.remitoElegir!==undefined){
     const it=S.lectorRemito.items[+e.target.dataset.remitoElegir], v=e.target.value;
