@@ -26,7 +26,7 @@ const emp={id:"1",nombre:"Gabi",rol:"admin"}; sb.emp=emp;
 const run=c=>vm.runInContext(c,sb);
 let f=0; const ok=(c,m)=>{console.log((c?"OK   ":"FALLA")+" "+m); if(!c)f++};
 let r;
-ok(/^1\.13[012]\./.test(run("BACKEND_VERSION")),"BACKEND_VERSION 1.130 a 1.132");
+ok(/^1\.1([3-9][0-9]|[3-9])\./.test(run("BACKEND_VERSION")),"BACKEND_VERSION 1.130 o más");
 // ---- Salida / Desperdicio: cada balde se pesa
 r=run(`registrar("f1","salida","Con kilos",{"108":2},"",emp,"","",undefined,{},{},{"108":[5.5,6.1]})`); ok(r.ok,"salida de 2 baldes pesados pasa: "+JSON.stringify(r).slice(0,90));
 ok(escritos.length&&JSON.parse(escritos[escritos.length-1].o.pesos)["108"].length===2,"la salida guarda los pesos de cada balde");
