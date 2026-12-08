@@ -2031,7 +2031,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.250.0";
+const FRONTEND_VERSION = "1.251.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -5881,6 +5881,8 @@ function lectorRemitoView(){
   const sinResolver=lr.items.filter(it=>!it.saborId && !it.ignorar).length;
   lr.items.forEach(it=>{ it._rara=remitoCantRara(it) }); // lo que se muestra ahora (para repintar solo si cambia al editar)
   const cantRaras=lr.items.filter(it=>it._rara).length;
+  const cortadas=lr.cortadas||[];
+  const avisoCortada=cortadas.map(n=>`<div class="escMsg err" role="status" style="margin-top:10px"><b>La foto de la página ${n} salió cortada:</b> no se ve entera la columna «Cantidad». Las cantidades de esa página pueden estar mal (por ejemplo, unidades leídas como cajas).<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn" data-remito-repetir="${n}">Sacar la foto de nuevo</button><button type="button" class="btn ghost" data-remito-completa="${n}">La foto está completa</button></div></div>`).join("");
   const kgMalRem=S.kilosReales?lr.items.filter(it=>!it.ignorar && it.saborId && esKgConteo(it.saborId) && kgVasqProblema(it.saborId,it.cantidad,+it.kilos||0,true)).length:0;
   const fila=(it,i)=>{
     const flag=!it.saborId && !it.ignorar;
@@ -5941,12 +5943,13 @@ function lectorRemitoView(){
   <div class="remitoResumen">${paginasTxt} · ${lr.items.length} renglones, ${total} unidades en total${gelG>0?` + ${fmtG(gelG)} de Geladot's`:""}${S.kilosReales?` · ${fmtKg(lr.items.reduce((a,it)=>a+((!it.ignorar&&it.saborId&&esKgConteo(it.saborId))?(+it.kilos||0):0),0))} kg${lr.items.some(it=>!it.ignorar&&it.saborId&&esBalde(it.saborId))?" de vasquetas y baldes":" de vasquetas"}`:""}.${sinResolver?` ${sinResolver} sin resolver — elegí el sabor o ignorá el renglón antes de cargar.`:""}</div>
   ${lr.remitos.length?`<p class="lede" style="margin:8px 0 0;color:var(--muted)">N° de remito detectado: <b style="color:var(--ink)">${esc(lr.remitos.join(" + "))}</b></p>`:""}
   ${bultosCmp}
+  ${avisoCortada}
   ${gruposItems.map(g=>`<p class="sec" style="margin-top:14px">${esc(g.label)}${g.label==="Sin identificar"?` (${g.indices.length})`:""}</p><div class="rows">${g.indices.map(i=>fila(lr.items[i],i)).join("")}</div>`).join("")}
   <input type="file" accept="image/*" id="inputRemitoFoto" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
   <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
     <button class="btn ghost" type="button" id="remitoCancelar">Cancelar</button>
     <button class="btn ghost" type="button" id="remitoAgregarPagina">+ Agregar otra página</button>
-    <button class="btn" type="button" id="remitoCargar" ${(sinResolver||kgMalRem||cantRaras)?"disabled":""} style="flex:1">Cargar al carrito de ingreso</button>
+    <button class="btn" type="button" id="remitoCargar" ${(sinResolver||kgMalRem||cantRaras||cortadas.length)?"disabled":""} style="flex:1">Cargar al carrito de ingreso</button>
   </div>`;
 }
 /** Las fotos de celular pueden pasar de 5 MB o venir en HEIC, y la API de
@@ -5972,6 +5975,11 @@ async function leerRemitoFoto(base64, mime){
   const r = await api("leerRemito", {foto:base64, mime, local:S.local}, 60000);
   const lr=S.lectorRemito;
   if(r && r.ok){
+    const pag=(lr.pagSeq=(lr.pagSeq||0)+1);
+    (r.items||[]).forEach(it=>{ it.pag=pag });
+    lr.pagBultos=lr.pagBultos||{}; lr.pagFoto=lr.pagFoto||{};
+    lr.pagBultos[pag]={s:r.bultosLeidosSabores||0,b:r.bultosLeidosBaldes||0,p:r.bultosLeidosPalitos||0}; lr.pagFoto[pag]=r.fotoUrl||"";
+    if(r.fotoCortada) lr.cortadas=(lr.cortadas||[]).concat(pag);
     lr.items = lr.items.concat(r.items);
     lr.paginasLeidas += 1;
     lr.bultosLeidosSabores += (r.bultosLeidosSabores||0);
@@ -9245,6 +9253,16 @@ document.addEventListener("click", async e=>{
   if(t.id==="remitoCancelar"){ S.lectorRemito=null; reiniciarInactividad(); renderApp(); return }
   if(t.id==="remitoVolverRevision"){ S.lectorRemito.paso="revision"; S.lectorRemito.error=""; renderApp(); return }
   if(t.id==="remitoAgregarPagina"){ $("#inputRemitoFoto").click(); return }
+  if(t.dataset && t.dataset.remitoCompleta!==undefined){ const lr=S.lectorRemito; lr.cortadas=(lr.cortadas||[]).filter(x=>String(x)!==t.dataset.remitoCompleta); renderApp(); return }
+  if(t.dataset && t.dataset.remitoRepetir!==undefined){
+    const lr=S.lectorRemito, n=+t.dataset.remitoRepetir, pb=(lr.pagBultos||{})[n];
+    lr.items=lr.items.filter(it=>it.pag!==n); lr.cortadas=(lr.cortadas||[]).filter(x=>x!==n);
+    if(pb){ lr.bultosLeidosSabores-=pb.s; lr.bultosLeidosBaldes-=pb.b; lr.bultosLeidosPalitos-=pb.p }
+    const u=(lr.pagFoto||{})[n]; if(u) lr.fotoUrls=lr.fotoUrls.filter(x=>x!==u);
+    lr.paginasLeidas=Math.max(0,lr.paginasLeidas-1);
+    if(!lr.items.length){ S.lectorRemito=null; renderApp(); const b=$("#btnLeerRemitoFoto"); if(b) b.click(); return }
+    renderApp(); const inp=$("#inputRemitoFoto"); if(inp) inp.click(); return
+  }
   if(t.dataset && t.dataset.remitoFix!==undefined){ const it=S.lectorRemito.items[+t.dataset.remitoFix]; if(it&&it.bultos>0){ it.cantidad=it.bultos; renderApp() } return }
   if(t.id==="remitoCargar"){
     const lr=S.lectorRemito;

@@ -18,6 +18,7 @@ Gabi perdió mucho tiempo y plata por errores repetidos. Cumplir SIEMPRE:
 6. **No avanzar con pruebas fallando;** repetir las pruebas principales antes de publicar. Producción solo con el OK explícito de Gabi.
 7. **index.html tiene un diccionario i18n en una línea larga:** nunca hacer reemplazos globales de texto; verificar la sintaxis de los 2 `<script>` y de `Code.gs` antes de commitear.
 8. Los tests se corren por filtro (`node tools/tests/run.js <filtro>`); la suite completa tarda más de 10 minutos.
+9. **Si tengo el argumento y Gabi tiene razón (o no la tiene), decírselo de entrada** (pedido 08/12/2026): contradecirla o explicar con datos antes de que pierda tiempo, y avisarle cuando algo que ella duda está bien (ej. el ingreso de Torreón del 07/12 estaba bien corregido: el remito ya traía unidades y la foto cortada hizo que el lector las tomara como cajas). Primero mirar la evidencia real (foto del remito en Drive, filas de la planilla) en vez de suponer.
 
 ### Lo decidido del Conteo inicial / Reabrir / Baldes (01–03/12/2026)
 - **El conteo inicial NO se modifica nunca:** queda como estadística. Un reconteo se ve al lado, pintado (amarillo 1 vez, naranja 2 o más), con quién lo hizo (la persona del local) y quién lo habilitó (supervisión).
