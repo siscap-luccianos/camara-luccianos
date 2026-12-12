@@ -2019,7 +2019,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.251.0";
+const FRONTEND_VERSION = "1.252.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -2074,7 +2074,7 @@ const S = {
   auth: null, // pantalla de login en curso
   locales: [],
   local: null,
-  sabores: [], saboresPorId: {}, saboresExcluidos: [], produccionLocal: false, produccionRubros: [], produccionSabores: [], ingresoSoloProduccion: false, escanerPeso: false, escanerSalida: false, escanerConteo: false, sinEscaner: false, kilosReales: false, stockValorizado: false, precios: null, preciosLocal: "", errorPrecios: null, invGestion: null, invGestionLocal: "", gvDef: null, filtroValor: "todos", catValor: "todas", catValorAbierta: false, kilosConteo: {}, ventaDia: false,
+  sabores: [], saboresPorId: {}, saboresExcluidos: [], produccionLocal: false, produccionRubros: [], produccionSabores: [], ingresoSoloProduccion: false, escanerPeso: false, escanerSalida: false, escanerConteo: false, sinEscaner: false, kilosReales: false, kilosSoloConteo: false, stockValorizado: false, precios: null, preciosLocal: "", errorPrecios: null, invGestion: null, invGestionLocal: "", gvDef: null, filtroValor: "todos", catValor: "todas", catValorAbierta: false, kilosConteo: {}, ventaDia: false,
   controlEquipos: false, equipos: undefined, subEquipo: "empleados", subSabLocal: "tenemos", equipoAviso: "", equipoConfirmar: null,
   regs: [], stock: null,
   tab: "salida",
@@ -2343,7 +2343,25 @@ function stockMapCamara(){ return stockMapHasta(Date.now(), true) }
  *  En Salida, Ingreso, Devolución, remito, Stock y el escáner siguen por unidad. */
 function esBaldeKg(s){ return !!(S.kilosReales && s && s.tipo==="b" && grupoProductoDe(s)==="baldes") }
 function esBalde(id){ const s=S.saboresPorId[String(id)]; return !!(s && s.tipo==="b") }
-function esVasquetaKilos(id){ const s=S.saboresPorId[String(id)]; return !!(S.kilosReales && s && s.tipo==="v" && grupoProductoDe(s)==="vasquetas") }
+/** (1.252.0) Kilos activos para cargar: kilos reales (todo el día) o «Kilos solo en conteos» (Locales.kilos_conteo, piloto Oroño: el día a día va
+ *  por vasqueta, sin pesar ni escáner; los kilos se cargan solo en los conteos y, como dato, en el Ingreso con remito). */
+function kgOn(){ return !!(S.kilosReales || S.kilosSoloConteo) }
+/** Campo de kilos en Ingreso/Devolución: con kilos reales siempre; con «Kilos solo en conteos» solo en el Ingreso (dato opcional del remito), no en la Devolución. */
+function kgCampoOk(){ return S.kilosReales || (S.kilosSoloConteo && cartKeyActual()!=="devolucion") }
+/** (1.252.0) «Kilos solo en conteos»: los kilos del último conteo de cada vasqueta (conteo completo o parcial, que en este modo guardan los kilos contados). {sabor: {k, u}} */
+function _kilosContadosRaw(){
+  const out={}; if(!S.kilosSoloConteo) return out;
+  (S.regs||[]).filter(r=>!r.anulado_ts && (r.tipo==="conteo" || (r.tipo==="cambio" && r.subtipo==="conteo_parcial"))).sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach(r=>{
+    const k=r.kilos||{}, it=r.items||{};
+    if(r.tipo==="conteo"){ Object.keys(out).forEach(id=>{ delete out[id] }); Object.keys(k).forEach(id=>{ if(+k[id]>0) out[id]={k:+k[id], u:+it[id]||0} }); }
+    else Object.keys(k).forEach(id=>{ if(+k[id]>0) out[id]={k:+k[id], u:null} });
+  });
+  return out;
+}
+function kilosContados(){ const o=_kilosContadosRaw(), r={}; Object.keys(o).forEach(id=>{ r[id]=o[id].k }); return r }
+/** Vasquetas que había en ese conteo (null si fue un parcial: sus items son diferencias, no lo contado). */
+function kilosContadosU(){ const o=_kilosContadosRaw(), r={}; Object.keys(o).forEach(id=>{ if(o[id].u) r[id]=o[id].u }); return r }
+function esVasquetaKilos(id){ const s=S.saboresPorId[String(id)]; return !!(kgOn() && s && s.tipo==="v" && grupoProductoDe(s)==="vasquetas") }
 /** Se carga en kilos dentro de un conteo: vasqueta, o balde con kilos reales. */
 function esKgConteo(id){ return esVasquetaKilos(id) || esBaldeKg(S.saboresPorId[String(id)]) }
 /** Kilos imposibles de vasquetas (errores de tipeo: 12 vasquetas con 12 kg, o 2 con 7400 kg). Una vasqueta pesa como máximo 12 kg y, si es nueva (Ingreso, Producción), al menos 1,5 kg. */
@@ -2389,18 +2407,18 @@ function kilosMap(hasta){
 }
 /** Campo «kilos totales» bajo un renglón de ingreso/devolución (solo vasquetas, solo en locales con kilos reales). */
 function kilosFilaHTML(id,q){
-  if(!esKgConteo(id) || !(q>0)) return "";
+  if(!esKgConteo(id) || !kgCampoOk() || !(q>0)) return "";
   const v=S.kilosProduccion[id]||"", kg=kilosNum(v), por=kg>0?kg/q:0, raro=kg>0 && kgPorRaro(id,por);
   return `<div class="lotesFull"><div class="kgFila"><label for="kg-${id}">Kilos totales de ${q} ${unidad(id,q)}</label><input type="text" inputmode="decimal" id="kg-${id}" data-kilos="${id}" value="${esc(v)}" placeholder="0,00"> kg${raro?`<span class="kgAv">Ojo: da ${fmtKg(por)} kg por ${unidad(id,1)} — revisá los kilos.</span>`:""}</div></div>`;
 }
 /** Kilos en la misma fila que las unidades (como en Producción): el campo va al lado del más y el menos, sin fila aparte.
  *  Solo vasquetas en locales con kilos reales. El aviso «da X kg por vasqueta» queda debajo solo si los kilos no cierran. */
 function kilosInlineHTML(id){
-  if(!esKgConteo(id)) return "";
+  if(!esKgConteo(id) || !kgCampoOk()) return "";
   return `<input type="text" inputmode="decimal" id="kg-${id}" data-kilos="${id}" class="kgInline" placeholder="kg" aria-label="Kilos totales" value="${esc(S.kilosProduccion[id]||"")}">`;
 }
 function kilosAvisoHTML(id,q){
-  if(!esKgConteo(id) || !(q>0)) return "";
+  if(!esKgConteo(id) || !kgCampoOk() || !(q>0)) return "";
   const kg=kilosNum(S.kilosProduccion[id]||""), por=kg>0?kg/q:0;
   return kg>0 && kgPorRaro(id,por) ? `<div class="lotesFull"><div class="kgFila"><span class="kgAv">Ojo: da ${fmtKg(por)} kg por ${unidad(id,1)} — revisá los kilos.</span></div></div>` : "";
 }
@@ -3060,7 +3078,7 @@ function aplicarLogin(r){
     // Vino en la misma respuesta del login — nos ahorramos una ida y vuelta más a Apps Script.
     S.sabores = r.datos.sabores; S.saboresPorId = {}; S.sabores.forEach(s=>S.saboresPorId[s.id]=s);
     S.saboresExcluidos = r.datos.excluidos || []; S.saboresFuera = r.datos.fueraDePais || []; S.paisLocal = r.datos.pais || "";
-    S.controlEquipos = !!r.datos.controlEquipos; S.escanerPeso = !!r.datos.escanerPeso; S.escanerSalida = !!(r.datos.escanerSalida||r.datos.escanerPeso); S.escanerConteo = !!(r.datos.escanerConteo||r.datos.escanerPeso); S.sinEscaner = !!r.datos.sinEscaner; S.kilosReales = !!r.datos.kilosReales; S.stockValorizado = !!r.datos.stockValorizado; S.ventaDia = !!r.datos.ventaDia; S.produccionLocal = !!r.datos.produccion; S.produccionRubros = r.datos.produccionRubros || []; S.produccionSabores = (r.datos.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.datos.ingresoSoloProduccion;
+    S.controlEquipos = !!r.datos.controlEquipos; S.escanerPeso = !!r.datos.escanerPeso; S.escanerSalida = !!(r.datos.escanerSalida||r.datos.escanerPeso); S.escanerConteo = !!(r.datos.escanerConteo||r.datos.escanerPeso); S.sinEscaner = !!r.datos.sinEscaner; S.kilosReales = !!r.datos.kilosReales; S.kilosSoloConteo = !!r.datos.kilosSoloConteo; S.stockValorizado = !!r.datos.stockValorizado; S.ventaDia = !!r.datos.ventaDia; S.produccionLocal = !!r.datos.produccion; S.produccionRubros = r.datos.produccionRubros || []; S.produccionSabores = (r.datos.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.datos.ingresoSoloProduccion;
     S.regs = r.datos.registros; S.stock = r.datos.stock; S.chocoLocal = r.datos.chocoLocal || null;
     // Lo guardamos ya mismo (no solo cuando corra el próximo cargarDatos()) —
     // si el dispositivo se queda sin señal antes del primer polling (30 s),
@@ -3679,7 +3697,7 @@ function iniciarConteo(conBorrador, alcance){
   S.conteoTocado={}; S.conteoAck={}; S.conteoRevisar=false; S.conteoVerTodos=false; S.conteoAplicar="visible"; S.conteoAplicarVal=""; resetConteoEsc();
   Object.keys(st).forEach(id=>S.conteo[id]=0); // a ciegas: se cuenta de cero, sin mostrar el stock del sistema
   if(conteoReabierto() && !bor){ // reabierto: arranca con lo que ya estaba guardado; lo que faltó queda en 0 para cargarlo
-    const km=S.kilosReales?kilosMap():{};
+    const km=S.kilosReales?kilosMap():kilosContados();
     Object.keys(st).forEach(id=>{ const n=Math.max(0,+st[id]||0); if(n<=0) return; S.conteo[id]=n; S.conteoTocado[id]=true; const k=km[id]; if(k>0){ const sb=S.saboresPorId[id]; if(sb&&sb.tipo!=="k"){ S.kilosConteo[id]=String(Math.round(k*100)/100).replace(".",","); S.conteoPesos[id]=distribuirKg(k,n) } } });
   }
   if(conBorrador){ const b=borradorConteo(); if(b) aplicarBorradorConteo(b) } else descartarBorradorConteo();
@@ -4273,7 +4291,23 @@ function ctlCuentaHTML(D,c,base){
     ${lin("Diferencia",(D.dif.kg<0?"−":D.dif.kg>0?"+":"")+ctlKg(Math.abs(D.dif.kg))+" kg"+(D.dif.pctKg===null||D.dif.pctKg===undefined?"":" · "+(D.dif.pctKg<0?"−":D.dif.pctKg>0?"+":"")+String(Math.abs(D.dif.pctKg)).replace(".",",")+" %"),"dif")}
     ${varTxt}
     ${difRealHTML}
+    ${ctlVqHTML(D)}
     ${anu}</div>`;
+}
+/** (1.252.0) «Kilos solo en conteos»: la diferencia oficial es en vasquetas de la cámara; los kilos de arriba se estiman con el peso promedio
+ *  de cada sabor (kilos del conteo inicial + kilos de los remitos ÷ sus vasquetas). */
+function ctlVqHTML(D){
+  if(!D.kilosSoloConteo || !D.difVq) return "";
+  const C=controlEstado(), v=D.difVq, n=x=>Math.round(x).toLocaleString("es-AR")+" vasq.";
+  const prods=D.grupos.reduce((a,g)=>a.concat((g.productos||[]).filter(x=>x.vq)),[]);
+  const conDif=prods.filter(x=>x.vq.dif!==0).sort((a,b)=>Math.abs(b.vq.dif)-Math.abs(a.vq.dif));
+  const lista=C.verMov&&C.verMov.vq?`<div class="ctlProds">${conDif.map(x=>`<div class="ctlCl"><span>${esc(x.nombre)} · debería ${x.vq.esp} · contó ${x.vq.cont} · prom. ${ctlKg(x.vq.prom)} kg</span><b>${x.vq.dif>0?"+":"−"}${Math.abs(x.vq.dif)} · ≈ ${x.vq.dif>0?"+":"−"}${ctlKg(Math.abs(x.vq.dif*x.vq.prom))} kg</b></div>`).join("")||`<div class="note">Todos los sabores cierran.</div>`}</div>`:"";
+  return `<div class="ctlCuentaVq" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
+    <div class="ctlCl"><span><b>Diferencia oficial · vasquetas de la cámara</b></span><b></b></div>
+    <div class="ctlCl"><span>Debería haber</span><b>${n(v.esp)}</b></div>
+    <div class="ctlCl"><span>Contó</span><b>${n(v.cont)}</b></div>
+    <div class="ctlCl ${v.dif?"dif":""}"><span>Diferencia · ${conDif.length} ${conDif.length===1?"sabor":"sabores"} <button type="button" class="invLnk noPrint" data-ctl-mov="vq">${C.verMov&&C.verMov.vq?"ocultar":"ver"}</button></span><b>${v.dif?(v.dif>0?"+":"−")+n(Math.abs(v.dif)):"Sin diferencia"}</b></div>${lista}
+    <div class="mut" style="margin-top:6px">Este local usa «Kilos solo en conteos»: lo que sale va por vasqueta, así que los kilos de arriba son estimados con el peso promedio de cada sabor (kilos del conteo inicial + kilos de los remitos, dividido sus vasquetas).</div></div>`;
 }
 /** Reconteos pintados (1.200.0): amarillo = corregido 1 vez, naranja = 2 o más veces, azul = lo corrigió supervisión. {sabor:{n,antes,sup}} */
 function ctlCorrDe(corr, ids){
@@ -4823,7 +4857,7 @@ function renderNav(){
 const LA_OPCIONES=[
  ["Operación",[["activo","Local activo","Si se apaga, el local deja de poder entrar."],["control_equipos","Control de dispositivos","Los dispositivos nuevos se vinculan con un código de 6 números."],["stock_valorizado","Gestión con valores (responsable)","El responsable de local ve la solapa Gestión."],["ver_diferencias","Ver diferencias de conteo","El responsable ve el resultado de los conteos que pide supervisión."]]],
  ["Rubros que lleva",[["lleva_vasquetas","Vasquetas"],["lleva_baldes","Baldes"],["lleva_icepops","Icepops"],["lleva_glutenfree","Gluten Free"],["lleva_chocolateria","Chocolatería"],["lleva_pasteleria","Pastelería"],["lleva_bolleria","Bollería"],["venta_dia","Venta del día","Chocolatería se saca con «Salida de chocolatería» al cierre."]]],
- ["Escáner y kilos",[["kilos_reales","Kilos reales","Las vasquetas se cuentan en kilos en vez de unidades."],["escaner","Escáner","Leer el rótulo de la vasqueta con el lector o la cámara."]]],
+ ["Escáner y kilos",[["kilos_reales","Kilos reales","Las vasquetas se cuentan en kilos en vez de unidades."],["kilos_conteo","Kilos solo en conteos","El día a día va por vasqueta; los kilos se cargan solo en los conteos."],["escaner","Escáner","Leer el rótulo de la vasqueta con el lector o la cámara."]]],
  ["Producción",[["produccion","Produce helado","Aparece la pantalla de Producción."],["ingreso_solo_produccion","Ingreso = Producción","Solo fabrica: no recibe remito."],["produce_vasquetas","Produce vasquetas","Se habilitan al prender «Produce helado»."],["produce_baldes","Produce baldes"],["produce_icepops","Produce icepops"],["produce_glutenfree","Produce gluten free"],["produce_chocolateria","Produce chocolatería"]]]
 ];
 const LA_DET={
@@ -4832,6 +4866,7 @@ const LA_DET={
  control_equipos:"<b>Qué hace:</b> un dispositivo nuevo no ve la nómina hasta vincularse con un código de 6 números que genera el responsable (vale 15 minutos y se usa una sola vez). <b>Cupo:</b> 3 dispositivos por local, salvo que se indique otro número.",
  stock_valorizado:"<b>Qué hace:</b> el responsable de local ve la solapa Gestión con el stock valorizado a precio de lista (solo locales de Argentina). <b>Aclaración:</b> admin y supervisor siempre la ven, tenga o no esta opción.",
  ver_diferencias:"<b>Qué hace:</b> en los conteos que pide supervisión (parcial y de cierre), el responsable ve el resultado contra lo esperado. <b>Apagada:</b> solo supervisión ve las diferencias.",
+ kilos_conteo:"<b>Qué hace:</b> el día a día queda por vasqueta, como antes de los kilos: Salida y Desperdicio suman de a una, sin pesar ni escáner. El Ingreso guarda también los kilos del remito (los trae la foto), como dato. Los kilos se cargan solo en los conteos: inicial, parcial y cierre. <b>Control:</b> la diferencia oficial es en vasquetas; los kilos se estiman con el peso promedio de cada sabor (kilos del inicial + kilos de los remitos ÷ sus vasquetas). <b>Corregir el stock:</b> el responsable lo pide y supervisión lo habilita con «Habilitar reconteo». <b>Si también está «Kilos reales»:</b> manda «Kilos reales».",
  kilos_reales:"<b>Qué hace:</b> las vasquetas se manejan en kilos reales. El Ingreso y la Devolución piden los kilos, el Conteo pide unidades y kilos, y cada vasqueta que sale se pesa. Stock muestra «Kilos de helado en cámara». <b>No prende el escáner:</b> los kilos se pueden cargar con el teclado de la pantalla. <b>Recomendación:</b> hacer primero un Conteo con kilos, para que las vasquetas actuales no queden «sin kilos cargados».",
  escaner:"<b>Qué hace:</b> prende el escáner en todos los puntos donde se puede leer un rótulo: Salida, Desperdicio, Conteo físico y la transferencia recibida. Cada lectura suma la vasqueta con su peso y guarda el lote (LC) y el operario. <b>Si el rótulo no se lee:</b> se toca el sabor y se pesa a mano. <b>No incluye</b> el Ingreso con remito, que se carga leyendo el remito con foto. <b>Apagado:</b> el local pesa con el teclado de la pantalla, como Unicenter.",
  cupo:"<b>Qué hace:</b> cuántos dispositivos puede vincular el local con el código de 6 números (de 1 a 20). <b>Cuándo se puede tocar:</b> solo con el control de dispositivos prendido.",
@@ -4849,7 +4884,7 @@ function laReqs(k){
   if(k.indexOf("produce_")===0){ const r=k.slice(8); return [["produccion","Primero prendé «Produce helado»."],["lleva_"+r,"Primero prendé el rubro "+LA_RUBRO_NOM[r]+"."]] }
   if(k==="ingreso_solo_produccion") return [["produccion","Primero prendé «Produce helado»."]];
   if(k==="venta_dia") return [["lleva_chocolateria","Primero prendé el rubro Chocolatería."]];
-  if(k==="kilos_reales"||k==="escaner") return [["lleva_vasquetas","Primero prendé el rubro Vasquetas."]];
+  if(k==="kilos_reales"||k==="kilos_conteo"||k==="escaner") return [["lleva_vasquetas","Primero prendé el rubro Vasquetas."]];
   if(k==="cupo") return [["control_equipos","Primero prendé el control de dispositivos."]];
   return [];
 }
@@ -4874,6 +4909,7 @@ function laTagsHTML(l){
   const t=[];
   if(!laOn(l,"activo")) t.push('<span class="laTag x">De baja</span>');
   if(laOn(l,"kilos_reales")) t.push('<span class="laTag k">Kilos reales</span>');
+  else if(laOn(l,"kilos_conteo")) t.push('<span class="laTag k">Kilos solo en conteos</span>');
   if(laOn(l,"escaner")) t.push('<span class="laTag k">Escáner</span>');
   else if(l.opciones&&l.opciones.escanerParcial) t.push('<span class="laTag x">Escáner solo en '+l.opciones.escanerParcial+'</span>');
   if(laOn(l,"produccion")){ const pr=Object.keys(LA_PROD_TXT).filter(r=>laOn(l,"produce_"+r)), definido=Object.keys(LA_PROD_TXT).some(r=>l.opciones&&("produce_"+r) in l.opciones); t.push('<span class="laTag v">'+(definido&&pr.length&&pr.length<5?"Produce "+pr.map(r=>LA_PROD_TXT[r]).join(", "):"Produce")+'</span>') }
@@ -5871,7 +5907,7 @@ function lectorRemitoView(){
   const cantRaras=lr.items.filter(it=>it._rara).length;
   const cortadas=lr.cortadas||[];
   const avisoCortada=cortadas.map(n=>`<div class="escMsg err" role="status" style="margin-top:10px"><b>La foto de la página ${n} salió cortada:</b> no se ve entera la columna «Cantidad». Las cantidades de esa página pueden estar mal (por ejemplo, unidades leídas como cajas).<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn" data-remito-repetir="${n}">Sacar la foto de nuevo</button><button type="button" class="btn ghost" data-remito-completa="${n}">La foto está completa</button></div></div>`).join("");
-  const kgMalRem=S.kilosReales?lr.items.filter(it=>!it.ignorar && it.saborId && esKgConteo(it.saborId) && kgVasqProblema(it.saborId,it.cantidad,+it.kilos||0,true)).length:0;
+  const kgMalRem=kgOn()?lr.items.filter(it=>!it.ignorar && it.saborId && esKgConteo(it.saborId) && kgVasqProblema(it.saborId,it.cantidad,+it.kilos||0,true)).length:0;
   const fila=(it,i)=>{
     const flag=!it.saborId && !it.ignorar;
     const dudoso=it.saborId && it.confianza==="media" && !it.ignorar;
@@ -5880,7 +5916,7 @@ function lectorRemitoView(){
       <div class="nm"><b>${esc(it.saborId?it.nombreSabor:it.nombreDetectado)}</b>${it.saborId&&!it.ignorar?`<div class="meta">El remito dice: ${esc(nombreSinSeccion(it.nombreDetectado))}${it.repetido?` — <b style="color:var(--alert)">otro renglón del remito quedó en este mismo sabor, revisá cuál es cuál</b>`:""}</div>`:""}${flag?`<div class="meta">Detectado como "${esc(it.nombreDetectado)}" — no está en tu catálogo. ${it.bultos} bulto${it.bultos===1?"":"s"} en el remito — elegí el sabor para calcular la cantidad real, o cargala a mano.</div>`:it.ignorar?`<div class="meta">Se va a ignorar</div>`:dudoso?`<div class="meta">Lo matcheamos por parecido con "${esc(it.nombreDetectado)}" — revisá que sea el sabor correcto.</div>`:""}${(it.saborId&&!it.ignorar&&esGel(it.saborId))?`<div class="meta">${fmtG(it.cantidad)} · 1 caja = 2.500 g</div>`:""}</div>
       <div class="right"><input type="number" min="0" data-remito-qty="${i}" value="${it.cantidad}" ${it.ignorar?"disabled":""}></div>
       ${remitoCantRara(it)?(()=>{ const m=Number(S.saboresPorId[it.saborId].cantidad_maestra)||0, cajas=Math.round(it.cantidad/m*10)/10, fix=(it.bultos>0&&it.bultos%m===0&&it.bultos<=10*m)?it.bultos:0; return `<div class="lotesFull"><div class="escMsg err" role="status"><b>${it.cantidad.toLocaleString("es-AR")} unidades son ${cajas.toLocaleString("es-AR")} cajas: parece un error de lectura.</b> Corregí la cantidad para poder cargarlo.${fix?` <button type="button" class="btn ghost" data-remito-fix="${i}" style="margin-top:6px">Usar ${fix} (${fix/m} ${fix/m===1?"caja":"cajas"})</button>`:""}</div></div>` })():""}
-      ${(S.kilosReales && it.saborId && !it.ignorar && esKgConteo(it.saborId))?(()=>{ const kg=+it.kilos||0, por=(kg>0&&it.cantidad>0)?kg/it.cantidad:0; return `<div class="lotesFull"><div class="kgFila"><label for="rkg-${i}">Kilos del renglón</label><input type="text" id="rkg-${i}" inputmode="decimal" data-remito-kg="${i}" value="${kg>0?esc(String(kg).replace(".",",")):""}" placeholder="0,00"> kg${!(kg>0)?`<span class="kgAv">No se leyeron los kilos: escribilos a mano.</span>`:kgVasqProblema(it.saborId,it.cantidad,kg,true)?`<span class="kgAv" style="color:#C62828;font-weight:800">${esc(kgVasqProblema(it.saborId,it.cantidad,kg,true))} Corregilo para cargar.</span>`:kgPorRaro(it.saborId,por)?`<span class="kgAv">Da ${fmtKg(por)} kg por ${unidad(it.saborId,1)} — revisá cantidad y kilos.</span>`:""}</div></div>` })():""}
+      ${(kgOn() && it.saborId && !it.ignorar && esKgConteo(it.saborId))?(()=>{ const kg=+it.kilos||0, por=(kg>0&&it.cantidad>0)?kg/it.cantidad:0; return `<div class="lotesFull"><div class="kgFila"><label for="rkg-${i}">Kilos del renglón</label><input type="text" id="rkg-${i}" inputmode="decimal" data-remito-kg="${i}" value="${kg>0?esc(String(kg).replace(".",",")):""}" placeholder="0,00"> kg${!(kg>0)?`<span class="kgAv">No se leyeron los kilos: escribilos a mano.</span>`:kgVasqProblema(it.saborId,it.cantidad,kg,true)?`<span class="kgAv" style="color:#C62828;font-weight:800">${esc(kgVasqProblema(it.saborId,it.cantidad,kg,true))} Corregilo para cargar.</span>`:kgPorRaro(it.saborId,por)?`<span class="kgAv">Da ${fmtKg(por)} kg por ${unidad(it.saborId,1)} — revisá cantidad y kilos.</span>`:""}</div></div>` })():""}
       ${flag||it.ignorar||dudoso?`<div class="flagPick"><select data-remito-elegir="${i}">
         <option value="" ${!it.saborId&&!it.ignorar?"selected":""}>Elegí a qué sabor corresponde…</option>
         ${gruposParaSelectSabor().map(g=>`<optgroup label="${esc(g.label)}">${g.sabores.map(s=>`<option value="${s.id}" ${it.saborId===s.id?"selected":""}>${esc(s.nombre)}</option>`).join("")}</optgroup>`).join("")}
@@ -5928,7 +5964,7 @@ function lectorRemitoView(){
   const bultosCmp = (vasquetasLinea||baldesLinea||palitosLinea) ? `<div class="note">${vasquetasLinea}${baldesLinea}${palitosLinea}</div>` : "";
   const paginasTxt = lr.paginasLeidas===1?"1 página cargada":`${lr.paginasLeidas} páginas cargadas`;
   return `<p class="sec">Detectado en el remito</p>
-  <div class="remitoResumen">${paginasTxt} · ${lr.items.length} renglones, ${total} unidades en total${gelG>0?` + ${fmtG(gelG)} de Geladot's`:""}${S.kilosReales?` · ${fmtKg(lr.items.reduce((a,it)=>a+((!it.ignorar&&it.saborId&&esKgConteo(it.saborId))?(+it.kilos||0):0),0))} kg${lr.items.some(it=>!it.ignorar&&it.saborId&&esBalde(it.saborId))?" de vasquetas y baldes":" de vasquetas"}`:""}.${sinResolver?` ${sinResolver} sin resolver — elegí el sabor o ignorá el renglón antes de cargar.`:""}</div>
+  <div class="remitoResumen">${paginasTxt} · ${lr.items.length} renglones, ${total} unidades en total${gelG>0?` + ${fmtG(gelG)} de Geladot's`:""}${kgOn()?` · ${fmtKg(lr.items.reduce((a,it)=>a+((!it.ignorar&&it.saborId&&esKgConteo(it.saborId))?(+it.kilos||0):0),0))} kg${lr.items.some(it=>!it.ignorar&&it.saborId&&esBalde(it.saborId))?" de vasquetas y baldes":" de vasquetas"}`:""}.${sinResolver?` ${sinResolver} sin resolver — elegí el sabor o ignorá el renglón antes de cargar.`:""}</div>
   ${lr.remitos.length?`<p class="lede" style="margin:8px 0 0;color:var(--muted)">N° de remito detectado: <b style="color:var(--ink)">${esc(lr.remitos.join(" + "))}</b></p>`:""}
   ${bultosCmp}
   ${avisoCortada}
@@ -6635,7 +6671,7 @@ function invCamaraLive(){
     });
     return o;
   }
-  const st=stockMapCamara(), km=kilosMap(), out={}; // la parte «Cámara» del inventario no incluye el local de chocolatería
+  const st=stockMapCamara(), km=kilosMap(), kc=S.kilosSoloConteo?kilosContados():{}, kcU=S.kilosSoloConteo?kilosContadosU():{}, out={}; // la parte «Cámara» del inventario no incluye el local de chocolatería
   invSabores().forEach(s=>{
     const u=Math.max(0,st[s.id]||0);
     if(!invEsKg(s)){ if(u>0) out[s.id]={u}; return }
@@ -6643,6 +6679,7 @@ function invCamaraLive(){
     if(s.tipo==="k") k=u;
     else if(s.tipo==="g"){ k=Math.round(u)/1000; out[s.id]={u,k}; return }
     else if(S.kilosReales && km[s.id]!==null && km[s.id]!==undefined) k=km[s.id];
+    else if(S.kilosSoloConteo && kc[s.id]>0){ const uc=kcU[s.id]||u; k=(uc>0&&uc!==u)?Math.round(kc[s.id]/uc*u*100)/100:kc[s.id]; ap=uc!==u; } // (1.252.0) kilos del conteo de la cámara (si se movió algo después, proporcional)
     else { k=Math.round(u*(+s.peso||0)*100)/100; ap=u>0; }
     if(u>0 || k>0) out[s.id]=ap?{u,k,ap:1}:{u,k};
   });
@@ -7247,7 +7284,7 @@ function filaMovimiento(r){
   const total=filtra ? entradas.reduce((a,[,q])=>a+(+q||0),0) : r.total;
   const it=entradas.map(([id,q])=>{
     if(r.tipo==="conteo") return `${esc(nombre(id))}: ${qv(id,q)}`;
-    const kg=(r.subtipo==="produccion"||S.kilosReales)&&r.kilos&&r.kilos[id]&&!(r.subtipo==="devolucion"&&r.pesos&&(r.pesos[id]||[]).length);
+    const kg=(r.subtipo==="produccion"||kgOn())&&r.kilos&&r.kilos[id]&&!(r.subtipo==="devolucion"&&r.pesos&&(r.pesos[id]||[]).length);
     const vto=textoVencRegistro(r,id);
     const grupo=etiquetaProductoDe(S.saboresPorId[id]||{});
     const PE=pesosEntradas(r,id), peTxt=PE.lista.length?` (${PE.lista.map(x=>x.caja?"caja ×2 "+fmtKg(x.kg):fmtKg(x.kg)).join(" · ")} kg${PE.n<+q?`, ${PE.n} de ${q} pesadas`:""})`:"";
@@ -7943,7 +7980,7 @@ async function toggleSaborProduccion(saborId){
   if(r && r.ok){
     S.produccionSabores = (r.ids||[...set]).map(String);
     toast(set.has(id)?"Lo producimos":"Ya no lo producimos");
-    guardarDatosCache(S.local, {sabores:S.sabores, excluidos:S.saboresExcluidos, produccion:S.produccionLocal, escanerPeso:S.escanerPeso, escanerSalida:S.escanerSalida, escanerConteo:S.escanerConteo, sinEscaner:S.sinEscaner, kilosReales:S.kilosReales, ventaDia:S.ventaDia, produccionRubros:S.produccionRubros, produccionSabores:S.produccionSabores, ingresoSoloProduccion:S.ingresoSoloProduccion, registros:S.regs, stock:S.stock});
+    guardarDatosCache(S.local, {sabores:S.sabores, excluidos:S.saboresExcluidos, produccion:S.produccionLocal, escanerPeso:S.escanerPeso, escanerSalida:S.escanerSalida, escanerConteo:S.escanerConteo, sinEscaner:S.sinEscaner, kilosReales:S.kilosReales, kilosSoloConteo:S.kilosSoloConteo, ventaDia:S.ventaDia, produccionRubros:S.produccionRubros, produccionSabores:S.produccionSabores, ingresoSoloProduccion:S.ingresoSoloProduccion, registros:S.regs, stock:S.stock});
     renderApp();
   } else toast((r&&r.error)||"No se pudo ajustar.");
 }
@@ -8396,7 +8433,7 @@ function renderBar(){
   else if(S.tab==="stock" && S.conteo){
     visible=true;
     const idsC=conteoParcialActivo()?saboresDelConteo().map(x=>String(x.id)):Object.keys(S.conteo);
-    const faltaKgIds=S.kilosReales?idsC.filter(id=>S.conteo[id]>0 && esKgConteo(id) && !(kilosNum(S.kilosConteo[id])>0)):[];
+    const faltaKgIds=kgOn()?idsC.filter(id=>S.conteo[id]>0 && esKgConteo(id) && !(kilosNum(S.kilosConteo[id])>0)):[];
     const contadosIds=idsContados(), faltaKgTocados=faltaKgIds.filter(id=>contadosIds.indexOf(String(id))!==-1);
     const nContados=contadosIds.length;
     const faltaVencIds=[]; // el conteo ya no pide vencimientos
@@ -8480,7 +8517,7 @@ function precargarDatosCache(local){
     const d = JSON.parse(cache);
     S.sabores = d.sabores; S.saboresPorId={}; S.sabores.forEach(s=>S.saboresPorId[s.id]=s);
     S.saboresExcluidos = d.excluidos || []; S.saboresFuera = d.fueraDePais || []; S.paisLocal = d.pais || "";
-    S.escanerPeso = !!d.escanerPeso; S.escanerSalida = !!(d.escanerSalida||d.escanerPeso); S.escanerConteo = !!(d.escanerConteo||d.escanerPeso); S.sinEscaner = !!d.sinEscaner; S.kilosReales = !!d.kilosReales; S.ventaDia = !!d.ventaDia; S.produccionLocal = !!d.produccion; S.produccionRubros = d.produccionRubros || []; S.produccionSabores = (d.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!d.ingresoSoloProduccion;
+    S.escanerPeso = !!d.escanerPeso; S.escanerSalida = !!(d.escanerSalida||d.escanerPeso); S.escanerConteo = !!(d.escanerConteo||d.escanerPeso); S.sinEscaner = !!d.sinEscaner; S.kilosReales = !!d.kilosReales; S.kilosSoloConteo = !!d.kilosSoloConteo; S.ventaDia = !!d.ventaDia; S.produccionLocal = !!d.produccion; S.produccionRubros = d.produccionRubros || []; S.produccionSabores = (d.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!d.ingresoSoloProduccion;
     S.stockValorizado = !!d.stockValorizado; S.controlEquipos = !!d.controlEquipos; // para que la solapa Gestión salga desde el primer dibujo
     S.regs = d.registros; S.stock = d.stock; S.chocoLocal = d.chocoLocal || null;
     return true;
@@ -8502,11 +8539,11 @@ async function cargarDatos(){
   S.sabores = r.sabores;
   S.saboresPorId = {}; S.sabores.forEach(s=>S.saboresPorId[s.id]=s);
   S.saboresExcluidos = r.excluidos || []; S.saboresFuera = r.fueraDePais || []; S.paisLocal = r.pais || "";
-  S.controlEquipos = !!r.controlEquipos; S.escanerPeso = !!r.escanerPeso; S.escanerSalida = !!(r.escanerSalida||r.escanerPeso); S.escanerConteo = !!(r.escanerConteo||r.escanerPeso); S.sinEscaner = !!r.sinEscaner; S.kilosReales = !!r.kilosReales; S.stockValorizado = !!r.stockValorizado; S.ventaDia = !!r.ventaDia; S.produccionLocal = !!r.produccion; S.produccionRubros = r.produccionRubros || []; S.produccionSabores = (r.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.ingresoSoloProduccion;
+  S.controlEquipos = !!r.controlEquipos; S.escanerPeso = !!r.escanerPeso; S.escanerSalida = !!(r.escanerSalida||r.escanerPeso); S.escanerConteo = !!(r.escanerConteo||r.escanerPeso); S.sinEscaner = !!r.sinEscaner; S.kilosReales = !!r.kilosReales; S.kilosSoloConteo = !!r.kilosSoloConteo; S.stockValorizado = !!r.stockValorizado; S.ventaDia = !!r.ventaDia; S.produccionLocal = !!r.produccion; S.produccionRubros = r.produccionRubros || []; S.produccionSabores = (r.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.ingresoSoloProduccion;
   S.regs = r.registros;
   S.stock = r.stock; S.chocoLocal = r.chocoLocal || null;
   if(S.stockValorizado && S.preciosLocal!==local && !S.errorPrecios) cargarPrecios(); // se piden de fondo, antes de que se abra Gestión
-  guardarDatosCache(local, {sabores:r.sabores, excluidos:r.excluidos||[], produccion:!!r.produccion, escanerPeso:!!r.escanerPeso, escanerSalida:!!(r.escanerSalida||r.escanerPeso), escanerConteo:!!(r.escanerConteo||r.escanerPeso), sinEscaner:!!r.sinEscaner, kilosReales:!!r.kilosReales, ventaDia:!!r.ventaDia, produccionRubros:r.produccionRubros||[], produccionSabores:r.produccionSabores||[], ingresoSoloProduccion:!!r.ingresoSoloProduccion, registros:r.registros, stock:r.stock});
+  guardarDatosCache(local, {sabores:r.sabores, excluidos:r.excluidos||[], produccion:!!r.produccion, escanerPeso:!!r.escanerPeso, escanerSalida:!!(r.escanerSalida||r.escanerPeso), escanerConteo:!!(r.escanerConteo||r.escanerPeso), sinEscaner:!!r.sinEscaner, kilosReales:!!r.kilosReales, kilosSoloConteo:!!r.kilosSoloConteo, ventaDia:!!r.ventaDia, produccionRubros:r.produccionRubros||[], produccionSabores:r.produccionSabores||[], ingresoSoloProduccion:!!r.ingresoSoloProduccion, registros:r.registros, stock:r.stock});
   cargarPedidoConteo();
   if(S.conteo || (S.inv && S.inv.paso==="contar")){ renderBar(); return }
   if(_estaEscribiendo()) return; // no repintamos toda la pantalla mientras alguien está escribiendo algo — se ve solo en el próximo refresco
@@ -8551,7 +8588,7 @@ function agregarRegistroOptimista(payload){
     remito: payload.remito||"", ts: payload.fecha ? tsVentaDe(payload.fecha) : Date.now(), anulado:false, anulado_por:"", motivo: payload.motivo||"",
     foto_remito: payload.fotoRemito||"", subtipo: payload.subtipo||"", kilos: payload.kilos||{}, vencimientos: payload.vencimientos||{}, pesos: payload.pesos||{}, rotulos: payload.rotulos||{},
   });
-  guardarDatosCache(S.local, {sabores:S.sabores, excluidos:S.saboresExcluidos, produccion:S.produccionLocal, escanerPeso:S.escanerPeso, escanerSalida:S.escanerSalida, escanerConteo:S.escanerConteo, sinEscaner:S.sinEscaner, kilosReales:S.kilosReales, ventaDia:S.ventaDia, produccionRubros:S.produccionRubros, produccionSabores:S.produccionSabores, ingresoSoloProduccion:S.ingresoSoloProduccion, registros:S.regs, stock:S.stock});
+  guardarDatosCache(S.local, {sabores:S.sabores, excluidos:S.saboresExcluidos, produccion:S.produccionLocal, escanerPeso:S.escanerPeso, escanerSalida:S.escanerSalida, escanerConteo:S.escanerConteo, sinEscaner:S.sinEscaner, kilosReales:S.kilosReales, kilosSoloConteo:S.kilosSoloConteo, ventaDia:S.ventaDia, produccionRubros:S.produccionRubros, produccionSabores:S.produccionSabores, ingresoSoloProduccion:S.ingresoSoloProduccion, registros:S.regs, stock:S.stock});
 }
 async function guardarMovimiento(){
   if(S.modoLibre && !S.modoLibre.carga){ toast("Elegí quién carga este movimiento."); return }
@@ -8567,7 +8604,7 @@ async function guardarMovimiento(){
       if(tipo==="ingreso"&&!enDevolucion&&!enProduccion){ const v=valorVencimiento("ing:"+id, S.vencimientos[id], items[id]); if(v) venc[id]=v }
       else if(tipo==="salida"&&!enVenta&&S.lotePick[id]) venc[id]=S.lotePick[id];
     }
-    const kilos={}; if(enProduccion || (S.kilosReales && tipo==="ingreso")) for(const id of Object.keys(items)){ const k=parseFloat(String(S.kilosProduccion[id]||"").replace(",",".")); if(k>0) kilos[id]=k; }
+    const kilos={}; if(enProduccion || (tipo==="ingreso" && (S.kilosReales || (S.kilosSoloConteo && cartKey!=="devolucion")))) for(const id of Object.keys(items)){ const k=parseFloat(String(S.kilosProduccion[id]||"").replace(",",".")); if(k>0) kilos[id]=k; }
     const clienteId=uuid();
     const pesosEnv={};
     if((tipo==="salida"&&!enVenta) || (enDevolucion&&S.kilosReales) || enTransfIn) for(const id of Object.keys(items)){ const a=(pesosDe(cartKey)[id]||[]).slice(0,items[id]); if(a.length) pesosEnv[id]=a; }
@@ -8641,7 +8678,7 @@ async function guardarContado(terminar,definitivo){
       const items={}, kilosC={}, kilosDelta={}, deltas={}, st=stockMap(), km=S.kilosReales?kilosMap():{};
       porRubro[rubro].forEach(id=>{
         items[id]=S.conteo[id]||0;
-        if(S.kilosReales && esKgConteo(id)){ const k=kilosNum(S.kilosConteo[id]); if(items[id]>0&&k>0) kilosC[id]=k; if(esKgConteo(id)){ const d=Math.round(((kilosC[id]||0)-(km[id]||0))*100)/100; if(d!==0) kilosDelta[id]=d } }
+        if(kgOn() && esKgConteo(id)){ const k=kilosNum(S.kilosConteo[id]); if(items[id]>0&&k>0) kilosC[id]=k; if(S.kilosReales){ const d=Math.round(((kilosC[id]||0)-(km[id]||0))*100)/100; if(d!==0) kilosDelta[id]=d } }
         const d=items[id]-Math.max(0,st[id]||0); if(d!==0) deltas[id]=d;
       });
       const pesosC=pesosConteoDe(porRubro[rubro]), rotC=rotulosConteoDe(porRubro[rubro]);
@@ -8650,7 +8687,7 @@ async function guardarContado(terminar,definitivo){
       if(r && r.ok){ ok+=porRubro[rubro].length; porRubro[rubro].forEach(id=>{ S.conteoGuardado[id]=true; delete S.conteoAck[id] }) }
       else if(r && r.offline){
         colaAgregar("conteoParcial", payload);
-        agregarRegistroOptimista({clienteId:payload.clienteId, tipo:"cambio", subtipo:"conteo_parcial", local:S.local, items:deltas, kilos:kilosDelta, pesos:payload.pesos||{}, motivo:"Conteo parcial: "+rubro});
+        agregarRegistroOptimista({clienteId:payload.clienteId, tipo:"cambio", subtipo:"conteo_parcial", local:S.local, items:deltas, kilos:S.kilosReales?kilosDelta:kilosC, pesos:payload.pesos||{}, motivo:"Conteo parcial: "+rubro});
         offline=true; ok+=porRubro[rubro].length; porRubro[rubro].forEach(id=>{ S.conteoGuardado[id]=true; delete S.conteoAck[id] });
       } else { toast((r&&r.error)||"No se pudo guardar lo contado."); break }
     }
@@ -8686,7 +8723,7 @@ async function guardarReconteoCamara(){
       const items={}, kilosC={}, kilosDelta={};
       porRubro[rubro].forEach(id=>{
         items[id]=S.conteo[id]||0;
-        if(S.kilosReales && esKgConteo(id)){ const k=kilosNum(S.kilosConteo[id]); if(items[id]>0&&k>0) kilosC[id]=k; if(esKgConteo(id)){ const d=Math.round(((kilosC[id]||0)-(km[id]||0))*100)/100; if(d!==0) kilosDelta[id]=d } }
+        if(kgOn() && esKgConteo(id)){ const k=kilosNum(S.kilosConteo[id]); if(items[id]>0&&k>0) kilosC[id]=k; if(S.kilosReales){ const d=Math.round(((kilosC[id]||0)-(km[id]||0))*100)/100; if(d!==0) kilosDelta[id]=d } }
       });
       const pesosC=pesosConteoDe(porRubro[rubro]), rotC=rotulosConteoDe(porRubro[rubro]);
       const r=await api("conteoParcial",{clienteId:uuid(), local:S.local, rubro, items, kilos:Object.keys(kilosC).length?kilosC:undefined, kilosDelta:Object.keys(kilosDelta).length?kilosDelta:undefined, pesos:Object.keys(pesosC).length?pesosC:undefined, rotulos:Object.keys(rotC).length?rotC:undefined, reapertura:true});
@@ -8713,7 +8750,7 @@ async function guardarConteo(){
   const clienteId=uuid();
   const vencimientos={};
   if(!parcial) for(const id of Object.keys(items)){ if(items[id]>0 && usaLotes(id)){ const L=lotesTrasConteo(id, items[id]); if(L.length) vencimientos[id]=L } }
-  const kilosC={}; if(S.kilosReales) for(const id of Object.keys(items)){ if(items[id]>0 && esKgConteo(id)){ const k=kilosNum(S.kilosConteo[id]); if(k>0) kilosC[id]=k } }
+  const kilosC={}; if(kgOn()) for(const id of Object.keys(items)){ if(items[id]>0 && esKgConteo(id)){ const k=kilosNum(S.kilosConteo[id]); if(k>0) kilosC[id]=k } }
   const pesosC=pesosConteoDe(Object.keys(items).filter(id=>items[id]>0)), rotC=rotulosConteoDe(Object.keys(items).filter(id=>items[id]>0));
   let payload, accion="conteo", deltas={}, kilosDelta={};
   if(parcial){
@@ -8741,7 +8778,7 @@ async function guardarConteo(){
     // acá actualizamos S.stock con lo recién contado para que la pantalla
     // ya lo refleje, por la misma razón que agregarRegistroOptimista().
     S.stock = {local:S.local, base:items, ts:Date.now(), empleado:S.empleado.nombre};
-    guardarDatosCache(S.local, {sabores:S.sabores, excluidos:S.saboresExcluidos, produccion:S.produccionLocal, escanerPeso:S.escanerPeso, escanerSalida:S.escanerSalida, escanerConteo:S.escanerConteo, sinEscaner:S.sinEscaner, kilosReales:S.kilosReales, ventaDia:S.ventaDia, produccionRubros:S.produccionRubros, produccionSabores:S.produccionSabores, ingresoSoloProduccion:S.ingresoSoloProduccion, registros:S.regs, stock:S.stock});
+    guardarDatosCache(S.local, {sabores:S.sabores, excluidos:S.saboresExcluidos, produccion:S.produccionLocal, escanerPeso:S.escanerPeso, escanerSalida:S.escanerSalida, escanerConteo:S.escanerConteo, sinEscaner:S.sinEscaner, kilosReales:S.kilosReales, kilosSoloConteo:S.kilosSoloConteo, ventaDia:S.ventaDia, produccionRubros:S.produccionRubros, produccionSabores:S.produccionSabores, ingresoSoloProduccion:S.ingresoSoloProduccion, registros:S.regs, stock:S.stock});
     }
     toast("Sin conexión: el conteo se va a enviar solo.");
     S.conteoAlcance="todo"; S.conteo=null; resetConteoEsc(); S.confirm=false; S.conteoRevisar=false; S.conteoTocado={}; S.conteoAck={}; S.conteoInicio=0; clearTimeout(_borradorTimer); descartarBorradorConteo();
@@ -10456,7 +10493,7 @@ function ceAplicar(id){
     if(!E.previo[id]) E.previo[id]={c:S.conteo[id], k:S.kilosConteo[id], t:!!S.conteoTocado[id], w:(S.conteoPesos&&S.conteoPesos[id])?S.conteoPesos[id].slice():undefined};
     if(esVasquetaKilos(id)){ S.conteoPesos=S.conteoPesos||{}; const w=[]; its.forEach(x=>{ if(x.t==="caja"){ const h=Math.round(x.kg/2*100)/100; for(let i=0;i<x.u;i++) w.push(h) } else w.push(Math.round(x.kg*100)/100) }); S.conteoPesos[id]=w }
     S.conteo[id]=its.reduce((a,x)=>a+x.u,0);
-    if(S.kilosReales) S.kilosConteo[id]=String(Math.round(its.reduce((a,x)=>a+x.kg,0)*100)/100).replace(".",",");
+    if(kgOn()) S.kilosConteo[id]=String(Math.round(its.reduce((a,x)=>a+x.kg,0)*100)/100).replace(".",",");
     S.conteoTocado[id]=true;
   } else if(E.previo[id]){
     const p=E.previo[id]; S.conteo[id]=p.c;

@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.134.0";
+const BACKEND_VERSION = "1.135.0";
 
 function doPost(e) {
   let resultado;
@@ -995,6 +995,7 @@ function _datosSinCache(local, empleado) {
   // Locales.kilos_reales=SI: los kilos de las vasquetas son reales (remito, conteo y peso al sacar),
   // sin peso promedio. Implica el peso por vasqueta al sacar (pad «¿Cuánto pesa?» y escáner).
   const kilosReales = filaLocal ? _esVerdadero(filaLocal.kilos_reales) === true : false;
+  const kilosSoloConteo = _kilosSoloConteo(filaLocal);
   const escanerPeso = kilosReales || (filaLocal ? _esVerdadero(filaLocal.escaner_peso) === true : false);
   // Escáner por función, independiente de los kilos: Locales.escaner_salida=SI → «Escanear vasqueta» en Salida/Desperdicio;
   // Locales.escaner_conteo=SI → «Contar escaneando» en Conteo físico. Ninguno pide el peso al tocar un sabor ni activa kilos reales.
@@ -1012,7 +1013,7 @@ function _datosSinCache(local, empleado) {
   // Locales.stock_valorizado=SI: el local tiene la solapa Gestión (stock valorizado de referencia). Solo es la bandera:
   // los precios NO viajan acá, los entrega preciosStock() solo a los roles autorizados.
   const stockValorizado = filaLocal ? _esVerdadero(filaLocal.stock_valorizado) === true : false;
-  return { chocoLocal: _chocoLocalDe(local, saboresFilas), stockValorizado: stockValorizado, registros: registros, stock: stock, sabores: sabores, excluidos: excluidos, pais: pais, fueraDePais: fueraDePais, produccion: produccion, produccionRubros: produccionRubros, produccionSabores: produccionSabores, ingresoSoloProduccion: ingresoSoloProduccion, escanerPeso: escanerPeso, escanerSalida: escanerSalida, escanerConteo: escanerConteo, sinEscaner: sinEscaner, ventaDia: ventaDia, controlEquipos: controlEquipos, kilosReales: kilosReales };
+  return { chocoLocal: _chocoLocalDe(local, saboresFilas), stockValorizado: stockValorizado, registros: registros, stock: stock, sabores: sabores, excluidos: excluidos, pais: pais, fueraDePais: fueraDePais, produccion: produccion, produccionRubros: produccionRubros, produccionSabores: produccionSabores, ingresoSoloProduccion: ingresoSoloProduccion, escanerPeso: escanerPeso, escanerSalida: escanerSalida, escanerConteo: escanerConteo, sinEscaner: sinEscaner, ventaDia: ventaDia, controlEquipos: controlEquipos, kilosReales: kilosReales, kilosSoloConteo: kilosSoloConteo };
 }
 
 function _cacheKeyDatos(local) {
@@ -1076,7 +1077,7 @@ function datos(local, empleado) {
     try { _cachePonerGrande(cache, key, JSON.stringify(base), DATOS_CACHE_SEGUNDOS); } catch (err) { /* no crítico */ }
   }
 
-  return { ok: true, registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
+  return { ok: true, registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
 }
 
 /** Quién ve la solapa Gestión (stock valorizado): admin, supervisor y responsable de local. */
@@ -1984,7 +1985,7 @@ function leerRemito(fotoBase64, mimeType, local, empleado) {
     // Los kilos del remito solo se piden en locales con kilos reales: los demás leen con el mismo prompt de siempre.
     // Cuando el modo kilos reales esté en todos los locales, se puede sacar este filtro y pasar siempre true.
     const filaLocalRemito = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
-    const conKilos = !!(filaLocalRemito && _esVerdadero(filaLocalRemito.kilos_reales) === true);
+    const conKilos = !!(filaLocalRemito && (_esVerdadero(filaLocalRemito.kilos_reales) === true || _kilosSoloConteo(filaLocalRemito)));
     conKilosRem = conKilos;
     leido = _leerRemitoConIA(fotoBase64, mimeType, sabores, conKilos);
   } catch (err) {
@@ -2571,8 +2572,9 @@ function conteo(clienteId, local, items, empleado, vencimientos, kilos, pesos, e
     // Kilos reales: en un conteo, cada vasqueta contada trae el peso total del sabor (Registros.kilos).
     const kilosConteo = {};
     Object.keys(kilos || {}).forEach((id) => { const k = Number(kilos[id]) || 0; if (k > 0 && items2[id] !== undefined) kilosConteo[id] = Math.round(k * 100) / 100; });
-    if (filaLocalConteo && _esVerdadero(filaLocalConteo.kilos_reales) === true) {
-      const faltan = catalogoConteo.filter((sab) => (_esVasquetaSab(sab) || String(sab.tipo || "") === "b") && (items2[String(sab.id)] || 0) > 0 && !kilosConteo[String(sab.id)] && !conservadosConteo[String(sab.id)]).map((sab) => sab.nombre);
+    if (filaLocalConteo && (_esVerdadero(filaLocalConteo.kilos_reales) === true || _kilosSoloConteo(filaLocalConteo))) {
+      const conBaldes = _esVerdadero(filaLocalConteo.kilos_reales) === true;
+      const faltan = catalogoConteo.filter((sab) => (_esVasquetaSab(sab) || (conBaldes && String(sab.tipo || "") === "b")) && (items2[String(sab.id)] || 0) > 0 && !kilosConteo[String(sab.id)] && !conservadosConteo[String(sab.id)]).map((sab) => sab.nombre);
       if (faltan.length) return { ok: false, error: "Faltan los kilos totales de: " + faltan.join(", ") + "." };
     }
     const total = _totalItems(items2);
@@ -2651,6 +2653,12 @@ function conteoParcial(clienteId, local, rubro, items, empleado, kilos, kilosDel
   if (imposibleP) return { ok: false, error: imposibleP };
   const esKg = (sab) => _esVasquetaSab(sab) || (kilosReales && String(sab.tipo || "") === "b");
   const kilosDeltaOk = {};
+  const soloConteoK = _kilosSoloConteo(filaLocal);
+  if (soloConteoK) { // (1.135.0) Kilos solo en conteos: se guardan los kilos contados (absolutos, como registro) de las vasquetas contadas
+    const faltanK = Object.keys(contados).filter((id) => _esVasquetaSab(deRubro[id]) && contados[id] > 0 && !(Number((kilos || {})[id]) > 0)).map((id) => deRubro[id].nombre);
+    if (faltanK.length) return { ok: false, error: "Faltan los kilos totales de: " + faltanK.join(", ") + "." };
+    Object.keys(contados).forEach((id) => { const k = Math.round((Number((kilos || {})[id]) || 0) * 100) / 100; if (_esVasquetaSab(deRubro[id]) && contados[id] > 0 && k > 0) kilosDeltaOk[id] = k; });
+  }
   if (kilosReales) {
     const faltan = Object.keys(contados).filter((id) => esKg(deRubro[id]) && contados[id] > 0 && !(Number((kilos || {})[id]) > 0)).map((id) => deRubro[id].nombre);
     if (faltan.length) return { ok: false, error: "Faltan los kilos totales de: " + faltan.join(", ") + "." };
@@ -3590,6 +3598,8 @@ function _deberiaHaber(inicial, tsHasta, local, catalogo, regs) {
 function _movimientosPeriodo(inicial, tsHasta, local, catalogo, regs) {
   const t0 = Number(inicial.ts) || 0;
   const ing = { n: 0, kg: 0, u: 0, lista: [] }, sal = { n: 0, kg: 0, u: 0, semanas: {} }, merma = { n: 0, kg: 0, u: 0, lista: [] }, anulados = [];
+  const promMov = _pesoPromedioConteo(inicial, tsHasta, local, catalogo, regs); // (1.135.0) «Kilos solo en conteos»: salidas estimadas con el peso promedio
+  const pesoMov = (id, sab) => promMov[id] > 0 ? promMov[id] : (Number(sab.peso) || 0);
   (regs || _leerCrudo("Registros")).forEach((r) => {
     if (String(r.local).trim() !== String(local).trim()) return;
     const ts = Number(r.ts) || 0;
@@ -3610,9 +3620,9 @@ function _movimientosPeriodo(inicial, tsHasta, local, catalogo, regs) {
       const n = Number(items[id]) || 0;
       if (!_invEsKg(sab)) { u += n; return; }
       if (String(sab.tipo || "") === "g") { kg += Math.abs(n) / 1000; return; } // Geladot: gramos -> kilos
-      if (r.tipo === "salida") { const pp = pesos[id]; kg += Array.isArray(pp) && pp.length ? pp.reduce((a, x) => a + (Number(x) || 0), 0) : n * (Number(sab.peso) || 0); }
+      if (r.tipo === "salida") { const pp = pesos[id]; kg += Array.isArray(pp) && pp.length ? pp.reduce((a, x) => a + (Number(x) || 0), 0) : n * pesoMov(id, sab); }
       else if (kilos[id] !== undefined && kilos[id] !== "") kg += Math.abs(Number(kilos[id]) || 0);
-      else kg += Math.abs(n) * (Number(sab.peso) || 0);
+      else kg += Math.abs(n) * pesoMov(id, sab);
     });
     kg = Math.round(kg * 100) / 100;
     if (r.anulado_ts) { anulados.push({ ts: ts, tipo: r.tipo, kg: kg, u: u, empleado: r.empleado || "", anulado_por: r.anulado_por || "", motivo: r.motivo || "" }); return; }
@@ -3663,6 +3673,8 @@ function _esperadoTotal(inicial, tsHasta, local, catalogo, regs) {
   const t0 = Number(inicial.ts) || 0;
   const slot = (id, sab) => out[id] || (out[id] = { kg: _invEsKg(sab), ini: 0, ing: 0, sal: 0, merma: 0 });
   const red = (x) => Math.round(x * 100) / 100;
+  const prom = _pesoPromedioConteo(inicial, tsHasta, local, catalogo, regs); // (1.135.0) solo locales con «Kilos solo en conteos»; si no, {}
+  const pesoDe = (id, sab) => prom[id] > 0 ? prom[id] : (Number(sab.peso) || 0);
   (regs || _leerCrudo("Registros")).forEach((r) => {
     if (String(r.local).trim() !== String(local).trim() || r.anulado_ts) return;
     const ts = Number(r.ts) || 0;
@@ -3682,14 +3694,66 @@ function _esperadoTotal(inicial, tsHasta, local, catalogo, regs) {
       const dest = r.tipo === "salida" && String(r.subtipo) === "desperdicio" ? "merma" : "sal"; // el desperdicio (de cualquier rubro) se cuenta como merma
       if (!o.kg) { if (r.tipo === "salida") o[dest] += n; else o.ing += n; return; }
       if (String(sab.tipo || "") === "g") { const kgG = Math.abs(n) / 1000; if (r.tipo === "salida") o[dest] = red(o[dest] + kgG); else o.ing = red(o.ing + kgG); return; } // Geladot: gramos -> kilos
-      if (r.tipo === "salida") { const pp = pesos[id]; o[dest] = red(o[dest] + (Array.isArray(pp) && pp.length ? pp.reduce((a, x) => a + (Number(x) || 0), 0) : n * (Number(sab.peso) || 0))); return; }
+      if (r.tipo === "salida") { const pp = pesos[id]; o[dest] = red(o[dest] + (Array.isArray(pp) && pp.length ? pp.reduce((a, x) => a + (Number(x) || 0), 0) : n * pesoDe(id, sab))); return; }
       let kg;
       if (kilos[id] !== undefined && kilos[id] !== "") kg = Math.abs(Number(kilos[id]) || 0) * (r.tipo === "cambio" ? (n < 0 ? -1 : 1) : 1);
-      else kg = Math.abs(n) * (Number(sab.peso) || 0) * (n < 0 ? -1 : 1);
+      else kg = Math.abs(n) * pesoDe(id, sab) * (n < 0 ? -1 : 1);
       o.ing = red(o.ing + kg);
     });
   });
   Object.keys(out).forEach((id) => { const o = out[id]; o.esperado = red(o.ini + o.ing - o.sal - o.merma); });
+  return out;
+}
+
+/** (1.135.0) Peso promedio por vasqueta para los locales con «Kilos solo en conteos» (Locales.kilos_conteo=SI): por sabor,
+ *  (kilos de la cámara en el conteo base + kilos de los remitos del período) ÷ (vasquetas de la cámara en la base + vasquetas de esos remitos).
+ *  Solo cuentan los ingresos que trajeron kilos. Con eso se estiman los kilos de lo que salió (que va por vasqueta, sin pesar).
+ *  Devuelve {} si el local no usa ese modo (los demás siguen como antes). */
+function _pesoPromedioConteo(inicial, tsHasta, local, catalogo, regs) {
+  const fila = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
+  if (!_kilosSoloConteo(fila)) return {};
+  const kg = {}, vq = {};
+  const cam = _jsonObj(inicial.camara, {});
+  Object.keys(cam).forEach((id) => {
+    const sab = catalogo[id]; if (!sab || !_esVasquetaSab(sab)) return;
+    const u = Number((cam[id] || {}).u) || 0, k = Number((cam[id] || {}).k) || 0;
+    if (u > 0 && k > 0) { kg[id] = (kg[id] || 0) + k; vq[id] = (vq[id] || 0) + u; }
+  });
+  const t0 = Number(inicial.ts) || 0;
+  (regs || _leerCrudo("Registros")).forEach((r) => {
+    if (String(r.local).trim() !== String(local).trim() || r.anulado_ts || r.tipo !== "ingreso") return;
+    const ts = Number(r.ts) || 0;
+    if (ts <= t0 || ts > tsHasta) return;
+    const items = _jsonObj(r.items, {}), kilos = _jsonObj(r.kilos, {});
+    Object.keys(items).forEach((id) => {
+      const sab = catalogo[id]; if (!sab || !_esVasquetaSab(sab)) return;
+      const n = Math.abs(Number(items[id]) || 0), k = Math.abs(Number(kilos[id]) || 0);
+      if (n > 0 && k > 0) { kg[id] = (kg[id] || 0) + k; vq[id] = (vq[id] || 0) + n; }
+    });
+  });
+  const out = {};
+  Object.keys(kg).forEach((id) => { if (vq[id] > 0) out[id] = Math.round(kg[id] / vq[id] * 1000) / 1000; });
+  return out;
+}
+
+/** (1.135.0) «Kilos solo en conteos»: vasquetas que debería haber EN LA CÁMARA (en unidades, la diferencia oficial):
+ *  vasquetas de la cámara en la base + ingresos (y cambios de sabor) − salidas (desperdicio incluido) del período. {sabor: vasquetas} */
+function _vasqCamaraEsperada(base, tsHasta, local, catalogo, regs) {
+  const out = {};
+  const cam = _jsonObj(base.camara, {});
+  Object.keys(cam).forEach((id) => { const sab = catalogo[id]; if (sab && _esVasquetaSab(sab)) out[id] = Number((cam[id] || {}).u) || 0; });
+  const t0 = Number(base.ts) || 0;
+  (regs || _leerCrudo("Registros")).forEach((r) => {
+    if (String(r.local).trim() !== String(local).trim() || r.anulado_ts) return;
+    const ts = Number(r.ts) || 0;
+    if (ts <= t0 || ts > tsHasta) return;
+    if (r.tipo === "cambio" && String(r.subtipo) === "conteo_parcial") return;
+    if (String(r.subtipo) === "merma_camara" || String(r.subtipo) === "merma_local") return;
+    const signo = (r.tipo === "ingreso" || r.tipo === "cambio") ? 1 : r.tipo === "salida" ? -1 : 0;
+    if (!signo) return;
+    const items = _jsonObj(r.items, {});
+    Object.keys(items).forEach((id) => { const sab = catalogo[id]; if (!sab || !_esVasquetaSab(sab)) return; out[id] = (out[id] || 0) + (r.tipo === "cambio" ? 1 : signo) * (Number(items[id]) || 0); });
+  });
   return out;
 }
 
@@ -3801,6 +3865,10 @@ function controlDetalle(local, inventarioId, empleado) {
   const regsCtl = base ? _leerCrudo("Registros") : null;
   const cmp = base ? _compararConteoTotal(base, elegido, local, catalogo, regsCtl) : null;   // TOTAL: cámara + local
   const cmpCam = base ? _compararConteo(base, elegido, local, catalogo, regsCtl) : null;     // solo cámara (dato secundario)
+  // (1.135.0) Kilos solo en conteos: la diferencia oficial es en vasquetas de la cámara; los kilos se estiman con el peso promedio.
+  const soloConteoK = _kilosSoloConteo(filaLocal);
+  const vqEsp = soloConteoK && base ? _vasqCamaraEsperada(base, Number(elegido.ts) || 0, local, catalogo, regsCtl) : null;
+  const promK = soloConteoK && base ? _pesoPromedioConteo(base, Number(elegido.ts) || 0, local, catalogo, regsCtl) : {};
   const items = _jsonObj(elegido.items, {}), camara = _jsonObj(elegido.camara, {});
   const baseCam = base ? _camaraPorProducto(base, catalogo) : {};
   const grupos = {};
@@ -3824,7 +3892,8 @@ function controlDetalle(local, inventarioId, empleado) {
     if (base) gr.baseT += (baseCam[id] ? baseCam[id].v : 0) + (Number(_jsonObj(base.items, {})[id]) || 0);
     gr.productos.push({ id: id, nombre: sab.nombre, kg: esKg, cam: Math.round(cam * 100) / 100, loc: Math.round(loc * 100) / 100, tot: Math.round((cam + loc) * 100) / 100, esperado: e, dif: d,
       ini: t ? t.ini : null, ing: t ? t.ing : null, sal: t ? t.sal : null, merma: t ? t.merma : null, locIni: t ? t.locIni : null,
-      difCam: cmpCam && cmpCam[id] ? cmpCam[id].dif : null });
+      difCam: cmpCam && cmpCam[id] ? cmpCam[id].dif : null,
+      vq: vqEsp && _esVasquetaSab(sab) ? { esp: vqEsp[id] || 0, cont: Number((camara[id] || {}).u) || 0, dif: (Number((camara[id] || {}).u) || 0) - (vqEsp[id] || 0), prom: promK[id] || (Number(sab.peso) || 0) } : null });
   });
   const lista = Object.keys(grupos).map((g) => {
     const x = grupos[g];
@@ -3893,6 +3962,8 @@ function controlDetalle(local, inventarioId, empleado) {
     mov: cmp ? _movimientosPeriodo(base, Number(elegido.ts) || 0, local, catalogo, null) : null,
     pedido: _pedidoPublico(_pedidoPendiente(local)),
     reapertura: _reaperturaEstado(local),
+    kilosSoloConteo: soloConteoK,
+    difVq: vqEsp && cmp ? (function () { let e = 0, c = 0; lista.forEach((g) => g.productos.forEach((p) => { if (p.vq) { e += p.vq.esp; c += p.vq.cont; } })); return { esp: e, cont: c, dif: c - e }; })() : null,
   };
 }
 
@@ -4430,8 +4501,15 @@ function adminLocal(local, empleado) {
   }
 }
 
+/** (1.135.0) Locales.kilos_conteo=SI («Kilos solo en conteos», piloto Oroño): el día a día va por vasqueta (sin pesar ni escáner)
+ *  y los kilos se cargan solo en los conteos (inicial, parcial, cierre) y, como dato, en el Ingreso (los del remito). Si el local
+ *  también tiene kilos_reales, manda kilos_reales y esto no aplica. */
+function _kilosSoloConteo(fila) {
+  return !!fila && _esVerdadero(fila.kilos_reales) !== true && _esVerdadero(fila.kilos_conteo) === true;
+}
+
 /** (1.118.0) Panel de locales (solo admin): opciones que se prenden y apagan por local, en vez de editar la hoja a mano. */
-const LOCAL_OPCIONES = ["activo", "venta_dia", "control_equipos", "stock_valorizado", "ver_diferencias", "kilos_reales", "escaner_salida", "escaner_conteo", "sin_escaner", "produccion", "ingreso_solo_produccion"]
+const LOCAL_OPCIONES = ["activo", "venta_dia", "control_equipos", "stock_valorizado", "ver_diferencias", "kilos_reales", "kilos_conteo", "escaner_salida", "escaner_conteo", "sin_escaner", "produccion", "ingreso_solo_produccion"]
   .concat(RUBROS_PEDIDO.map((r) => "lleva_" + r))
   .concat(["vasquetas", "baldes", "icepops", "glutenfree", "chocolateria"].map((r) => "produce_" + r));
 /** (1.120.0) Rubros que fabrica un local: la columna Locales.produccion_rubros es una lista («vasquetas,icepops»; vacía = todos). En el panel se ven como un interruptor por rubro (produce_<rubro>). */
