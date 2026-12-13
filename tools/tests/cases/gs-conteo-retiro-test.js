@@ -46,4 +46,12 @@ r=run(`guardarInventario("d1","Galerías",{"4":1},{},emp)`); ok(!r.ok&&/no hace 
 inv=[{local:"Galerías",tipo:"inicial",ts:ts("2027-01-02T08:00:00-03:00")}];
 r=run(`guardarInventario("d2","Galerías",{"4":1},{},emp)`); ok(!r.ok&&/ya tiene su conteo inicial/.test(r.error),"con un inicial de este mes, tampoco: "+(r.error||""));
 r=run(`_coberturaMes("Galerías")`); ok(r&&r.tipo==="inicial","_coberturaMes dice qué conteo cubre el mes");
+// (1.136.0) solicitud de conteo inicial pendiente: la cámara y el inicial se vuelven a abrir aunque el mes ya tenga uno
+{ let ped=[]; const lc=sb._leerCrudo; sb._hojaPedidosConteo=()=>({}); sb._leerCrudo=h=>h==="PedidosConteo"?ped:lc(h);
+  E("encargado"); NOW=ts("2026-12-15T10:00:00-03:00");
+  inv.push({id:"x1",local:"Galerías",tipo:"inicial",ts:ts("2026-12-01T10:00:00-03:00")});
+  ok(bloq()===true,"con el inicial del 1/12 y sin solicitud: cerrado");
+  ped.push({id:"p1",local:"Galerías",estado:"pendiente",tipo:"inicial",ts:NOW});
+  ok(bloq()===false,"con una solicitud de inicial pendiente: la cámara se vuelve a contar");
+  ped[0].estado="hecho"; sb._leerCrudo=lc; }
 console.log(f?"FALLAS "+f:"FALLAS 0"); process.exit(f?1:0);

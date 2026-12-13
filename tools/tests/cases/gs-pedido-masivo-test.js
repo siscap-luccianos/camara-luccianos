@@ -32,7 +32,7 @@ ok(!run(`pedirConteoMasivo([],"parcial",sup)`).ok, "lista vacía rechazada");
 // (1.110.0) solicitud de conteo INICIAL
 pedidos = [{ id: "1", local: "B", estado: "pendiente", tipo: "parcial" }]; audit = [];
 r = run(`pedirConteoMasivo(["A","B","C"],"inicial",sup)`);
-ok(r.ok && r.pedidos === 1 && pedidos.some((q) => q.local === "A" && q.tipo === "inicial"), "pide un inicial a A: " + JSON.stringify(r));
-ok(r.errores.some((e) => e.local === "B" && /parcial/.test(e.error)) && r.errores.some((e) => e.local === "C" && /ya tiene su conteo inicial/i.test(e.error)), "B ya tiene una solicitud parcial y C ya tiene su inicial del mes");
+ok(r.ok && r.pedidos === 2 && pedidos.some((q) => q.local === "A" && q.tipo === "inicial") && pedidos.some((q) => q.local === "C" && q.tipo === "inicial"), "pide un inicial a A y a C (1.136.0: aunque C ya tenga su inicial del mes, el nuevo lo reemplaza): " + JSON.stringify(r));
+ok(r.errores.length === 1 && r.errores.some((e) => e.local === "B" && /parcial/.test(e.error)), "B ya tiene una solicitud parcial");
 ok(run(`_pedidoPublico({id:"9",local:"A",ts:1,tipo:"inicial"})`).tipo === "inicial", "la solicitud pública conserva el tipo inicial");
 console.log("FALLAS " + f); process.exit(f ? 1 : 0);
