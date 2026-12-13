@@ -2031,7 +2031,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.254.0";
+const FRONTEND_VERSION = "1.255.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -2355,7 +2355,7 @@ function stockMapCamara(){ return stockMapHasta(Date.now(), true) }
  *  En Salida, Ingreso, Devolución, remito, Stock y el escáner siguen por unidad. */
 function esBaldeKg(s){ return !!(kgOn() && s && s.tipo==="b" && grupoProductoDe(s)==="baldes") } // (1.254.0) también con «Kilos solo en conteos»
 /** (1.254.0) Los baldes arrancan con la tarjeta «Kilos totales + Baldes» (pedido de Gabi); las vasquetas con las casillas de peso. */
-function modoKgDe(s,mapa){ const m=(mapa||{})[s.id]; return m || (s.tipo==="b"?"total":"pesar") }
+function modoKgDe(s,mapa){ const m=(mapa||{})[s.id]; if(m) return m; try{ if((ceEsc().items||[]).some(x=>String(x.id)===String(s.id))) return "pesar" }catch(e){} return "total" } // (1.255.0) vasquetas y baldes arrancan con la tarjeta «Kilos totales + cantidad» («Pesar de a una» queda como opción); si el sabor se escaneó, muestra cada peso
 function esBalde(id){ const s=S.saboresPorId[String(id)]; return !!(s && s.tipo==="b") }
 /** (1.252.0) Kilos activos para cargar: kilos reales (todo el día) o «Kilos solo en conteos» (Locales.kilos_conteo, piloto Oroño: el día a día va
  *  por vasqueta, sin pesar ni escáner; los kilos se cargan solo en los conteos y, como dato, en el Ingreso con remito). */
