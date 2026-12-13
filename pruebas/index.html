@@ -2031,7 +2031,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.252.0";
+const FRONTEND_VERSION = "1.253.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4691,16 +4691,16 @@ function ctlPedirUno(local){
 /** «¿Qué conteo solicitás?»: parcial de todo el local, parcial de un solo rubro o cierre del mes. apagados = {rubro: cuántos de los locales elegidos no lo llevan}. */
 function ctlElegirTipo(titulo, ok, conBase, total, apagados){
   // conBase = cuántos de los locales elegidos ya tienen su conteo inicial: el inicial se hace una sola vez, así que no se puede solicitar de nuevo.
-  conBase=conBase||0; total=total||1; apagados=apagados||{}; const todosConBase=conBase>=total;
+  conBase=conBase||0; total=total||1; apagados=apagados||{}; const todosConBase=false; // (1.253.0) un inicial nuevo se puede pedir aunque el mes ya tenga uno: reemplaza al anterior (que queda como historial)
   const ov=document.createElement("div"); ov.className="mantenerOv"; ov.setAttribute("role","dialog");
-  const NOTAS={inicial:"Inicial: el stock de arranque del local (cámara + local). Queda cerrado.",parcial:"Parcial: un control en el medio del mes. No cambia el stock.",rubro:"Solo cuenta lo que elijas. Los demás rubros no se tocan.",final:"Cierre del mes: deja el stock de la cámara igual a lo contado, queda bloqueado y pasa a ser el conteo inicial del mes que viene."};
+  const NOTAS={inicial:"Inicial: el stock de arranque del local (cámara + local). Si el mes ya tiene uno, este lo reemplaza y el anterior queda como historial.",parcial:"Parcial: un control en el medio del mes. No cambia el stock.",rubro:"Solo cuenta lo que elijas. Los demás rubros no se tocan.",final:"Cierre del mes: deja el stock de la cámara igual a lo contado, queda bloqueado y pasa a ser el conteo inicial del mes que viene."};
   let sel="parcial", rubro=[];
   const op=(t,l,n,extra)=>`<button type="button" class="ctlOp" data-tp="${t}" aria-pressed="${sel===t}"${t==="inicial"&&todosConBase?" disabled":""}><span class="ctlOpL">${l}</span><span><b>${n}</b>${extra||""}${t==="inicial"&&todosConBase?`<small style="display:block;color:var(--muted)">${total===1?"Ya tiene su conteo inicial":"Todos ya tienen su conteo inicial"}</small>`:""}</span></button>`;
   const pintar=()=>{
     const pillas=sel==="rubro"?`<div class="ctlRubros">${RUBROS_CONTEO.map(r=>{ const n=apagados[r]||0, off=n>=total; return `<button type="button" class="chip" data-tp-rubro="${r}" aria-pressed="${rubro.includes(r)}"${off?" disabled":""}>${esc(rubroNombreConteo(r))}${off?(total===1?" · no lo lleva":" · ninguno lo lleva"):""}</button>` }).join("")}</div>`:"";
     const nOm=Math.max(0,...rubro.map(r=>apagados[r]||0)), omiten=sel==="rubro"&&rubro.length&&nOm>0&&nOm<total?`<p class="note" style="margin:0 0 10px">Se omiten ${nOm} (no lo llevan).</p>`:"";
     const nota=sel==="rubro"?(rubro.length?`Se pide <b>cámara + local</b> de <b>${esc(rubroNombreConteo(rubro.join(",")))}</b>. El responsable no ve el resultado anterior. Podés marcar más de uno. El rubro solo se elige en el parcial.`:NOTAS.rubro+" Podés marcar más de uno."):esc(NOTAS[sel]);
-    const hayConBase=conBase>0&&!todosConBase?`<p class="note" style="margin:-6px 0 12px">${conBase} de ${total} ya tienen su conteo inicial: si pedís inicial, a esos no se les solicita.</p>`:"";
+    const hayConBase=sel==="inicial"&&conBase>0?`<p class="note" style="margin:-6px 0 12px">${conBase===total&&total===1?"Ya tiene":conBase+" de "+total+" ya tienen"} un conteo inicial este mes: el nuevo lo reemplaza.</p>`:"";
     ov.innerHTML=`<div class="mantenerBox"><h3 style="margin:0 0 8px">${esc(titulo)}</h3>
       <div class="ctlOps" style="margin-bottom:10px">${op("parcial","P","Conteo parcial",`<small style="display:block;color:var(--muted)">Todo el local</small>`)}${op("rubro","P","Parcial de un solo rubro")}${op("final","C","Conteo de cierre")}${op("inicial","I","Conteo inicial")}</div>
       ${pillas}${omiten}<p class="note" id="ctlTpNota" style="margin:0 0 12px">${nota}</p>${hayConBase}
