@@ -2031,7 +2031,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.253.0";
+const FRONTEND_VERSION = "1.254.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -2353,7 +2353,9 @@ function stockMapCamara(){ return stockMapHasta(Date.now(), true) }
 ============================================================ */
 /** (1.242.0) Con kilos reales, los BALDES (tipo «b») se cuentan en kilos igual que las vasquetas, SOLO en la carga de los conteos (Conteo cámara y Conteo local).
  *  En Salida, Ingreso, Devolución, remito, Stock y el escáner siguen por unidad. */
-function esBaldeKg(s){ return !!(S.kilosReales && s && s.tipo==="b" && grupoProductoDe(s)==="baldes") }
+function esBaldeKg(s){ return !!(kgOn() && s && s.tipo==="b" && grupoProductoDe(s)==="baldes") } // (1.254.0) también con «Kilos solo en conteos»
+/** (1.254.0) Los baldes arrancan con la tarjeta «Kilos totales + Baldes» (pedido de Gabi); las vasquetas con las casillas de peso. */
+function modoKgDe(s,mapa){ const m=(mapa||{})[s.id]; return m || (s.tipo==="b"?"total":"pesar") }
 function esBalde(id){ const s=S.saboresPorId[String(id)]; return !!(s && s.tipo==="b") }
 /** (1.252.0) Kilos activos para cargar: kilos reales (todo el día) o «Kilos solo en conteos» (Locales.kilos_conteo, piloto Oroño: el día a día va
  *  por vasqueta, sin pesar ni escáner; los kilos se cargan solo en los conteos y, como dato, en el Ingreso con remito). */
@@ -4310,16 +4312,16 @@ function ctlCuentaHTML(D,c,base){
  *  de cada sabor (kilos del conteo inicial + kilos de los remitos ÷ sus vasquetas). */
 function ctlVqHTML(D){
   if(!D.kilosSoloConteo || !D.difVq) return "";
-  const C=controlEstado(), v=D.difVq, n=x=>Math.round(x).toLocaleString("es-AR")+" vasq.";
+  const C=controlEstado(), v=D.difVq, n=x=>Math.round(x).toLocaleString("es-AR")+" u.";
   const prods=D.grupos.reduce((a,g)=>a.concat((g.productos||[]).filter(x=>x.vq)),[]);
   const conDif=prods.filter(x=>x.vq.dif!==0).sort((a,b)=>Math.abs(b.vq.dif)-Math.abs(a.vq.dif));
-  const lista=C.verMov&&C.verMov.vq?`<div class="ctlProds">${conDif.map(x=>`<div class="ctlCl"><span>${esc(x.nombre)} · debería ${x.vq.esp} · contó ${x.vq.cont} · prom. ${ctlKg(x.vq.prom)} kg</span><b>${x.vq.dif>0?"+":"−"}${Math.abs(x.vq.dif)} · ≈ ${x.vq.dif>0?"+":"−"}${ctlKg(Math.abs(x.vq.dif*x.vq.prom))} kg</b></div>`).join("")||`<div class="note">Todos los sabores cierran.</div>`}</div>`:"";
+  const lista=C.verMov&&C.verMov.vq?`<div class="ctlProds">${conDif.map(x=>`<div class="ctlCl"><span>${esc(x.nombre)} · debería ${x.vq.esp} · contó ${x.vq.cont} ${unidad(x.id,x.vq.cont)} · prom. ${ctlKg(x.vq.prom)} kg</span><b>${x.vq.dif>0?"+":"−"}${Math.abs(x.vq.dif)} · ≈ ${x.vq.dif>0?"+":"−"}${ctlKg(Math.abs(x.vq.dif*x.vq.prom))} kg</b></div>`).join("")||`<div class="note">Todos los sabores cierran.</div>`}</div>`:"";
   return `<div class="ctlCuentaVq" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
-    <div class="ctlCl"><span><b>Diferencia oficial · vasquetas de la cámara</b></span><b></b></div>
+    <div class="ctlCl"><span><b>Diferencia oficial · vasquetas y baldes de la cámara</b></span><b></b></div>
     <div class="ctlCl"><span>Debería haber</span><b>${n(v.esp)}</b></div>
     <div class="ctlCl"><span>Contó</span><b>${n(v.cont)}</b></div>
     <div class="ctlCl ${v.dif?"dif":""}"><span>Diferencia · ${conDif.length} ${conDif.length===1?"sabor":"sabores"} <button type="button" class="invLnk noPrint" data-ctl-mov="vq">${C.verMov&&C.verMov.vq?"ocultar":"ver"}</button></span><b>${v.dif?(v.dif>0?"+":"−")+n(Math.abs(v.dif)):"Sin diferencia"}</b></div>${lista}
-    <div class="mut" style="margin-top:6px">Este local usa «Kilos solo en conteos»: lo que sale va por vasqueta, así que los kilos de arriba son estimados con el peso promedio de cada sabor (kilos del conteo inicial + kilos de los remitos, dividido sus vasquetas).</div></div>`;
+    <div class="mut" style="margin-top:6px">Este local usa «Kilos solo en conteos»: lo que sale va por vasqueta, así que los kilos de arriba son estimados con el peso promedio de cada sabor (kilos del conteo inicial + kilos de los remitos, dividido sus vasquetas o baldes).</div></div>`;
 }
 /** Reconteos pintados (1.200.0): amarillo = corregido 1 vez, naranja = 2 o más veces, azul = lo corrigió supervisión. {sabor:{n,antes,sup}} */
 function ctlCorrDe(corr, ids){
@@ -6603,7 +6605,7 @@ function cwTotalHTML(s,pref,attrK,attrN,attrM,kg,n){
   return `<div class="cwTotalBox" style="grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;width:100%;margin-top:8px"><label style="display:flex;flex-direction:column;gap:3px;font-size:.72rem;font-weight:700;color:var(--muted)">Kilos totales<input type="text" inputmode="decimal" autocomplete="off" class="invW" style="width:110px" ${attrK}="${s.id}" value="${kg?esc(String(kg).replace(".",",")):""}" placeholder="kg" aria-label="Kilos totales de ${esc(s.nombre)}"></label><label style="display:flex;flex-direction:column;gap:3px;font-size:.72rem;font-weight:700;color:var(--muted)">${s.tipo==="b"?"Baldes":"Vasquetas"}<input type="text" inputmode="numeric" autocomplete="off" class="invW" style="width:90px" ${attrN}="${s.id}" value="${n||""}" placeholder="cant." aria-label="Cantidad de ${s.tipo==="b"?"baldes":"vasquetas"} de ${esc(s.nombre)}"></label><button type="button" style="${MODO_TOTAL_LNK}" ${attrM}="${s.id}|pesar">Pesar de a una</button><span data-prom="${s.id}" style="flex-basis:100%;font-size:.82rem;font-weight:700;color:var(--muted)">${promTxt(kg,n,s.id)}</span></div>`;
 }
 function cwPillsHTML(s){
-  if((S.cwModo||{})[s.id]==="total") return cwTotalHTML(s,"","data-cwtk","data-cwtn","data-cwmodo",cwSuma(s.id),cwCuenta(s.id));
+  if(modoKgDe(s,S.cwModo)==="total") return cwTotalHTML(s,"","data-cwtk","data-cwtn","data-cwmodo",cwSuma(s.id),cwCuenta(s.id));
   const w=cwPesos(s.id), n=Math.max(3,w.length);
   const pills=Array.from({length:n},(_,i)=>`<input type="text" inputmode="decimal" autocomplete="off" class="invW" data-cw="${s.id}|${i}" value="${w[i]!==undefined&&w[i]!==""?esc(String(w[i]).replace(".",",")):""}" placeholder="kg" aria-label="Peso ${s.tipo==="b"?"del balde":"de la vasqueta"} ${i+1} de ${esc(s.nombre)}">`).join("");
   return `<div class="cwPills invPillsW">${pills}<button type="button" class="p" data-cwmas="${s.id}" aria-label="Agregar otr${s.tipo==="b"?"o balde":"a vasqueta"}" title="Otr${s.tipo==="b"?"o balde":"a vasqueta"}">+</button></div><button type="button" style="${MODO_TOTAL_LNK}" data-cwmodo="${s.id}|total">Cargar total de kilos y cantidad</button>`;
@@ -6810,7 +6812,7 @@ function invContarHTML(){
       return `<div class="row invRow invWrow${t?"":" sin"}" data-inv-row="${s.id}">${plateHTML(s.id)}
       <div class="nm">${esc(s.nombre)}${metaCam}${I.pedidoId?ceTagHTML(s.id):""}</div>
       <div class="invStep invWs"><div class="invTotW"><small>Total</small><b data-inv-tot="${s.id}">${t?invFmtNum(s,v)+" kg":"–"}</b></div>${t?`<button type="button" class="r" data-inv-reset="${s.id}" aria-label="Deshacer lo cargado de ${esc(s.nombre)}" title="Deshacer">↺</button>`:""}</div>
-      ${(I.modoTotal||{})[s.id]==="total"?cwTotalHTML(s,"","data-invtk","data-invtn","data-invmodo",Math.round(w.reduce((a,x)=>a+(+x||0),0)*100)/100,w.filter(x=>x!==""&&+x>0).length):`<div class="invPillsW">${cajas}<button type="button" class="p" data-inv-wmas="${s.id}" aria-label="Agregar otra casilla" title="Otr${s.tipo==="b"?"o balde":"a vasqueta"}">+</button></div><button type="button" style="${MODO_TOTAL_LNK}" data-invmodo="${s.id}|total">Cargar total de kilos y cantidad</button>`}</div>`;
+      ${modoKgDe(s,I.modoTotal)==="total"?cwTotalHTML(s,"","data-invtk","data-invtn","data-invmodo",Math.round(w.reduce((a,x)=>a+(+x||0),0)*100)/100,w.filter(x=>x!==""&&+x>0).length):`<div class="invPillsW">${cajas}<button type="button" class="p" data-inv-wmas="${s.id}" aria-label="Agregar otra casilla" title="Otr${s.tipo==="b"?"o balde":"a vasqueta"}">+</button></div><button type="button" style="${MODO_TOTAL_LNK}" data-invmodo="${s.id}|total">Cargar total de kilos y cantidad</button>`}</div>`;
     }
     return `<div class="row invRow${t?"":" sin"}" data-inv-row="${s.id}">${plateHTML(s.id)}
       <div class="nm">${esc(s.nombre)}${metaCam}</div>
