@@ -5,6 +5,7 @@ const locales=[{nombre:"Oroño Santa Fe",grupo:"Franquicias",pais:"Argentina",so
 db.regs.push({id:"800",tipo:"conteo",subtipo:"",local:"Local prueba",empleadoId:"1",empleado:"Gabi Busquets",items:{"4":20,"5":3,"20":6},kilos:{"4":80.4,"5":12.6,"20":24},total:0,ts:db.stock["Local prueba"].ts});
 const sabores=[
  {id:"5",nombre:"Cheesecake al pistacchio",tipo:"v",familia:"vasquetas",categoria:"Cremas",minimo:6,orden:5,peso:3.09,cantidad_maestra:0},
+ {id:"108",nombre:"Choco torta",tipo:"b",familia:"vasquetas",categoria:"Baldes",minimo:2,orden:108,peso:6,cantidad_maestra:0},
  {id:"4",codigo_fabrica:"0004",plu:"11",nombre:"Banana Split",tipo:"v",familia:"vasquetas",categoria:"Cremas",minimo:6,orden:4,peso:3.89,cantidad_maestra:0},
  {id:"20",codigo_fabrica:"0020",plu:"6",nombre:"Frutilla",tipo:"v",familia:"vasquetas",categoria:"Frutales",minimo:6,orden:20,peso:3.64,cantidad_maestra:0},
  {id:"107",nombre:"Granella de Pistacchio",tipo:"k",familia:"vasquetas",categoria:"Cremas",minimo:6,orden:107,peso:0,cantidad_maestra:0},

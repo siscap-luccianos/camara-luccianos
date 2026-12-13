@@ -49,6 +49,8 @@ const { chromium } = require("playwright");
   // ---- 3) Conteo cámara con baldes: casillas de peso y «cargar total»
   await page.click("#tabs [data-t='stock']"); await page.waitForTimeout(300);
   await page.evaluate(() => { iniciarConteo(false, "todo"); S.filtroFamilia = "baldes"; S.filtroCategoria = "todas"; renderApp() }); await page.waitForTimeout(300);
+  ok(!!(await page.$('[data-cwtk="108"]')), "(1.254.0) el balde arranca con «Kilos totales + Baldes»");
+  await page.click('[data-cwmodo="108|pesar"]'); await page.waitForSelector('[data-cw="108|0"]');
   ok((await page.$$('[data-cw^="108|"]')).length === 3, "Conteo cámara: el balde tiene 3 casillas de peso como la vasqueta");
   ok(!!(await page.$('[data-cwmodo="108|total"]')), "y el vínculo «Cargar total de kilos y cantidad»");
   ok(/balde/i.test(await page.$eval('[data-cw="108|0"]', e => e.getAttribute("aria-label"))), "las casillas dicen «balde» en su etiqueta");
@@ -93,6 +95,8 @@ const { chromium } = require("playwright");
   await page.evaluate(() => { S.cart.ingreso = {}; S.tab = "stock"; S.filtroFamilia = "vasquetas"; renderApp() }); await page.waitForTimeout(300);
   await page.evaluate(() => { invIniciar() }); await page.waitForTimeout(300);
   await page.evaluate(() => { S.filtroFamilia = "baldes"; S.filtroCategoria = "todas"; renderApp() }); await page.waitForTimeout(250);
+  ok(!!(await page.$('[data-invtk="108"]')), "(1.254.0) Conteo local: el balde arranca con «Kilos totales + Baldes»");
+  await page.click('[data-invmodo="108|pesar"]'); await page.waitForSelector('[data-inv-w="108:0"]');
   ok((await page.$$('[data-inv-w^="108:"]')).length === 3, "Conteo local: el balde tiene casillas de peso");
   await page.fill('[data-inv-w="108:0"]', "5,5"); await page.fill('[data-inv-w="108:1"]', "6");
   ok((await page.innerText('[data-inv-tot="108"]')).includes("11,5"), "el total del balde se suma solo: " + await page.innerText('[data-inv-tot="108"]'));

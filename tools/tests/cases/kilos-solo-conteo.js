@@ -50,6 +50,13 @@ const { chromium } = require("playwright");
   ok((await page.$$(fila + " input[data-cw]")).length >= 3, "el Conteo cámara pide el peso de cada vasqueta");
   await page.fill(fila + ' [data-cw="4|0"]', "4,1"); await page.fill(fila + ' [data-cw="4|1"]', "3,9"); await page.waitForTimeout(300);
   ok(await page.evaluate(() => S.conteo["4"] === 2 && S.kilosConteo["4"] === "8"), "2 vasquetas con 8 kg");
+  // (1.254.0) BALDES: arrancan con la tarjeta «Kilos totales + Baldes»
+  ok(await page.evaluate(() => esKgConteo("108")), "los baldes se cuentan en kilos");
+  await page.evaluate(() => { S.filtroFamilia = "baldes"; renderApp() }); await page.waitForTimeout(400);
+  ok(!!(await page.$('[data-cwtk="108"]')) && !!(await page.$('[data-cwtn="108"]')), "el balde muestra primero «Kilos totales» y «Baldes»");
+  await page.fill('[data-cwtk="108"]', "12,5"); await page.fill('[data-cwtn="108"]', "2"); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => S.conteo["108"] === 2 && kilosNum(S.kilosConteo["108"]) === 12.5), "2 baldes con 12,5 kg: " + await page.evaluate(() => JSON.stringify([S.conteo["108"], S.kilosConteo["108"]])));
+  ok(/6,25 kg por balde/.test(await page.$eval('[data-prom="108"]', e => e.textContent)), "muestra el promedio por balde");
   console.log("errores:", err.length ? err : "ninguno"); await b.close();
   console.log(fallas || err.length ? "FALLAS " + (fallas + err.length) : "FALLAS 0"); process.exit(fallas || err.length ? 1 : 0);
 })();

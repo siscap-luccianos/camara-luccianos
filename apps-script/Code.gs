@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.136.0";
+const BACKEND_VERSION = "1.137.0";
 
 function doPost(e) {
   let resultado;
@@ -1614,7 +1614,7 @@ function registrar(clienteId, tipo, local, items, remito, empleado, fotoRemito, 
     const total = _totalItems(items2);
     const kilos2 = {};
     Object.keys(kilos || {}).forEach((id) => { const k = Number(kilos[id]) || 0; if (k > 0) kilos2[id] = k; });
-    if (tipo === "ingreso") { const impK = _kgVasqImposible(subtipo, items2, kilos2, _tagKR(_leerCrudo("Sabores"), !!(filaLocalKilos && _esVerdadero(filaLocalKilos.kilos_reales) === true))); if (impK) return { ok: false, error: impK }; }
+    if (tipo === "ingreso") { const impK = _kgVasqImposible(subtipo, items2, kilos2, _tagKR(_leerCrudo("Sabores"), _kgLocal(filaLocalKilos))); if (impK) return { ok: false, error: impK }; }
     const ts = tsVenta || tsLibre || Date.now();
     if (tsVenta) {
       // Un conteo posterior ya incluye esa venta: cargarla de nuevo descontaría dos veces.
@@ -2440,6 +2440,10 @@ function _esVasquetaSab(sab) { return String(sab.tipo || "v") === "v" && String(
 /** Marca los baldes de la lista con _kr cuando el local tiene kilos reales: así se manejan en kilos como las vasquetas (copias, no toca las filas originales). */
 function _tagKR(lista, kr) { return kr ? lista.map((s) => String(s.tipo || "") === "b" ? Object.assign({}, s, { _kr: true }) : s) : lista; }
 /** Balde de un local con kilos reales (tiene que venir marcado con _tagKR). */
+/** (1.137.0) Kilos en los conteos: con kilos reales o con «Kilos solo en conteos» (los baldes van en kilos como las vasquetas). */
+function _kgLocal(fila) { return !!fila && (_esVerdadero(fila.kilos_reales) === true || _kilosSoloConteo(fila)); }
+/** (1.137.0) «Kilos solo en conteos»: vasquetas y baldes llevan peso promedio y diferencia en unidades. */
+function _esVqOBalde(sab) { return !!sab && (_esVasquetaSab(sab) || String(sab.tipo || "") === "b"); }
 function _esBaldeKg(sab) { return String(sab.tipo || "") === "b" && sab._kr === true; }
 /** ¿Se controla en kilos por unidad? vasqueta, o balde con kilos reales. */
 function _esKgSab(sab) { return _esVasquetaSab(sab) || _esBaldeKg(sab); }
@@ -2575,14 +2579,14 @@ function conteo(clienteId, local, items, empleado, vencimientos, kilos, pesos, e
     const kilosConteo = {};
     Object.keys(kilos || {}).forEach((id) => { const k = Number(kilos[id]) || 0; if (k > 0 && items2[id] !== undefined) kilosConteo[id] = Math.round(k * 100) / 100; });
     if (filaLocalConteo && (_esVerdadero(filaLocalConteo.kilos_reales) === true || _kilosSoloConteo(filaLocalConteo))) {
-      const conBaldes = _esVerdadero(filaLocalConteo.kilos_reales) === true;
+      const conBaldes = true; // (1.137.0) también con «Kilos solo en conteos»
       const faltan = catalogoConteo.filter((sab) => (_esVasquetaSab(sab) || (conBaldes && String(sab.tipo || "") === "b")) && (items2[String(sab.id)] || 0) > 0 && !kilosConteo[String(sab.id)] && !conservadosConteo[String(sab.id)]).map((sab) => sab.nombre);
       if (faltan.length) return { ok: false, error: "Faltan los kilos totales de: " + faltan.join(", ") + "." };
     }
     const total = _totalItems(items2);
     const ts = Date.now();
     const pesosConteo = _normalizarPesosConteo(pesos, items2);
-    const imposible = _conteoImposible(items2, kilosConteo, pesosConteo, _tagKR(catalogoConteo, !!(filaLocalConteo && _esVerdadero(filaLocalConteo.kilos_reales) === true)));
+    const imposible = _conteoImposible(items2, kilosConteo, pesosConteo, _tagKR(catalogoConteo, _kgLocal(filaLocalConteo)));
     if (imposible) return { ok: false, error: imposible };
 
     _escribirCrudo("Registros", {
@@ -2651,15 +2655,15 @@ function conteoParcial(clienteId, local, rubro, items, empleado, kilos, kilosDel
   if (malos) return { ok: false, error: "Las cantidades tienen que ser números enteros, 0 o más." };
   if (!Object.keys(contados).length) return { ok: false, error: "No hay nada para guardar en ese rubro." };
   const kilosReales = !!filaLocal && _esVerdadero(filaLocal.kilos_reales) === true;
-  const imposibleP = _conteoImposible(contados, kilos, _normalizarPesosConteo(pesos, contados), _tagKR(Object.keys(deRubro).map((k) => deRubro[k]), kilosReales));
+  const imposibleP = _conteoImposible(contados, kilos, _normalizarPesosConteo(pesos, contados), _tagKR(Object.keys(deRubro).map((k) => deRubro[k]), _kgLocal(filaLocal)));
   if (imposibleP) return { ok: false, error: imposibleP };
   const esKg = (sab) => _esVasquetaSab(sab) || (kilosReales && String(sab.tipo || "") === "b");
   const kilosDeltaOk = {};
   const soloConteoK = _kilosSoloConteo(filaLocal);
   if (soloConteoK) { // (1.135.0) Kilos solo en conteos: se guardan los kilos contados (absolutos, como registro) de las vasquetas contadas
-    const faltanK = Object.keys(contados).filter((id) => _esVasquetaSab(deRubro[id]) && contados[id] > 0 && !(Number((kilos || {})[id]) > 0)).map((id) => deRubro[id].nombre);
+    const faltanK = Object.keys(contados).filter((id) => _esVqOBalde(deRubro[id]) && contados[id] > 0 && !(Number((kilos || {})[id]) > 0)).map((id) => deRubro[id].nombre);
     if (faltanK.length) return { ok: false, error: "Faltan los kilos totales de: " + faltanK.join(", ") + "." };
-    Object.keys(contados).forEach((id) => { const k = Math.round((Number((kilos || {})[id]) || 0) * 100) / 100; if (_esVasquetaSab(deRubro[id]) && contados[id] > 0 && k > 0) kilosDeltaOk[id] = k; });
+    Object.keys(contados).forEach((id) => { const k = Math.round((Number((kilos || {})[id]) || 0) * 100) / 100; if (_esVqOBalde(deRubro[id]) && contados[id] > 0 && k > 0) kilosDeltaOk[id] = k; });
   }
   if (kilosReales) {
     const faltan = Object.keys(contados).filter((id) => esKg(deRubro[id]) && contados[id] > 0 && !(Number((kilos || {})[id]) > 0)).map((id) => deRubro[id].nombre);
@@ -2866,7 +2870,7 @@ function _guardarInventarioInterno(clienteId, local, items, camaraKg, empleado, 
   if (!filaLocal) return { ok: false, error: "No se encontró ese local." };
   const pais = _paisDeLocal(filaLocal);
   const catalogo = {};
-  _tagKR(_leerCrudo("Sabores"), _esVerdadero(filaLocal.kilos_reales) === true).forEach((s) => { if (_saborEnPais(s, pais)) catalogo[String(s.id)] = s; });
+  _tagKR(_leerCrudo("Sabores"), _kgLocal(filaLocal)).forEach((s) => { if (_saborEnPais(s, pais)) catalogo[String(s.id)] = s; });
   const errRubroInv = _errorRubroItems(local, items); // (1.111.0)
   if (errRubroInv) return { ok: false, error: errRubroInv };
   const contados = {};
@@ -2977,7 +2981,7 @@ function corregirInventario(local, inventarioId, saborId, valor, motivo, emplead
   const filaLocal = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
   const pais = _paisDeLocal(filaLocal);
   const catalogo = {};
-  _tagKR(_leerCrudo("Sabores"), !!filaLocal && _esVerdadero(filaLocal.kilos_reales) === true).forEach((s) => { if (_saborEnPais(s, pais)) catalogo[String(s.id)] = s; });
+  _tagKR(_leerCrudo("Sabores"), _kgLocal(filaLocal)).forEach((s) => { if (_saborEnPais(s, pais)) catalogo[String(s.id)] = s; });
   const sab = catalogo[String(saborId)];
   if (!sab) return { ok: false, error: "No se encontró ese producto." };
   const nuevo = _invNormalizar(sab, valor);
@@ -3031,7 +3035,7 @@ function corregirInventarioLote(local, inventarioId, valores, motivo, cerrar, em
   const pais = _paisDeLocal(filaLocal);
   const sabs = _leerCrudo("Sabores"), excl = filaLocal ? _excluidosDelLocal(filaLocal, sabs) : [];
   const catalogo = {};
-  _tagKR(sabs, !!filaLocal && _esVerdadero(filaLocal.kilos_reales) === true).forEach((s) => { if (_saborEnPais(s, pais) && excl.indexOf(String(s.id)) === -1) catalogo[String(s.id)] = s; });
+  _tagKR(sabs, _kgLocal(filaLocal)).forEach((s) => { if (_saborEnPais(s, pais) && excl.indexOf(String(s.id)) === -1) catalogo[String(s.id)] = s; });
   const nuevos = {}, malos = [], imposibles = [];
   Object.keys(valores).forEach((id) => {
     const sab = catalogo[String(id)];
@@ -3721,7 +3725,7 @@ function _pesoPromedioConteo(inicial, tsHasta, local, catalogo, regs) {
   const kg = {}, vq = {};
   const cam = _jsonObj(inicial.camara, {});
   Object.keys(cam).forEach((id) => {
-    const sab = catalogo[id]; if (!sab || !_esVasquetaSab(sab)) return;
+    const sab = catalogo[id]; if (!sab || !_esVqOBalde(sab)) return;
     const u = Number((cam[id] || {}).u) || 0, k = Number((cam[id] || {}).k) || 0;
     if (u > 0 && k > 0) { kg[id] = (kg[id] || 0) + k; vq[id] = (vq[id] || 0) + u; }
   });
@@ -3732,7 +3736,7 @@ function _pesoPromedioConteo(inicial, tsHasta, local, catalogo, regs) {
     if (ts <= t0 || ts > tsHasta) return;
     const items = _jsonObj(r.items, {}), kilos = _jsonObj(r.kilos, {});
     Object.keys(items).forEach((id) => {
-      const sab = catalogo[id]; if (!sab || !_esVasquetaSab(sab)) return;
+      const sab = catalogo[id]; if (!sab || !_esVqOBalde(sab)) return;
       const n = Math.abs(Number(items[id]) || 0), k = Math.abs(Number(kilos[id]) || 0);
       if (n > 0 && k > 0) { kg[id] = (kg[id] || 0) + k; vq[id] = (vq[id] || 0) + n; }
     });
@@ -3747,7 +3751,7 @@ function _pesoPromedioConteo(inicial, tsHasta, local, catalogo, regs) {
 function _vasqCamaraEsperada(base, tsHasta, local, catalogo, regs) {
   const out = {};
   const cam = _jsonObj(base.camara, {});
-  Object.keys(cam).forEach((id) => { const sab = catalogo[id]; if (sab && _esVasquetaSab(sab)) out[id] = Number((cam[id] || {}).u) || 0; });
+  Object.keys(cam).forEach((id) => { const sab = catalogo[id]; if (_esVqOBalde(sab)) out[id] = Number((cam[id] || {}).u) || 0; });
   const t0 = Number(base.ts) || 0;
   (regs || _leerCrudo("Registros")).forEach((r) => {
     if (String(r.local).trim() !== String(local).trim() || r.anulado_ts) return;
@@ -3758,7 +3762,7 @@ function _vasqCamaraEsperada(base, tsHasta, local, catalogo, regs) {
     const signo = (r.tipo === "ingreso" || r.tipo === "cambio") ? 1 : r.tipo === "salida" ? -1 : 0;
     if (!signo) return;
     const items = _jsonObj(r.items, {});
-    Object.keys(items).forEach((id) => { const sab = catalogo[id]; if (!sab || !_esVasquetaSab(sab)) return; out[id] = (out[id] || 0) + (r.tipo === "cambio" ? 1 : signo) * (Number(items[id]) || 0); });
+    Object.keys(items).forEach((id) => { const sab = catalogo[id]; if (!sab || !_esVqOBalde(sab)) return; out[id] = (out[id] || 0) + (r.tipo === "cambio" ? 1 : signo) * (Number(items[id]) || 0); });
   });
   return out;
 }
@@ -3899,7 +3903,7 @@ function controlDetalle(local, inventarioId, empleado) {
     gr.productos.push({ id: id, nombre: sab.nombre, kg: esKg, cam: Math.round(cam * 100) / 100, loc: Math.round(loc * 100) / 100, tot: Math.round((cam + loc) * 100) / 100, esperado: e, dif: d,
       ini: t ? t.ini : null, ing: t ? t.ing : null, sal: t ? t.sal : null, merma: t ? t.merma : null, locIni: t ? t.locIni : null,
       difCam: cmpCam && cmpCam[id] ? cmpCam[id].dif : null,
-      vq: vqEsp && _esVasquetaSab(sab) ? { esp: vqEsp[id] || 0, cont: Number((camara[id] || {}).u) || 0, dif: (Number((camara[id] || {}).u) || 0) - (vqEsp[id] || 0), prom: promK[id] || (Number(sab.peso) || 0) } : null });
+      vq: vqEsp && _esVqOBalde(sab) ? { esp: vqEsp[id] || 0, cont: Number((camara[id] || {}).u) || 0, dif: (Number((camara[id] || {}).u) || 0) - (vqEsp[id] || 0), prom: promK[id] || (Number(sab.peso) || 0) } : null });
   });
   const lista = Object.keys(grupos).map((g) => {
     const x = grupos[g];

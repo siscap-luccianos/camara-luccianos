@@ -28,7 +28,9 @@ r=run(`registrar("i1","ingreso","Oroño",{"4":4},"R1",emp,"","",undefined,{},{},
 r=run(`registrar("i2","ingreso","Oroño",{"4":4},"R2",emp,"","",undefined,{"4":15.2},{},{})`); ok(r.ok && JSON.parse(escritos[escritos.length-1].kilos)["4"]===15.2,"ingreso con kilos del remito los guarda");
 // conteo completo: pide kilos de vasquetas, no de baldes
 r=run(`conteo("k1","Oroño",{"4":3},emp,{},{})`); ok(!r.ok&&/Faltan los kilos totales de: Chocolate/.test(r.error),"conteo sin kilos de vasquetas se rechaza: "+(r.error||""));
-r=run(`conteo("k2","Oroño",{"4":3,"108":2},emp,{},{"4":12.3})`); ok(r.ok,"conteo con kilos de vasquetas pasa y los baldes siguen por unidad: "+JSON.stringify(r));
+r=run(`conteo("k2","Oroño",{"4":3,"108":2},emp,{},{"4":12.3})`); ok(!r.ok&&/Choco torta/.test(r.error||""),"(1.137.0) los baldes también piden kilos: "+(r.error||""));
+r=run(`conteo("k3","Oroño",{"4":3,"108":2},emp,{},{"4":12.3,"108":11})`); ok(r.ok && JSON.parse(escritos[escritos.length-1].kilos)["108"]===11,"conteo con kilos de vasquetas y baldes pasa: "+JSON.stringify(r));
+r=run(`conteo("k4","Oroño",{"108":1},emp,{},{"108":20})`); ok(!r.ok,"un balde de 20 kg es imposible");
 // conteo parcial: guarda los kilos contados como registro
 sb._stockActualLocal=()=>({"4":5});
 r=run(`conteoParcial("p1","Oroño","vasquetas",{"4":5},emp,{})`); ok(!r.ok&&/Faltan los kilos totales/.test(r.error||""),"conteo parcial sin kilos se rechaza");
@@ -48,4 +50,9 @@ ok(esp.sal===24,"las 6 vasquetas que salieron se estiman en 24 kg: "+esp.sal);
 ok(esp.ing===38+16,"el ingreso sin kilos se estima con el promedio (4×4=16) y el del remito usa sus 38 kg: "+esp.ing);
 const vq=run(`_vasqCamaraEsperada(__ini, 1000, "Oroño", __cat, null)`);
 ok(vq["4"]===20+10+4-6,"vasquetas que debería haber en la cámara = 20+10+4−6 = 28: "+vq["4"]);
+// baldes: mismo promedio y diferencia en unidades
+sb.__ini2={ts:100,camara:JSON.stringify({"108":{u:2,k:12}}),items:"{}"};
+regs=[{local:"Oroño",tipo:"ingreso",ts:200,items:JSON.stringify({"108":2}),kilos:JSON.stringify({"108":14})},{local:"Oroño",tipo:"salida",ts:300,items:JSON.stringify({"108":1})}];
+ok(run(`_pesoPromedioConteo(__ini2, 1000, "Oroño", __cat, null)`)["108"]===6.5,"peso promedio del balde = (12+14)÷(2+2) = 6,5");
+ok(run(`_vasqCamaraEsperada(__ini2, 1000, "Oroño", __cat, null)`)["108"]===3,"baldes que debería haber = 2+2−1 = 3");
 console.log(f?"FALLAS "+f:"FALLAS 0"); process.exit(f?1:0);
