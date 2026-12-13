@@ -28,6 +28,8 @@ const { chromium } = require("playwright");
   ok(rubros.some(x => /^Vasquetas/.test(x)) && rubros.includes("Icepops") && rubros.includes("Chocolatería"), "rubros: " + rubros.join(", "));
 
   // 2) vasquetas: una casilla por vasqueta que se pesa y el total se suma solo
+  ok(!!(await page.$('[data-invtk="4"]')), "(1.255.0) la vasqueta arranca con la tarjeta «Kilos totales + cantidad»");
+  await page.evaluate(() => { S.inv.modoTotal = S.inv.modoTotal || {}; Object.keys(S.saboresPorId).forEach(id => { S.inv.modoTotal[id] = "pesar" }); renderApp() }); await page.waitForSelector('[data-inv-w="4:0"]'); // el resto de la prueba usa las casillas
   const casillas = await page.$$eval('[data-inv-w^="4:"]', e => e.length);
   ok(casillas === 3, "Banana Split: 3 casillas para pesar vasquetas: " + casillas);
   ok(!(await page.$('[data-inv-inc="4"]')) && !(await page.$('[data-inv-dec="4"]')), "las vasquetas ya no usan − y +");
@@ -42,6 +44,7 @@ const { chromium } = require("playwright");
   ok((await page.innerText('[data-inv-tot="4"]')).includes("2"), "borrar una casilla resta del total");
   await page.fill('[data-inv-w="4:0"]', "1"); await page.fill('[data-inv-w="4:2"]', ""); await page.fill('[data-inv-w="4:3"]', "");
   ok((await page.innerText('[data-inv-tot="4"]')).includes("1"), "queda en 1 kg para seguir con el resto de la prueba");
+  if (await page.$('[data-invmodo="20|pesar"]')) { await page.click('[data-invmodo="20|pesar"]'); await page.waitForSelector('[data-inv-w="20:0"]') }
   const w20 = await page.$('[data-inv-w="20:0"]');
   if (w20) { await page.fill('[data-inv-w="20:0"]', "2,25"); }
   ok((await page.inputValue('[data-inv-w="20:0"]')) === "2,25", "se puede escribir con coma y 2 decimales");
@@ -72,6 +75,8 @@ const { chromium } = require("playwright");
   ok(/Retomaste/.test(await page.innerText("main")), "retoma lo que había cargado");
   ok(await page.$eval('[data-familia="chocolateria"]', e => e.getAttribute("aria-selected")) === "true", "vuelve al rubro donde estaba");
   await page.click('[data-familia="vasquetas"]'); await page.waitForTimeout(150);
+  ok(/1 kg|1,0|Kilos/.test(await page.innerText('[data-inv-row="4"]')), "al retomar, la tarjeta de total muestra lo cargado");
+  await page.evaluate(() => { S.inv.modoTotal = S.inv.modoTotal || {}; ["4","20"].forEach(id => { S.inv.modoTotal[id] = "pesar" }); renderApp() }); await page.waitForTimeout(150);
   ok((await page.inputValue('[data-inv-w="4:0"]')) === "1" && (await page.inputValue('[data-inv-w="20:0"]')) === "2,25", "los pesos cargados siguen ahí");
 
   // 4) resultado: cámara + local = total, con valor

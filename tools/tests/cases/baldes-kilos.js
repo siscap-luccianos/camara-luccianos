@@ -70,7 +70,7 @@ const { chromium } = require("playwright");
   await page.fill('[data-cwtk="108"]', "26"); await page.waitForTimeout(100);
   // la vasqueta sigue igual
   await page.evaluate(() => { S.filtroFamilia = "vasquetas"; renderApp() }); await page.waitForTimeout(200);
-  ok(!!(await page.$('[data-cwmodo="4|total"]')) && /Vasquetas/.test(await page.evaluate(() => { S.cwModo = S.cwModo || {}; S.cwModo["4"] = "total"; renderApp(); return document.querySelector('.cwTotalBox').innerText })), "las vasquetas siguen con su «Vasquetas»");
+  ok(!!(await page.$('[data-cwtk="4"]')) && /Vasquetas/.test(await page.evaluate(() => { S.cwModo = S.cwModo || {}; S.cwModo["4"] = "total"; renderApp(); return document.querySelector('.cwTotalBox').innerText })), "las vasquetas siguen con su «Vasquetas»");
   await page.evaluate(() => { S.cwModo["4"] = "pesar"; });
 
   // ---- 4) el guardado manda kilos de baldes (mismo camino que las vasquetas)

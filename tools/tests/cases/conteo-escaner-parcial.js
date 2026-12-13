@@ -28,6 +28,7 @@ const { chromium } = require("playwright");
   ok(await page.evaluate(() => invCamaraLive()["4"].u === 2 && Math.abs(invCamaraLive()["4"].k - 7.78) < 0.01), "la cámara contada queda con 2 vasquetas y 7,78 kg");
   ok(/Escaneado: 1 caja/.test(await page.innerText("#main")), "la fila muestra «Escaneado: 1 caja»");
   // a mano saca la marca
+  if (await page.$('[data-invmodo="4|pesar"]')) { await page.click('[data-invmodo="4|pesar"]'); await page.waitForSelector('[data-inv-w="4:0"]') } // (1.255.0) arranca con la tarjeta de total
   await page.fill('[data-inv-w="4:0"]', "3,9"); await page.waitForTimeout(150);
   ok(!/Escaneado: 1 caja/.test(await page.innerText("#main")), "escribir a mano saca la marca de escaneado");
   // paso 2: local, con su propio escaneo

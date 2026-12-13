@@ -17,6 +17,8 @@ const { chromium } = require("playwright");
   if (await page.$("[data-ce-empezar]") || await page.waitForSelector("[data-ce-empezar]", { timeout: 1500 }).catch(() => null)) await page.click("[data-ce-empezar]");
   await page.waitForTimeout(500);
   ok(await page.evaluate(() => S.kilosReales === true), "el local usa kilos reales");
+  ok(!!(await page.$('[data-cwtk="4"]')), "la vasqueta arranca con la tarjeta «Kilos totales + cantidad»");
+  await page.click('[data-cwmodo="4|pesar"]'); await page.waitForTimeout(200);
   const fila = '[data-cestado]:has([data-cw^="4|"])';
   ok((await page.$$(fila + " input[data-cw]")).length === 3, "cada vasqueta tiene 3 casillas de peso para empezar");
   ok(!!(await page.$(fila + " [data-cwtot]")), "y un total");

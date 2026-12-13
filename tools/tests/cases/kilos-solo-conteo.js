@@ -46,6 +46,8 @@ const { chromium } = require("playwright");
   await page.evaluate(() => iniciarConteo(false, "todo")); // la tarjeta depende del mes; se abre directo el conteo de la cámara
   if (await page.waitForSelector("[data-ce-empezar]", { timeout: 1200 }).catch(() => null)) await page.click("[data-ce-empezar]");
   await page.waitForTimeout(500);
+  ok(!!(await page.$('[data-cwtk="4"]')), "la vasqueta arranca con la tarjeta «Kilos totales + cantidad»");
+  await page.click('[data-cwmodo="4|pesar"]'); await page.waitForTimeout(200);
   const fila = '[data-cestado]:has([data-cw^="4|"])';
   ok((await page.$$(fila + " input[data-cw]")).length >= 3, "el Conteo cámara pide el peso de cada vasqueta");
   await page.fill(fila + ' [data-cw="4|0"]', "4,1"); await page.fill(fila + ' [data-cw="4|1"]', "3,9"); await page.waitForTimeout(300);

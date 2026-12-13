@@ -19,8 +19,7 @@ const { chromium } = require("playwright");
   const d = await page.evaluate(() => distribuirKg(40, 12));
   ok(d.length === 12 && Math.abs(d.reduce((a, x) => a + x, 0) - 40) < 0.001, "distribuirKg(40,12) suma 40 con 12 pesos: " + d.join(","));
   if (kr) {
-    ok(!!(await page.$('[data-cwmodo="4|total"]')), "Banana Split ofrece «Cargar total de kilos y cantidad»");
-    await page.click('[data-cwmodo="4|total"]'); await page.waitForSelector('[data-cwtk="4"]');
+    ok(!!(await page.$('[data-cwtk="4"]')), "Banana Split arranca con «Kilos totales + cantidad»");
     await page.fill('[data-cwtk="4"]', "46,5"); await page.fill('[data-cwtn="4"]', "12"); await page.waitForTimeout(150);
     const r = await page.evaluate(() => ({ c: S.conteo["4"], k: S.kilosConteo["4"], w: (S.conteoPesos["4"] || []).length }));
     ok(r.c === 12 && r.k === "46,5" && r.w === 12, "12 vasquetas y 46,5 kg: " + JSON.stringify(r));

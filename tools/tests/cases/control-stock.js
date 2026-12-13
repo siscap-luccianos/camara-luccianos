@@ -101,9 +101,12 @@ const { chromium } = require("playwright");
   // conteo parcial a ciegas: cámara -> local -> guardar
   ok(!/Cámara:/.test(await page.innerText("#main")), "no muestra lo que dice el sistema (a ciegas)");
   ok(/Conteo de cierre · Cámara/.test(await page.innerText("#main")) && /Paso 1 de 2/.test(await page.innerText("#main")), "paso 1: cámara, arranca vacía");
+  if (await page.$('[data-invmodo="4|pesar"]')) { await page.click('[data-invmodo="4|pesar"]'); await page.waitForSelector('[data-inv-w="4:0"]') } // (1.255.0) arranca con la tarjeta de total
   await page.fill('[data-inv-w="4:0"]', "3,5"); await page.fill('[data-inv-w="4:1"]', "4"); await page.waitForTimeout(150);
   await page.click("#invFaseLocal"); await page.waitForTimeout(300);
+  if (await page.$('[data-invmodo="4|pesar"]')) { await page.click('[data-invmodo="4|pesar"]'); await page.waitForSelector('[data-inv-w="4:0"]') } // (1.255.0) arranca con la tarjeta de total
   ok(/Conteo de cierre · Local/.test(await page.innerText("#main")) && (await page.inputValue('[data-inv-w="4:0"]')) === "", "paso 2: local, también vacío");
+  if (await page.$('[data-invmodo="4|pesar"]')) { await page.click('[data-invmodo="4|pesar"]'); await page.waitForSelector('[data-inv-w="4:0"]') } // (1.255.0) arranca con la tarjeta de total
   await page.fill('[data-inv-w="4:0"]', "1"); await page.waitForTimeout(150);
   await page.evaluate(() => { window.__envio = null; const orig = api; api = async (a, b) => { if (a === "guardarInventario") { window.__envio = b; return { ok: true, inventario: { id: "99", ts: Date.now(), fecha: "2026-12-05", local: "Local prueba", empleado: "x", items: b.items, camara: b.camaraContada, aprox: false, cambios: [], tipo: "parcial" } } } return orig(a, b) }; });
   await page.click("#invResBtn"); await page.waitForTimeout(300);
