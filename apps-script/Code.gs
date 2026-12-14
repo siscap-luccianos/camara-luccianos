@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.140.0";
+const BACKEND_VERSION = "1.141.0";
 
 function doPost(e) {
   let resultado;
@@ -5486,13 +5486,18 @@ function trasladosLista(local, empleado) {
   const out = { ok: true, traslados: lista };
   const lugares = _localesDe(empleado);
   if (lugares.length > 1) {
-    const tipoDe = {};
-    _leerCrudo("Sabores").forEach((s) => { tipoDe[String(s.id)] = String(s.tipo || ""); });
+    const tipoDe = {}, rubroDe = {};
+    _leerCrudo("Sabores").forEach((s) => { tipoDe[String(s.id)] = String(s.tipo || ""); rubroDe[String(s.id)] = _rubroDeSabor(s); });
     out.resumen = lugares.map((lg) => {
       const stock = _stockActualLocal(lg);
+      // (1.141.0) Stock por rubro (Geladot's en gramos) y envíos que salieron de este lugar y todavía nadie recibió.
+      const rubros = {};
+      Object.keys(stock).forEach((id) => { const n = Math.max(0, Number(stock[id]) || 0); if (n > 0) { const r = rubroDe[id] || "vasquetas"; rubros[r] = (rubros[r] || 0) + n; } });
+      const pendientes = todos.filter((t) => t.estado === "pendiente" && String(t.origen) === lg)
+        .map((t) => ({ destino: String(t.destino), unidades: _trSuma(_trJson(t.items)), ts: Number(t.enviado_ts) || 0 }));
       const unidades = Object.keys(stock).reduce((a, id) => a + (tipoDe[id] === "g" ? 0 : Math.max(0, Number(stock[id]) || 0)), 0);
       const enCamino = todos.filter((t) => t.estado === "pendiente" && String(t.origen) === lg).reduce((a, t) => a + _trSuma(_trJson(t.items)), 0);
-      return { local: lg, deposito: _esDeposito(lg), unidades: unidades, enCamino: enCamino };
+      return { local: lg, deposito: _esDeposito(lg), unidades: unidades, enCamino: enCamino, rubros: rubros, pendientes: pendientes };
     });
   }
   return out;

@@ -76,6 +76,7 @@ const m=llamadas.length; r=run(`trasladoRecibir(4,{},${ext(franq)})`);
 ok(r.ok&&r.diferencia===5&&llamadas.length===m,"si no llegó nada, no se carga ingreso y todo queda como diferencia");
 // lista y resumen
 r=run(`trasladosLista("Planta",${ext(franq)})`); ok(r.ok&&r.traslados.length>=3&&r.resumen&&r.resumen.length===3,"lista de traslados + resumen de los 3 lugares para el franquiciado");
+ok(r.resumen.every(x=>x.rubros&&Array.isArray(x.pendientes)),"el resumen trae stock por rubro y envíos sin recibir");
 ok(r.resumen.filter(x=>x.local==="Planta")[0].deposito===true&&r.resumen.filter(x=>x.local==="Planta")[0].unidades===50,"el resumen marca la planta y suma sus unidades");
 r=run(`trasladosLista("Planta",${ext({id:"6",nombre:"Z",rol:"encargado",local:"Alto Las Condes"})})`); ok(!r.ok,"sin acceso no ve los traslados");
 console.log(f?"FALLAS "+f:"TODO OK"); process.exit(f?1:0);

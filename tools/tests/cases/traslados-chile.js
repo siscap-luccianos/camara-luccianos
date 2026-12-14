@@ -25,6 +25,7 @@ const { chromium } = require("playwright");
   await tab("stock"); let t = await texto();
   ok(!/Pedido sugerido/.test(t), "la Planta no muestra Pedido sugerido");
   ok(/tus lugares/i.test(t) && /Parque Arauco/.test(t), "el franquiciado ve el resumen de sus lugares");
+  ok(await page.$(".lgLugar .lgRub") !== null, "cada lugar muestra su stock por rubro");
   // Enviar a Alto Las Condes
   await tab("salida"); t = await texto();
   ok(/Enviar a un local/.test(t) && !/Retiros/.test(t), "pantalla «Enviar a un local» (sin Retiros ni consumo)");
