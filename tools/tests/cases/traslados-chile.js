@@ -36,7 +36,7 @@ const { chromium } = require("playwright");
   await page.press('[data-env-input="19"]', "ArrowUp");
   ok(await page.evaluate(() => document.activeElement.dataset.envInput) === "17", "las flechas suben y bajan entre sabores como en Conteo");
   ok(!(await page.$eval("#trEnviar", e => e.disabled)), "con destino y cantidades se puede enviar");
-  await page.click("#trEnviar"); await page.waitForTimeout(1200);
+  await page.click("#trEnviar"); await page.waitForTimeout(400); ok(await page.$("#trEnvConfirmar"), "muestra la previsualización antes de enviar"); await page.click("#trEnvConfirmar"); await page.waitForTimeout(1200);
   t = await texto(); ok(/En camino/.test(t) && /Alto Las Condes/.test(t), "el envío queda «en camino» en la Planta");
   // Alto Las Condes ve el pendiente
   await irA("Alto Las Condes"); await tab("ingreso"); t = await texto();
@@ -57,7 +57,7 @@ const { chromium } = require("playwright");
   await irA("Planta"); await tab("stock"); t = await texto();
   ok(/Pistacchio/.test(t), "la Planta recupera lo devuelto");
   // Cancelar un envío pendiente
-  await tab("salida"); await page.click('[data-env-dest="Parque Arauco"]'); await page.fill('[data-env-input="19"]', "1"); await page.click("#trEnviar"); await page.waitForTimeout(1200);
+  await tab("salida"); await page.click('[data-env-dest="Parque Arauco"]'); await page.fill('[data-env-input="19"]', "1"); await page.click("#trEnviar"); await page.waitForTimeout(400); ok(await page.$("#trEnvConfirmar"), "muestra la previsualización antes de enviar"); await page.click("#trEnvConfirmar"); await page.waitForTimeout(1200);
   ok(await page.$("[data-tr-cancelar]") !== null, "el envío pendiente se puede cancelar");
   await page.click("[data-tr-cancelar]"); await page.waitForTimeout(1200);
   ok(await page.$("[data-tr-cancelar]") === null, "cancelado: vuelve al stock de la planta");
