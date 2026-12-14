@@ -2075,7 +2075,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.268.0";
+const FRONTEND_VERSION = "1.268.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -11144,7 +11144,8 @@ function gridEnviarPlanta(st){
   <div class="rows" style="margin-top:12px">${ids.map(id=>{ const s=S.saboresPorId[id], g=s.tipo==="g"; return `<div class="row">${plateHTML(id)}<div class="nm">${esc(s.nombre)}<div class="meta">Quedan ${g?fmtG((st[id]||0)-cart[id]):(st[id]||0)-cart[id]} en la planta</div></div><div class="right"><b>${g?fmtG(cart[id]):cart[id]}</b></div></div>` }).join("")}</div>
   <div class="trCard" style="margin-top:12px"><b>${envTotal()} unidades</b><br><small class="trNota">${esDeposito()?"La planta descuenta":esc(S.local)+" descuenta"} ahora. El otro local suma recién cuando lo confirme.</small></div>
   <button type="button" class="btn" id="trEnvConfirmar" ${S.trasladoEnviando?"disabled":""} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":"Confirmar envío a "+esc(S.envDest)}</button>
-  <button type="button" class="btn volver" id="trEnvEditar" style="width:100%;margin-top:8px">Volver a editar</button>`;
+  <button type="button" class="btn volver" id="trEnvEditar" style="width:100%;margin-top:8px">Volver a editar</button>
+  <button type="button" class="btn ghost" id="trEnvCancelar" style="width:100%;margin-top:8px">Cancelar envío</button>`;
   }
   const list=listaFiltrada(st);
   // (1.266.0) Mismas tarjetas que Salida (foto, nombre, estado y stock grande de la planta) con el campo de cantidad abajo.
@@ -11165,7 +11166,8 @@ function gridEnviarPlanta(st){
   ${chipFiltros()}
   <div class="grid" style="margin-top:12px">${list.length?list.map(row).join(""):`<div class="empty">Ningún producto coincide con la búsqueda.</div>`}</div>
   <div class="trCard" id="trEnvResumen" style="margin-top:12px">${envResumenHTML()}</div>
-  <button type="button" class="btn" id="trEnviar" ${envHayCarga()&&S.envDest&&!S.trasladoEnviando?"":"disabled"} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":S.envDest?"Enviar a "+esc(S.envDest):"Elegí el local de destino"}</button>`;
+  <button type="button" class="btn" id="trEnviar" ${envHayCarga()&&S.envDest&&!S.trasladoEnviando?"":"disabled"} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":S.envDest?"Enviar a "+esc(S.envDest):"Elegí el local de destino"}</button>
+  ${envHayCarga()?`<button type="button" class="btn ghost" id="trEnvCancelar" style="width:100%;margin-top:8px">Cancelar y vaciar lo cargado</button>`:""}`;
 }
 
 /* ----- Stock: diferencias abiertas, envíos en camino y, si maneja varios lugares, el resumen de cada uno ----- */
@@ -11255,6 +11257,7 @@ document.addEventListener("click",async e=>{
     if(S.trasladoEnviando||!S.envDest||!envHayCarga()) return;
     S.envPreview=true; renderApp(); window.scrollTo(0,0); return }
   if(t.id==="trEnvEditar"){ S.envPreview=false; renderApp(); return }
+  if(t.id==="trEnvCancelar"){ if(!confirm("¿Cancelar el envío y vaciar lo cargado?")) return; S.envCant={}; S.envPreview=false; S.envDest=""; if(!esDeposito()) resetSalidaMenu(); renderApp(); window.scrollTo(0,0); return }
   if(t.id==="trEnvConfirmar"){
     if(S.trasladoEnviando||!S.envDest) return;
     const items={}; Object.keys(S.envCant).forEach(id=>{ if(S.envCant[id]>0) items[id]=S.envCant[id] });
