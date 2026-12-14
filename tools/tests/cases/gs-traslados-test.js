@@ -6,7 +6,7 @@ const sb={console,Date,Math,JSON,String,Number,Array,Object,isFinite,
  SpreadsheetApp:{flush(){}},LockService:{getScriptLock:()=>({tryLock(){},releaseLock(){}})},Utilities:{getUuid:()=>"x",computeDigest:()=>[1,2],base64Encode:()=>"H",DigestAlgorithm:{SHA_256:1}}};
 vm.createContext(sb); vm.runInContext(fs.readFileSync(require("path").join(__dirname,"..","..","..","apps-script/Code.gs"),"utf8"),sb);
 let traslados=[], llamadas=[], audit=[], anulados=[];
-const locales=[{nombre:"Planta",deposito:"SI",activo:"SI"},{nombre:"Alto Las Condes",activo:"SI"},{nombre:"Parque Arauco",activo:"SI"},{nombre:"Otra Planta",deposito:"SI",activo:"SI"},{nombre:"Operaciones",operaciones:"SI",activo:"SI"}];
+const locales=[{nombre:"Planta",deposito:"SI",activo:"SI",pais:"Chile"},{nombre:"Alto Las Condes",activo:"SI",pais:"Chile"},{nombre:"Parque Arauco",activo:"SI",pais:"Chile"},{nombre:"Otra Planta",deposito:"SI",activo:"SI",pais:"Chile"},{nombre:"Operaciones",operaciones:"SI",activo:"SI"},{nombre:"Local Argentina",activo:"SI",pais:"Argentina"}];
 sb._leerCrudo=h=>h==="Locales"?locales.map(x=>Object.assign({},x)):h==="Sabores"?[{id:"1",tipo:"v"},{id:"2",tipo:"v"}]:[];
 sb._leerTraslados=()=>traslados.map(x=>Object.assign({},x));
 sb._hojaTraslados=()=>({});
@@ -40,6 +40,7 @@ r=run(`trasladoEnviar("c2","Alto Las Condes","Parque Arauco",{"1":1},${ext(franq
 r=run(`trasladoEnviar("c3","Planta","Planta",{"1":1},${ext(franq)})`); ok(!r.ok,"destino igual al origen se rechaza");
 r=run(`trasladoEnviar("c4","Planta","Otra Planta",{"1":1},${ext(franq)})`); ok(!r.ok&&/no otra planta/.test(r.error),"el destino no puede ser otra planta");
 r=run(`trasladoEnviar("c5","Planta","Operaciones",{"1":1},${ext(franq)})`); ok(!r.ok,"Operaciones no es destino");
+r=run(`trasladoEnviar("c5b","Planta","Local Argentina",{"1":1},${ext(franq)})`); ok(!r.ok&&/mismo país/.test(r.error),"la planta de Chile no envía a un local de otro país");
 r=run(`trasladoEnviar("c6","Planta","Alto Las Condes",{"1":1},${ext(colab)})`); ok(!r.ok&&/responsable/.test(r.error),"el colaborador no envía");
 r=run(`trasladoEnviar("c7","Planta","Alto Las Condes",{"1":1},${ext({id:"5",nombre:"X",rol:"encargado",local:"Parque Arauco"})})`); ok(!r.ok&&/acceso/.test(r.error),"sin acceso a la planta no envía");
 r=run(`trasladoEnviar("c8","Planta","Alto Las Condes",{"1":1.5},${ext(franq)})`); ok(!r.ok&&/sabores/.test(r.error),"cantidades no enteras no cuentan");

@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.139.0";
+const BACKEND_VERSION = "1.139.1";
 
 function doPost(e) {
   let resultado;
@@ -5360,6 +5360,7 @@ function trasladoEnviar(clienteId, origen, destino, items, empleado) {
   const fd = locales.filter((l) => String(l.nombre || "").trim() === destino)[0];
   if (!fd || _esVerdadero(fd.activo) === false || _esVerdadero(fd.operaciones) === true) return { ok: false, error: "El destino no existe." };
   if (_esDeposito(destino)) return { ok: false, error: "El destino tiene que ser un local, no otra planta." };
+  if (_paisDeLocal(fo) !== _paisDeLocal(fd)) return { ok: false, error: "La planta solo envía a locales de su mismo país." };
   if (_esVerdadero(fo.kilos_reales) === true || _esVerdadero(fd.kilos_reales) === true) return { ok: false, error: "Los traslados con kilos reales todavía no están disponibles." };
   const items2 = _trEnteros(items);
   if (!Object.keys(items2).length) return { ok: false, error: "No hay sabores cargados." };
