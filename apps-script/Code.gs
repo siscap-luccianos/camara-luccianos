@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.142.0";
+const BACKEND_VERSION = "1.143.0";
 
 function doPost(e) {
   let resultado;
@@ -147,6 +147,7 @@ function _despacharConSesion(accion, body, empleado) {
     case "trasladoCancelar": return trasladoCancelar(body.trasladoId, empleado);
     case "trasladoDiferencia": return trasladoDiferencia(body.trasladoId, body.resolucion, body.motivo, empleado);
     case "traslados": return trasladosLista(body.local, empleado);
+    case "stockVecino": return stockVecino(body.local, body.otro, empleado);
     case "cambioSabor": return cambioSabor(body.clienteId, body.local, body.desde, body.hacia, body.cantidad, body.kilos, body.motivo, empleado);
     case "anular": return anular(body.registroId, body.motivo, empleado, body.pin);
     case "eliminarRegistro": return eliminarRegistro(body.registroId, empleado);
@@ -5485,6 +5486,17 @@ function trasladoDiferencia(trasladoId, resolucion, motivo, empleado) {
 
 /** Lista de traslados del local (últimos 60 días, más lo pendiente o con diferencia abierta) y, si la persona maneja
  *  varios lugares, un resumen de cada uno (unidades en stock y unidades en camino). */
+/** (1.143.0) Solo lectura: stock del local con el que el propio local tiene «traslado_con» (ej. Oroño ↔ Alto Rosario). No sirve para operar en él. */
+function stockVecino(local, otro, empleado) {
+  if (!local || !otro) return { ok: false, error: "Falta el local." };
+  if (!empleado || empleado.rol === "colaborador") return { ok: false, error: "No tenés permiso para ver ese stock." };
+  if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
+  const o = String(otro).trim();
+  if (_trasladoCon(local).indexOf(o) === -1) return { ok: false, error: "Ese local no está habilitado para consultar." };
+  const stock = _stockActualLocal(o), out = {};
+  Object.keys(stock).forEach((id) => { const n = Math.max(0, Number(stock[id]) || 0); if (n > 0) out[id] = n; });
+  return { ok: true, local: o, stock: out, ts: Date.now() };
+}
 function trasladosLista(local, empleado) {
   if (!local) return { ok: false, error: "Falta el local." };
   if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };

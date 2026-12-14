@@ -85,4 +85,7 @@ const oro={id:"5",nombre:"RespOro",rol:"encargado",local:"Oroño"};
 const antesL=llamadas.length;
 r=run(`trasladoEnviar("o1","Oroño","Alto Rosario",{"1":2},${ext(oro)})`); ok(r.ok&&llamadas.length===antesL+1&&llamadas[antesL].local==="Oroño"&&llamadas[antesL].sub==="transferencia","local→local con traslado_con: descuenta el origen y queda pendiente");
 r=run(`trasladoEnviar("o2","Oroño","Otro AR",{"1":1},${ext(oro)})`); ok(!r.ok,"no envía a un local no habilitado");
+r=run(`stockVecino("Oroño","Alto Rosario",${ext(oro)})`); ok(r.ok&&r.local==="Alto Rosario"&&r.stock["1"]===5,"stockVecino: Oroño ve el stock de Alto Rosario (solo lectura)");
+r=run(`stockVecino("Oroño","Otro AR",${ext(oro)})`); ok(!r.ok,"stockVecino: no deja ver un local no habilitado");
+r=run(`stockVecino("Oroño","Alto Rosario",${ext({id:"6",nombre:"C",rol:"colaborador",local:"Oroño"})})`); ok(!r.ok,"stockVecino: el colaborador no lo ve");
 console.log(f?"FALLAS "+f:"TODO OK"); process.exit(f?1:0);
