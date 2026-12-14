@@ -2063,7 +2063,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.267.0";
+const FRONTEND_VERSION = "1.267.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -11270,6 +11270,7 @@ document.addEventListener("click",e=>{
 });
 function renderApp(){
   _lotesMemo=null; _riesgoMemo=null;
+  if(S.local && esDeposito() && S.tab==="equipo") S.tab="salida"; // (1.267.1) una planta no tiene Equipo: si venía abierto de otro local, pasa a Enviar
   guardarTabLocal();
   i18nSet(i18nIdiomaActual()); // idioma según la persona o el país del local
   document.body.classList.remove("sinLocal");

@@ -22,6 +22,8 @@ const { chromium } = require("playwright");
   await irA("Planta");
   ok((await page.$eval("#lugarBtn", e => e.textContent)).includes("Planta"), "cambia a la Planta sin volver a iniciar sesión");
   ok(await page.$('#tabs [data-t="salida"] span') && /Enviar/.test(await page.innerText('#tabs [data-t="salida"]')), "en la Planta la pestaña Salida pasa a «Enviar»");
+  await page.evaluate(()=>{ S.tab="equipo" }); await page.evaluate(()=>renderApp()); await page.waitForTimeout(300);
+  ok(await page.$eval("#tabs", e => !/Equipo/.test(e.innerText)) && !/Dar de alta/.test(await texto()), "en la Planta no se ve la pantalla de Equipo aunque estuviera abierta");
   await tab("stock"); let t = await texto();
   ok(!/Pedido sugerido/.test(t), "la Planta no muestra Pedido sugerido");
   ok(/tus lugares/i.test(t) && /Parque Arauco/.test(t), "el franquiciado ve el resumen de sus lugares");
