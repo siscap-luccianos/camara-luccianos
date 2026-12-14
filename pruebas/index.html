@@ -2075,7 +2075,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.269.0";
+const FRONTEND_VERSION = "1.269.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -11183,7 +11183,7 @@ function cargarResumenLugares(){
 }
 /* (1.269.0) Locales con «traslado_con»: ver (solo lectura) el stock del otro local. */
 function vecinoCardsHTML(){
-  if(!S.empleado||S.empleado.rol==="colaborador"||esDeposito()||!(S.trasladoCon&&S.trasladoCon.length)) return "";
+  if(!S.empleado||["admin","supervisor","encargado"].indexOf(S.empleado.rol)===-1||esDeposito()||!(S.trasladoCon&&S.trasladoCon.length)) return "";
   return S.trasladoCon.filter(n=>n!==S.local).map(n=>`<button type="button" class="btn sec" data-vecino="${esc(n)}" style="width:100%;margin:8px 0">Ver el stock de ${esc(n)} <small>(solo lectura)</small></button>`).join("");
 }
 function vecinoStockView(){
