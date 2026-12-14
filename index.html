@@ -2019,7 +2019,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.257.0";
+const FRONTEND_VERSION = "1.258.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -7595,13 +7595,15 @@ function histView(){
     tabla = selProd+(resumen&&gruposR?gruposR+(S.prodDetalle?`<div class="prodDet"><p class="sec" style="margin:16px 0 6px;font-size:.88rem">Detalle diario</p>${gruposDia}</div>`:""):grupos || `<div class="empty">Sin producción en este período.</div>`);
   } else {
     tituloTabla = S.categoriaHist==="vasquetas" ? "Salidas — Vasquetas" : S.categoriaHist==="icepops" ? "Salidas — Icepops" : S.categoriaHist==="chocolateria" ? "Salidas — Chocolatería" : S.categoriaHist==="pasteleria" ? "Salidas — Pastelería" : S.categoriaHist==="bolleria" ? "Salidas — Bollería" : "Salidas por sabor (todas las categorías)";
-    const sem={}, kgSab={};
+    const sem={}, kgSab={}, kgAprox={};
     for(const r of regsActivos()) if(r.tipo==="salida"&&r.subtipo!=="desperdicio"&&r.subtipo!=="transferencia"&&r.ts>=rango.inicio&&r.ts<rango.fin){
       const d=esSemana?(new Date(jornadaDe(r.ts)).getDay()+6)%7:0;
       for(const [id,q] of Object.entries(r.items||{})){
         if(S.categoriaHist!=="todas" && grupoHistDe(id)!==S.categoriaHist) continue;
         (sem[id]=sem[id]||[0,0,0,0,0,0,0])[d]+=+q||0;
         const pe=r.pesos&&r.pesos[id]; if(pe&&pe.length) kgSab[id]=(kgSab[id]||0)+pe.reduce((a,x)=>a+x,0);
+        // «Kilos solo en conteos»: el retiro guarda el peso promedio de ese momento; kilos = unidades × promedio (aproximado).
+        else if(r.kg_prom&&+r.kg_prom[id]>0){ kgSab[id]=(kgSab[id]||0)+(+q||0)*(+r.kg_prom[id]); kgAprox[id]=true }
       }
     }
     const ids=S.sabores.filter(s=>sem[s.id]);
@@ -7612,13 +7614,14 @@ function histView(){
     const fk=n=>n.toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:2});
     const celda=(s,x)=>s.tipo==="g"?(x?fk(x/1000):"·"):(x||"·");
     const hayKg=ids.some(s=>kgSab[s.id]), totalKgTabla=ids.reduce((a,s)=>a+(kgSab[s.id]||0),0);
-    const thKg=hayKg?"<th>Kg</th>":"", tdKg=s=>hayKg?`<td>${kgSab[s.id]?`<b>${fmtKg(kgSab[s.id])}</b>`:"·"}</td>`:"";
+    const hayProm=ids.some(s=>kgAprox[s.id]);
+    const thKg=hayKg?(hayProm?"<th>Kg prom.</th>":"<th>Kg</th>"):"", tdKg=s=>hayKg?`<td>${kgSab[s.id]?`<b>${kgAprox[s.id]?"≈ ":""}${fmtKg(kgSab[s.id])}</b>`:"·"}</td>`:"";
     const nDias=esSemana?7:0, nCols=1+nDias+1+(hayKg?1:0);
     const sumaSem=s=>sem[s.id].reduce((a,b)=>a+b,0);
     const filaSabor=s=>`<tr><td>${esc(s.nombre)}${tagHtml(s)}</td>${esSemana?sem[s.id].map(x=>`<td>${celda(s,x)}</td>`).join(""):""}<td><b>${s.tipo==="g"?fk(sumaSem(s)/1000)+" kg":sumaSem(s)}</b></td>${tdKg(s)}</tr>`;
     const vacioDia=()=>esSemana?"<td>·</td>".repeat(7):"";
     const filaSub=(tit,lista,gel,sinKg)=>{ const dias=[0,0,0,0,0,0,0]; lista.forEach(s=>sem[s.id].forEach((x,i)=>dias[i]+=x)); const tot=dias.reduce((a,b)=>a+b,0), kg=lista.reduce((a,s)=>a+(kgSab[s.id]||0),0);
-      return `<tr class="totalFila"><td><b>${tit}</b></td>${esSemana?dias.map(x=>`<td><b>${x?(gel?fk(x/1000):x):"·"}</b></td>`).join(""):""}<td><b>${gel?fk(tot/1000)+" kg":tot}</b></td>${hayKg?`<td><b>${kg&&!sinKg?fmtKg(kg):"·"}</b></td>`:""}</tr>` };
+      return `<tr class="totalFila"><td><b>${tit}</b></td>${esSemana?dias.map(x=>`<td><b>${x?(gel?fk(x/1000):x):"·"}</b></td>`).join(""):""}<td><b>${gel?fk(tot/1000)+" kg":tot}</b></td>${hayKg?`<td><b>${kg&&!sinKg?(lista.some(s=>kgAprox[s.id])?"≈ ":"")+fmtKg(kg):"·"}</b></td>`:""}</tr>` };
     const cabeza=`<thead><tr><th>Sabor</th>${esSemana?diasSem.map(d=>`<th>${d}</th>`).join(""):""}<th>Total</th>${thKg}</tr></thead>`;
     if(!ids.length) tabla=`<div class="empty">Sin salidas en este período.</div>`;
     else if(!hayGel && S.categoriaHist!=="todas"){
@@ -7643,7 +7646,7 @@ function histView(){
         ${bloques}
         ${uni.length?filaSub("Total unidades",uni,false,true):""}
         ${filaSub("Total Geladot's (kg)",gel,true)}
-        ${hayKg?`<tr class="totalFila"><td><b>Total helado (kg)</b></td>${esSemana?"<td></td>".repeat(7):""}<td></td><td><b>${fmtKg(totalKgTabla)}</b></td></tr>`:""}
+        ${hayKg?`<tr class="totalFila"><td><b>Total helado (kg)</b></td>${esSemana?"<td></td>".repeat(7):""}<td></td><td><b>${hayProm?"≈ ":""}${fmtKg(totalKgTabla)}</b></td></tr>`:""}
         </tbody></table></div>`;
     }
   }
