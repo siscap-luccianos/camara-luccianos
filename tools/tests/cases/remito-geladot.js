@@ -20,9 +20,9 @@ let f=0; const ok=(c,m)=>{console.log((c?"OK   ":"FALLA ")+m); if(!c) f++};
   const html=await page.innerText("#app");
   ok(/Geladot's/.test(html),"hay un grupo «Geladot's»");
   ok(await page.$$eval("p.sec",e=>e.map(x=>x.textContent.trim())).then(l=>l.indexOf("Geladot's")>=0&&l.indexOf("Sin identificar (1)")>=0&&l.indexOf("Sin identificar (1)")<l.indexOf("Geladot's")),"«Sin identificar» arriba y «Geladot's» como grupo propio");
-  ok(/2\.500 g · 1 caja = 2\.500 g/.test(html),"muestra 2.500 g con la nota 1 caja = 2.500 g");
-  ok(/7\.500 g · 1 caja = 2\.500 g/.test(html),"3 cajas = 7.500 g");
-  ok(/1 unidades en total \+ 10\.000 g de Geladot/.test(html),"el resumen no mezcla gramos con unidades");
+  ok(/2,5 kg · 1 caja = 2,5 kg/.test(html),"muestra 2,5 kg con la nota 1 caja = 2,5 kg");
+  ok(/7,5 kg · 1 caja = 2,5 kg/.test(html),"3 cajas = 7.500 g");
+  ok(/1 unidades en total \+ 10 kg de Geladot/.test(html),"el resumen no mezcla gramos con unidades");
   const q=await page.$$eval("input[data-remito-qty]",e=>e.map(x=>x.value));
   ok(q.join()==="1,2500,7500","cantidades en gramos en los campos ("+q+")");
   // elegir a mano el sabor del renglón sin identificar: 1 caja -> 2500 g

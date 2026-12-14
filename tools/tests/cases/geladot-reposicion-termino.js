@@ -17,7 +17,7 @@ const { chromium } = require("playwright");
   await page.click('[data-rep-caja="abierta"]'); await page.click('[data-rep-tecla="6"]'); await page.click('[data-rep-tecla="3"]'); await page.click('[data-rep-tecla="0"]');
   ok(/no se usó nada: escribí cuánto QUEDÓ/.test(await page.innerText("#repOv")) && await page.$eval("[data-rep-ok]", b => b.disabled), "tipear 630 en la abierta de 630 avisa que se escribe lo que QUEDÓ");
   await page.click('[data-rep-caja="todaab"]'); await page.waitForTimeout(100);
-  ok(!(await page.$eval("[data-rep-ok]", b => b.disabled)) && /Usaste 630 g/.test(await page.innerText("#repOv")) && /queda: 2\.500 g/.test(await page.innerText("#repOv")), "«Se terminó la caja abierta»: usa 630 g, queda 2.500 g, sin pesar");
+  ok(!(await page.$eval("[data-rep-ok]", b => b.disabled)) && /Usaste 0,63 kg/.test(await page.innerText("#repOv")) && /queda: 2,5 kg/.test(await page.innerText("#repOv")), "«Se terminó la caja abierta»: usa 0,63 kg, queda 2,5 kg, sin pesar");
   ok(err.length === 0, "sin errores de consola " + err.join("|"));
   await b.close(); process.exit(fallas ? 1 : 0);
 })();

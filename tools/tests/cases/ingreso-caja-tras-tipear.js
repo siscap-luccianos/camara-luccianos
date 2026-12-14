@@ -29,7 +29,7 @@ const { chromium } = require("playwright");
   if (await page.$('[data-icaja="194"]')) {
     await page.fill('input[data-cant-input="194"]', "500");
     await page.click('[data-icaja="194"]'); await page.waitForTimeout(300);
-    ok(await page.evaluate(() => S.cart.ingreso["194"]) === 3000, "Geladot: 500 g + «+1 caja» = 3.000 g");
+    ok(await page.evaluate(() => S.cart.ingreso["194"]) === 3000, "Geladot: 500 g + «+1 caja» = 3 kg");
   } else ok(false, "Geladot 194 sin «+1 caja»");
   ok(!err.length, "sin errores de consola " + err.join("|"));
   console.log(fallas ? "FALLAS " + fallas : "TODO OK"); await b.close(); process.exit(fallas ? 1 : 0);
