@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.143.1";
+const BACKEND_VERSION = "1.144.0";
 
 function doPost(e) {
   let resultado;
@@ -1096,7 +1096,7 @@ function datos(local, empleado) {
     try { _cachePonerGrande(cache, key, JSON.stringify(base), DATOS_CACHE_SEGUNDOS); } catch (err) { /* no crítico */ }
   }
 
-  return { ok: true, traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
+  return { ok: true, traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
 }
 
 /** Quién ve la solapa Gestión (stock valorizado): admin, supervisor y responsable de local. */
@@ -1521,12 +1521,29 @@ function registrar(clienteId, tipo, local, items, remito, empleado, fotoRemito, 
     if (empleado.rol === "colaborador") return { ok: false, error: "Esta carga la hace un responsable." };
     if (!String(motivo || "").trim()) return { ok: false, error: "Falta el local de origen de la transferencia." };
   }
-  if (subtipo && ["devolucion", "desperdicio", "produccion", "reposicion"].concat(SUBTIPOS_CHOCO).indexOf(subtipo) === -1) return { ok: false, error: "Subtipo de movimiento inválido." };
+  if (subtipo && ["devolucion", "desperdicio", "produccion", "reposicion", "evento"].concat(SUBTIPOS_CHOCO).indexOf(subtipo) === -1) return { ok: false, error: "Subtipo de movimiento inválido." };
   // Solo en un local con Locales.venta_dia=SI, solo productos de chocolatería y no
   // los carga el colaborador (el que mira la caja es el responsable). La fecha solo
   // vale para la venta y la gift card (para el día que se olvidaron de cargarlas): hasta 7 días atrás.
   let tsVenta = 0;
-  if (fecha && subtipo !== "venta" && subtipo !== "giftcard") return { ok: false, error: "La fecha solo se usa en la venta del día y en la gift card." };
+  if (fecha && subtipo !== "venta" && subtipo !== "giftcard" && subtipo !== "evento") return { ok: false, error: "La fecha solo se usa en la venta del día, en la gift card y en un evento." };
+  // (1.144.0) «Evento / Food truck»: salida de cualquier rubro que lo carga un responsable, con el nombre del evento (va en el motivo).
+  // No cuenta como consumo del local. Solo locales habilitados (no franquicias ni Marruecos por ahora).
+  if (subtipo === "evento") {
+    if (tipo !== "salida") return { ok: false, error: "Subtipo de movimiento inválido." };
+    if (empleado.rol === "colaborador") return { ok: false, error: "Esta salida la carga un responsable." };
+    if (!_eventoHabilitado(local)) return { ok: false, error: "Este local no tiene la salida para eventos." };
+    if (!String(motivo || "").trim()) return { ok: false, error: "Falta el nombre del evento." };
+    if (fecha) {
+      const tzE = "America/Argentina/Buenos_Aires";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha))) return { ok: false, error: "Fecha inválida." };
+      const hoyE = Utilities.formatDate(new Date(), tzE, "yyyy-MM-dd");
+      const haceE = Utilities.formatDate(new Date(Date.now() - 7 * 24 * 3600 * 1000), tzE, "yyyy-MM-dd");
+      if (String(fecha) > hoyE) return { ok: false, error: "La fecha no puede ser futura." };
+      if (String(fecha) < haceE) return { ok: false, error: "La fecha no puede ser de hace más de 7 días." };
+      tsVenta = Math.min(Date.now(), Utilities.parseDate(fecha + " 23:30", tzE, "yyyy-MM-dd HH:mm").getTime());
+    }
+  }
   if (esSalidaChoco) {
     const filaLocalVenta = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
     // La transferencia enviada no depende de la venta del día; las demás salidas de chocolatería sí.
@@ -1625,7 +1642,7 @@ function registrar(clienteId, tipo, local, items, remito, empleado, fotoRemito, 
       const saco = {};
       infoDev.registros.forEach((rg) => {
         if (rg.anulado || rg.ts <= desdeDev) return; // desde 1.103: lo sacado por todo el local, devuelve cualquiera del equipo
-        const esSalida = rg.tipo === "salida" && !rg.subtipo;
+        const esSalida = rg.tipo === "salida" && (!rg.subtipo || rg.subtipo === "evento");
         const esDevol = rg.tipo === "ingreso" && rg.subtipo === "devolucion";
         if (!esSalida && !esDevol) return;
         Object.keys(rg.items || {}).forEach((id) => { saco[id] = (saco[id] || 0) + (esSalida ? 1 : -1) * (Number(rg.items[id]) || 0); });
@@ -4156,7 +4173,7 @@ function eliminarRegistro(registroId, empleado) {
         const negativos = _negativosSiSeQuita(objetivo.local, objetivo.tipo, itemsObj, Number(objetivo.ts));
         if (negativos.length) return { ok: false, error: "No se puede borrar: ya se sacó parte de lo que sumó este movimiento y el stock quedaría en negativo (" + negativos.join(", ") + "). Anulá o corregí primero las salidas posteriores, o hacé un conteo físico." };
       }
-      if (objetivo.tipo === "salida" && !objetivo.subtipo) {
+      if (objetivo.tipo === "salida" && (!objetivo.subtipo || objetivo.subtipo === "evento")) {
         const hayDevol = _leerCrudo("Registros").some((x) => x.tipo === "ingreso" && x.subtipo === "devolucion" && !x.anulado_ts && String(x.local) === String(objetivo.local) && Number(x.ts) > Number(objetivo.ts));
         if (hayDevol) return { ok: false, error: "No se puede borrar: ya hay una devolución cargada después de esta salida. Anulá primero esa devolución." };
       }
@@ -5301,6 +5318,14 @@ const COLUMNAS_TRASLADOS = ["id", "clienteId", "origen", "destino", "items", "es
 var _TRASLADO_INTERNO = false; // solo lo prende trasladoEnviar para que registrar() acepte la salida de un depósito
 
 /** (1.142.0) Locales a los que este local puede enviar con recepción pendiente (Locales.traslado_con, nombres separados por coma). Vacío = ninguno. */
+/** (1.144.0) «Evento / Food truck»: por ahora solo locales propios (no franquicias ni Marruecos). */
+function _eventoHabilitado(local) {
+  const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
+  if (!f) return false;
+  if (_esVerdadero(f.operaciones) === true || _esVerdadero(f.deposito) === true) return false;
+  if (/franquicia/i.test(String(f.grupo || "")) || /marruecos/i.test(String(f.nombre || "")) || /marruecos/i.test(String(f.pais || ""))) return false;
+  return true;
+}
 function _trasladoCon(local) {
   try {
     const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
