@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.141.0";
+const BACKEND_VERSION = "1.142.0";
 
 function doPost(e) {
   let resultado;
@@ -1095,7 +1095,7 @@ function datos(local, empleado) {
     try { _cachePonerGrande(cache, key, JSON.stringify(base), DATOS_CACHE_SEGUNDOS); } catch (err) { /* no crítico */ }
   }
 
-  return { ok: true, traslados: _trasladosDatos(local), deposito: _esDeposito(local), registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
+  return { ok: true, traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
 }
 
 /** Quién ve la solapa Gestión (stock valorizado): admin, supervisor y responsable de local. */
@@ -5299,6 +5299,14 @@ const COLUMNAS_TRASLADOS = ["id", "clienteId", "origen", "destino", "items", "es
   "recibidos", "recibido_por", "recibido_ts", "reg_ingreso", "dif", "dif_estado", "dif_resuelto_por", "dif_resuelto_ts", "dif_motivo", "cancelado_por", "cancelado_ts"];
 var _TRASLADO_INTERNO = false; // solo lo prende trasladoEnviar para que registrar() acepte la salida de un depósito
 
+/** (1.142.0) Locales a los que este local puede enviar con recepción pendiente (Locales.traslado_con, nombres separados por coma). Vacío = ninguno. */
+function _trasladoCon(local) {
+  try {
+    const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
+    return f ? String(f.traslado_con || "").split(",").map((x) => x.trim()).filter(Boolean) : [];
+  } catch (err) { return []; }
+}
+
 function _esDeposito(local) {
   try {
     const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
@@ -5362,13 +5370,14 @@ function trasladoEnviar(clienteId, origen, destino, items, empleado) {
   if (["admin", "supervisor", "encargado", "turno"].indexOf(empleado.rol) === -1) return { ok: false, error: "Esta carga la hace un responsable." };
   if (!origen || !destino || origen === destino) return { ok: false, error: "Elegí el local de destino." };
   if (!_puedeVerLocal(empleado, origen)) return { ok: false, error: "No tenés acceso a ese lugar." };
-  if (!_esDeposito(origen)) return { ok: false, error: "Solo una planta (depósito) envía traslados." };
+  const origenEsPlanta = _esDeposito(origen);
+  if (!origenEsPlanta && _trasladoCon(origen).indexOf(destino) === -1) return { ok: false, error: "Este local no puede enviar a ese destino con recepción. Si hace falta, pedile a supervisión que lo habilite." };
   const locales = _leerCrudo("Locales");
   const fo = locales.filter((l) => String(l.nombre || "").trim() === origen)[0];
   const fd = locales.filter((l) => String(l.nombre || "").trim() === destino)[0];
   if (!fd || _esVerdadero(fd.activo) === false || _esVerdadero(fd.operaciones) === true) return { ok: false, error: "El destino no existe." };
   if (_esDeposito(destino)) return { ok: false, error: "El destino tiene que ser un local, no otra planta." };
-  if (_paisDeLocal(fo) !== _paisDeLocal(fd)) return { ok: false, error: "La planta solo envía a locales de su mismo país." };
+  if (_paisDeLocal(fo) !== _paisDeLocal(fd)) return { ok: false, error: "Solo se envía a locales del mismo país." };
   if (_esVerdadero(fo.kilos_reales) === true || _esVerdadero(fd.kilos_reales) === true) return { ok: false, error: "Los traslados con kilos reales todavía no están disponibles." };
   const items2 = _trEnteros(items);
   if (!Object.keys(items2).length) return { ok: false, error: "No hay sabores cargados." };
@@ -5460,7 +5469,7 @@ function trasladoDiferencia(trasladoId, resolucion, motivo, empleado) {
   if (motivo2.length < 3) return { ok: false, error: "Escribí el motivo." };
   const dif = _trJson(t.dif);
   if (resolucion === "devolver") {
-    if (!_puedeVerLocal(empleado, t.origen)) return { ok: false, error: "Para devolverlo a la planta necesitás acceso a la planta." };
+    if (!_puedeVerLocal(empleado, t.origen)) return { ok: false, error: "Lo devuelve " + t.origen + ". Desde acá podés darlo de baja con motivo." };
     const r = registrar("traslado-" + t.id + "-d", "ingreso", t.origen, dif, "", empleado, "", "transferencia", "Diferencia devuelta de " + t.destino + ": " + motivo2, null, null, null, "", null, null, null);
     if (!r || !r.ok) return r || { ok: false, error: "No se pudo devolver a la planta." };
   }

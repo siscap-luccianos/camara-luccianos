@@ -36,7 +36,7 @@ ok(r.ok&&traslados.length===1&&traslados[0].estado==="pendiente","envío: crea e
 ok(llamadas[0].tipo==="salida"&&llamadas[0].local==="Planta"&&llamadas[0].sub==="transferencia"&&llamadas[0].interno===true&&/Alto Las Condes/.test(llamadas[0].motivo),"envío: descuenta la planta con una salida «transferencia» (modo interno)");
 r=run(`trasladoEnviar("c1","Planta","Alto Las Condes",{"1":12,"2":10},${ext(franq)})`);
 ok(r.ok&&r.repetido&&traslados.length===1&&llamadas.length===1,"envío repetido (mismo clienteId) no duplica");
-r=run(`trasladoEnviar("c2","Alto Las Condes","Parque Arauco",{"1":1},${ext(franq)})`); ok(!r.ok&&/planta/i.test(r.error),"un local común no envía traslados");
+r=run(`trasladoEnviar("c2","Alto Las Condes","Parque Arauco",{"1":1},${ext(franq)})`); ok(!r.ok&&/no puede enviar/i.test(r.error),"un local común (sin traslado_con) no envía traslados");
 r=run(`trasladoEnviar("c3","Planta","Planta",{"1":1},${ext(franq)})`); ok(!r.ok,"destino igual al origen se rechaza");
 r=run(`trasladoEnviar("c4","Planta","Otra Planta",{"1":1},${ext(franq)})`); ok(!r.ok&&/no otra planta/.test(r.error),"el destino no puede ser otra planta");
 r=run(`trasladoEnviar("c5","Planta","Operaciones",{"1":1},${ext(franq)})`); ok(!r.ok,"Operaciones no es destino");
@@ -56,7 +56,7 @@ const ing=llamadas[llamadas.length-1]; ok(ing.tipo==="ingreso"&&ing.local==="Alt
 const antes2=llamadas.length; r=run(`trasladoRecibir(1,{"1":10,"2":10},${ext(franq)})`); ok(r.ok&&r.repetido&&llamadas.length===antes2,"recibir dos veces no suma dos veces");
 // resolver
 r=run(`trasladoDiferencia(1,"baja","",${ext(franq)})`); ok(!r.ok&&/motivo/.test(r.error),"la diferencia pide motivo");
-r=run(`trasladoDiferencia(1,"devolver","Faltó en el camión",${ext({id:"4",nombre:"Y",rol:"encargado",local:"Alto Las Condes"})})`); ok(!r.ok&&/acceso a la planta/.test(r.error),"devolver a la planta pide acceso a la planta");
+r=run(`trasladoDiferencia(1,"devolver","Faltó en el camión",${ext({id:"4",nombre:"Y",rol:"encargado",local:"Alto Las Condes"})})`); ok(!r.ok&&/Lo devuelve/.test(r.error),"devolver pide acceso al origen");
 r=run(`trasladoDiferencia(1,"devolver","Faltó en el camión",${ext(franq)})`);
 ok(r.ok&&traslados[0].dif_estado==="devuelta"&&llamadas[llamadas.length-1].local==="Planta"&&llamadas[llamadas.length-1].items["1"]===2,"devolver: vuelve a la planta como ingreso");
 r=run(`trasladoDiferencia(1,"baja","otra vez",${ext(franq)})`); ok(!r.ok&&/ya está resuelta/.test(r.error),"una diferencia resuelta no se resuelve dos veces");
@@ -79,4 +79,10 @@ r=run(`trasladosLista("Planta",${ext(franq)})`); ok(r.ok&&r.traslados.length>=3&
 ok(r.resumen.every(x=>x.rubros&&Array.isArray(x.pendientes)),"el resumen trae stock por rubro y envíos sin recibir");
 ok(r.resumen.filter(x=>x.local==="Planta")[0].deposito===true&&r.resumen.filter(x=>x.local==="Planta")[0].unidades===50,"el resumen marca la planta y suma sus unidades");
 r=run(`trasladosLista("Planta",${ext({id:"6",nombre:"Z",rol:"encargado",local:"Alto Las Condes"})})`); ok(!r.ok,"sin acceso no ve los traslados");
+// local ↔ local por «traslado_con» (Oroño ↔ Alto Rosario)
+locales.push({nombre:"Oroño",activo:"SI",pais:"Argentina",traslado_con:"Alto Rosario"},{nombre:"Alto Rosario",activo:"SI",pais:"Argentina",traslado_con:"Oroño"},{nombre:"Otro AR",activo:"SI",pais:"Argentina"});
+const oro={id:"5",nombre:"RespOro",rol:"encargado",local:"Oroño"};
+const antesL=llamadas.length;
+r=run(`trasladoEnviar("o1","Oroño","Alto Rosario",{"1":2},${ext(oro)})`); ok(r.ok&&llamadas.length===antesL+1&&llamadas[antesL].local==="Oroño"&&llamadas[antesL].sub==="transferencia","local→local con traslado_con: descuenta el origen y queda pendiente");
+r=run(`trasladoEnviar("o2","Oroño","Otro AR",{"1":1},${ext(oro)})`); ok(!r.ok,"no envía a un local no habilitado");
 console.log(f?"FALLAS "+f:"TODO OK"); process.exit(f?1:0);
