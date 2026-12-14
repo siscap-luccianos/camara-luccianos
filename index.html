@@ -2063,7 +2063,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.267.1";
+const FRONTEND_VERSION = "1.269.2";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -5649,7 +5649,7 @@ function menuSalidaHTML(){
   return menuPrincipalHTML("Salida","salida",t,"Empezar el retiro");
 }
 function gridSalida(st){
-  if(esDeposito()) return gridEnviarPlanta(st);
+  if(esDeposito()||trasladoLocalActivo()) return gridEnviarPlanta(st);
   if(S.modoDesperdicio) return gridDesperdicio(st);
   if(S.modoVenta) return gridVentaDia(st);
   if(S.verVencimientos) return vencimientosPantallaHTML();
@@ -5725,7 +5725,9 @@ function accGridHTML(t){ return `<div class="accGrid n${t.length}${t.length%2?" 
 /** Salida «Transferencia»: mercadería que sale hacia otro local (cualquier rubro). Descuenta stock, lleva el local de destino y no cuenta como consumo. */
 /** Las transferencias entre locales las hace un responsable en cualquier local (no dependen de la venta del día de chocolatería). */
 function puedeTransferir(){ return !!S.empleado && S.empleado.rol!=="colaborador" }
-function salidaEsTransf(){ return S.tab==="salida" && !S.modoVenta && !S.modoDesperdicio && !!S.salidaTransf && puedeTransferir() }
+function salidaEsTransf(){ return S.tab==="salida" && !S.modoVenta && !S.modoDesperdicio && !!S.salidaTransf && puedeTransferir() && !trasladoLocalActivo() }
+/** (1.268.0) Locales con «Locales.traslado_con» (ej. Oroño ↔ Alto Rosario): la transferencia enviada es un envío con recepción pendiente, como el de la planta. */
+function trasladoLocalActivo(){ return !esDeposito() && S.tab==="salida" && !!(S.trasladoCon&&S.trasladoCon.length) && !!S.salidaElegida && !!S.salidaTransf && !S.modoVenta && !S.modoDesperdicio }
 function transfCampoHTML(id,etiqueta,valor,ph,nota){
   return `<div class="transfCampo"><span class="tcIco"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg></span><label for="${id}"><small>${etiqueta}</small><input type="text" id="${id}" placeholder="${ph}" value="${esc(valor)}" autocomplete="off"><em>${nota}</em></label></div>`;
 }
@@ -6385,6 +6387,7 @@ function conteoInicialHubHTML(){
   </div>`;
 }
 function stockView(st){
+  if(S.verVecino) return vecinoStockView();
   if(S.inv) return inventarioView();
   if(S.conteo) return stockViewConteo();
   if(S.hubInicial) return conteoInicialHubHTML();
@@ -6434,6 +6437,7 @@ function stockViewGeneral(st){
     ${(!km&&kgTotal>0)?`<div class="kpi"><span class="lbl">Peso en cámara (estimado)</span><span class="val">${kgTotal.toFixed(1)} kg</span><span class="sub">Según el peso promedio cargado por sabor, no el peso real</span></div>`:""}
   </div>
   ${trasladosStockHTML()}
+  ${vecinoCardsHTML()}
   ${puedeGestionar?riesgoAvisoHTML():""}
   ${bannerBorradorConteoHTML_si(puedeGestionar)}
   ${stockAccionesHTML(puedePedido,puedeGestionar,al,pedidoTotal,{consumoSemanal,sem3})}
@@ -8612,7 +8616,7 @@ async function cargarDatos(){
   S.saboresExcluidos = r.excluidos || []; S.saboresFuera = r.fueraDePais || []; S.paisLocal = r.pais || "";
   S.controlEquipos = !!r.controlEquipos; S.escanerPeso = !!r.escanerPeso; S.escanerSalida = !!(r.escanerSalida||r.escanerPeso); S.escanerConteo = !!(r.escanerConteo||r.escanerPeso); S.sinEscaner = !!r.sinEscaner; S.kilosReales = !!r.kilosReales; S.kilosSoloConteo = !!r.kilosSoloConteo; S.stockValorizado = !!r.stockValorizado; S.ventaDia = !!r.ventaDia; S.produccionLocal = !!r.produccion; S.produccionRubros = r.produccionRubros || []; S.produccionSabores = (r.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.ingresoSoloProduccion;
   S.regs = r.registros;
-  S.deposito = !!r.deposito; S.traslados = r.traslados || [];
+  S.deposito = !!r.deposito; S.traslados = r.traslados || []; S.trasladoCon = r.trasladoCon || [];
   S.stock = r.stock; S.chocoLocal = r.chocoLocal || null;
   if(S.stockValorizado && S.preciosLocal!==local && !S.errorPrecios) cargarPrecios(); // se piden de fondo, antes de que se abra Gestión
   guardarDatosCache(local, {sabores:r.sabores, excluidos:r.excluidos||[], produccion:!!r.produccion, escanerPeso:!!r.escanerPeso, escanerSalida:!!(r.escanerSalida||r.escanerPeso), escanerConteo:!!(r.escanerConteo||r.escanerPeso), sinEscaner:!!r.sinEscaner, kilosReales:!!r.kilosReales, kilosSoloConteo:!!r.kilosSoloConteo, ventaDia:!!r.ventaDia, produccionRubros:r.produccionRubros||[], produccionSabores:r.produccionSabores||[], ingresoSoloProduccion:!!r.ingresoSoloProduccion, registros:r.registros, stock:r.stock});
@@ -8630,7 +8634,7 @@ function iniciarPolling(){
   S.pollTimer = setInterval(()=>{ cargarDatos(); colaFlush(); }, POLL_MS);
 }
 function setLocal(local){
-  S.local = local; S.chocoLocal = null; S.hubInicial=false; S.deposito=false; S.traslados=[]; resetTraslados(); resetIngresoMenu(); resetSalidaMenu(); S.stockValorizado=false; S.precios=null; S.preciosLocal=""; S.errorPrecios=null; S.invGestion=null; S.invGestionLocal=""; S.gvDef=null; S.filtroValor="todos"; S.catValor="todas"; S.catValorAbierta=false; S.controlEquipos=false; S.equipos=undefined; S.subEquipo="empleados"; S.sabores=[]; S.saboresPorId={}; S.saboresExcluidos=[]; S.saboresFuera=[]; S.paisLocal=""; S.produccionLocal=false; S.escanerPeso=false; S.ventaDia=false; S.produccionRubros=[]; S.produccionSabores=[]; S.ingresoSoloProduccion=false; S.regs=[]; limpiarPesos(); S.stock=undefined; S.errorCarga=null;
+  S.local = local; S.chocoLocal = null; S.hubInicial=false; S.deposito=false; S.traslados=[]; S.trasladoCon=[]; S.verVecino=null; S.vecinoData=null; resetTraslados(); resetIngresoMenu(); resetSalidaMenu(); S.stockValorizado=false; S.precios=null; S.preciosLocal=""; S.errorPrecios=null; S.invGestion=null; S.invGestionLocal=""; S.gvDef=null; S.filtroValor="todos"; S.catValor="todas"; S.catValorAbierta=false; S.controlEquipos=false; S.equipos=undefined; S.subEquipo="empleados"; S.sabores=[]; S.saboresPorId={}; S.saboresExcluidos=[]; S.saboresFuera=[]; S.paisLocal=""; S.produccionLocal=false; S.escanerPeso=false; S.ventaDia=false; S.produccionRubros=[]; S.produccionSabores=[]; S.ingresoSoloProduccion=false; S.regs=[]; limpiarPesos(); S.stock=undefined; S.errorCarga=null;
   try{ ls.set("ultimoLocal", local); }catch(e){}
   S.cart={salida:{},ingreso:{},devolucion:{},desperdicio:{},produccion:{},venta:{}}; S.kilosProduccion={}; S.vencimientos={}; S.vencOmit={}; S.lotePick={}; limpiarLotesExtra("ing:"); S.modoDevolucion=false; S.modoDesperdicio=false; S.modoVenta=false; S.fechaVenta=""; resetTipoChoco(); S.modoProduccion=false; S.motivoDesperdicio=""; S.inv=null; S.conteo=null; resetConteoEsc(); S.conteoAlcance="todo"; S.conteoRevisar=false; S.conteoTocado={}; S.conteoAck={}; S.conteoInicio=0; S.verPedido=false; S.verResumenPedido=false; S.confirm=false; S.equipo=undefined; S.errorEquipo=null; S.pedidoAdj={}; S.categoriaHist="todas"; S.tipoHist="todos"; S.rangoHist="s0"; S.calHist=null; S.rangoMenu=false;
   // Pintamos al toque con lo último que vimos de este local (si lo vimos antes)
@@ -9406,6 +9410,14 @@ document.addEventListener("click", async e=>{
   if(t.dataset.etiqSi!==undefined){ etiquetarConfirmar(); return }
   if(t.dataset.volverVenc!==undefined){ S.verVencimientos=false; renderApp(); return }
   if(t.dataset.filtroVenc){ S.filtroVenc=t.dataset.filtroVenc; renderApp(); return }
+  if(t.dataset&&t.dataset.vecino){ const n=t.dataset.vecino; S.verVecino=n; S.vecinoData=null; S.vecinoError=""; renderApp(); window.scrollTo(0,0);
+    api("stockVecino",{local:S.local,otro:n}).then(r=>{ if(S.verVecino!==n) return; if(r&&r.ok) S.vecinoData=r; else S.vecinoError=(r&&r.error)||"No se pudo cargar. Probá de nuevo."; renderApp() }); return }
+  if(t.id==="copiarVecino"){ const d=S.vecinoData; if(!d) return;
+    const por={}; Object.keys(d.stock).filter(id=>S.saboresPorId[id]).forEach(id=>{ const g=grupoProductoDe(S.saboresPorId[id]); (por[g]=por[g]||[]).push(id) });
+    let tx="Stock de "+d.local+" · "+new Date(d.ts).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"});
+    GRUPO_PRODUCTO_ORDEN.filter(g=>por[g]).forEach(g=>{ tx+="\n\n"+(GRUPO_PRODUCTO_LABEL[g]||g); por[g].sort((a,b)=>S.saboresPorId[a].nombre.localeCompare(S.saboresPorId[b].nombre,"es")).forEach(id=>{ tx+="\n- "+S.saboresPorId[id].nombre+": "+(esGel(id)?fmtG(d.stock[id]):d.stock[id]) }) });
+    try{ await navigator.clipboard.writeText(tx); toast("Copiado") }catch(e){ toast("No se pudo copiar") } return }
+  if(t.id==="volverVecino"){ S.verVecino=null; S.vecinoData=null; renderApp(); return }
   if(t.id==="verPedidoBtn"){ S.verPedido=true; renderApp(); return }
   if(t.id==="volverPedido"){ S.verPedido=false; S.verResumenPedido=false; renderApp(); return }
   if(t.id==="verResumenBtn"){ S.verResumenPedido=true; renderApp(); return }
@@ -11112,11 +11124,12 @@ function gridRecibirTraslado(){
 function destinosTraslado(){
   const lugares=misLugares();
   const paisPl=S.paisLocal||"";
+  if(!esDeposito()&&S.trasladoCon&&S.trasladoCon.length) return S.trasladoCon.filter(n=>n!==S.local);
   const base=esOperador()?S.locales.filter(l=>!l.esGestion&&!l.deposito&&(!paisPl||!l.pais||l.pais===paisPl)).map(l=>l.nombre):lugares.filter(n=>{ const l=S.locales.find(x=>x.nombre===n); return !(l&&l.deposito) });
   return base.filter(n=>n!==S.local);
 }
 function envTotal(){ const cart=S.envCant||{}; return Object.keys(cart).reduce((a,id)=>{ const sb=S.saboresPorId[id]; return a+((sb&&sb.tipo==="g")?0:(cart[id]||0)) },0) }
-function envResumenHTML(){ return `<b>${envTotal()} unidades</b>${S.envDest?` a ${esc(S.envDest)}`:""}<br><small class="trNota">La planta descuenta ahora. El local suma recién cuando lo confirme.</small>` }
+function envResumenHTML(){ return `<b>${envTotal()} unidades</b>${S.envDest?` a ${esc(S.envDest)}`:""}<br><small class="trNota">${esDeposito()?"La planta descuenta":esc(S.local)+" descuenta"} ahora. El otro local suma recién cuando lo confirme.</small>` }
 function envHayCarga(){ return Object.values(S.envCant||{}).some(q=>q>0) }
 function gridEnviarPlanta(st){
   const dest=destinosTraslado(), cart=S.envCant||{};
@@ -11127,9 +11140,10 @@ function gridEnviarPlanta(st){
   <h2 class="ingPreg">Revisá antes de enviar</h2>
   <div class="trCard"><p class="trSub">De <b>${esc(S.local)}</b> a <b>${esc(S.envDest)}</b></p></div>
   <div class="rows" style="margin-top:12px">${ids.map(id=>{ const s=S.saboresPorId[id], g=s.tipo==="g"; return `<div class="row">${plateHTML(id)}<div class="nm">${esc(s.nombre)}<div class="meta">Quedan ${g?fmtG((st[id]||0)-cart[id]):(st[id]||0)-cart[id]} en la planta</div></div><div class="right"><b>${g?fmtG(cart[id]):cart[id]}</b></div></div>` }).join("")}</div>
-  <div class="trCard" style="margin-top:12px"><b>${envTotal()} unidades</b><br><small class="trNota">La planta descuenta ahora. El local suma recién cuando lo confirme.</small></div>
+  <div class="trCard" style="margin-top:12px"><b>${envTotal()} unidades</b><br><small class="trNota">${esDeposito()?"La planta descuenta":esc(S.local)+" descuenta"} ahora. El otro local suma recién cuando lo confirme.</small></div>
   <button type="button" class="btn" id="trEnvConfirmar" ${S.trasladoEnviando?"disabled":""} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":"Confirmar envío a "+esc(S.envDest)}</button>
-  <button type="button" class="btn volver" id="trEnvEditar" style="width:100%;margin-top:8px">Volver a editar</button>`;
+  <button type="button" class="btn volver" id="trEnvEditar" style="width:100%;margin-top:8px">Volver a editar</button>
+  <button type="button" class="btn ghost" id="trEnvCancelar" style="width:100%;margin-top:8px">Cancelar envío</button>`;
   }
   const list=listaFiltrada(st);
   // (1.266.0) Mismas tarjetas que Salida (foto, nombre, estado y stock grande de la planta) con el campo de cantidad abajo.
@@ -11143,14 +11157,15 @@ function gridEnviarPlanta(st){
       </div>
       ${hay?`<div class="envCtl">${s.cantidad_maestra?`<button type="button" class="chip" data-env-caja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${g?"2,5 kg":s.cantidad_maestra})</button>`:""}<span class="cStep"><button type="button" class="cM" data-paso="env:${s.id}:-1" aria-label="Restar">−</button><input type="number" min="0" max="${st[s.id]}" inputmode="numeric" data-env-input="${s.id}" value="${q||""}" placeholder="${g?"0 g":"–"}"${g?' style="width:96px"':""} aria-label="Cantidad a enviar de ${esc(s.nombre)}"><button type="button" class="cP" data-paso="env:${s.id}:1" aria-label="Sumar">+</button></span></div>`:""}
     </div>` };
-  return `<p class="sec">Envía: <b>${esc(S.empleado.nombre)}</b></p>
+  return `${esDeposito()?"":`<button class="btn volver" type="button" id="volverSalidaMenu" style="margin-bottom:12px">‹ Volver</button>`}<p class="sec">Envía: <b>${esc(S.empleado.nombre)}</b></p>
   <h2 class="ingPreg">Enviar a un local</h2>
   ${trasladosEnCamino().length?`<div class="trCard"><div class="trTop"><b>En camino</b></div>${trasladosEnCamino().map(t=>`<p class="trSub">A <b>${esc(t.destino)}</b> · ${trTotal(t.items)} u. · ${esc(trFecha(t.enviadoTs))}${trVieja(t)?` <span class="trChip rojo">Hace más de 1 día</span>`:""} <button type="button" class="chip" data-tr-cancelar="${t.id}">Cancelar envío</button></p>`).join("")}</div>`:""}
   ${dest.length?`<p class="sec" style="margin-top:12px">¿A qué local va?</p><div class="trDests">${dest.map(d=>`<button type="button" class="trDest" data-env-dest="${esc(d)}" aria-pressed="${S.envDest===d}">${esc(d)}</button>`).join("")}</div>`:`<div class="trAviso rojo">No hay locales a donde enviar: a esta persona le falta asignar los locales.</div>`}
   ${chipFiltros()}
   <div class="grid" style="margin-top:12px">${list.length?list.map(row).join(""):`<div class="empty">Ningún producto coincide con la búsqueda.</div>`}</div>
   <div class="trCard" id="trEnvResumen" style="margin-top:12px">${envResumenHTML()}</div>
-  <button type="button" class="btn" id="trEnviar" ${envHayCarga()&&S.envDest&&!S.trasladoEnviando?"":"disabled"} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":S.envDest?"Enviar a "+esc(S.envDest):"Elegí el local de destino"}</button>`;
+  <button type="button" class="btn" id="trEnviar" ${envHayCarga()&&S.envDest&&!S.trasladoEnviando?"":"disabled"} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":S.envDest?"Enviar a "+esc(S.envDest):"Elegí el local de destino"}</button>
+  ${envHayCarga()?`<button type="button" class="btn ghost" id="trEnvCancelar" style="width:100%;margin-top:8px">Cancelar y vaciar lo cargado</button>`:""}`;
 }
 
 /* ----- Stock: diferencias abiertas, envíos en camino y, si maneja varios lugares, el resumen de cada uno ----- */
@@ -11158,6 +11173,25 @@ function cargarResumenLugares(){
   if(S.resumenCargando||!S.local) return;
   S.resumenCargando=true; S.resumenTs=Date.now();
   api("traslados",{local:S.local}).then(r=>{ S.resumenCargando=false; if(r&&r.ok){ S.resumen=r.resumen||null; const ae=document.activeElement, escribiendo=ae&&(ae.tagName==="INPUT"||ae.tagName==="TEXTAREA")&&ae.id!=="local"; if(S.tab==="stock"&&!escribiendo) renderApp() } }).catch(()=>{ S.resumenCargando=false });
+}
+/* (1.269.0) Locales con «traslado_con»: ver (solo lectura) el stock del otro local. */
+function vecinoCardsHTML(){
+  if(!S.empleado||["admin","supervisor","encargado"].indexOf(S.empleado.rol)===-1||esDeposito()||!(S.trasladoCon&&S.trasladoCon.length)) return "";
+  return S.trasladoCon.filter(n=>n!==S.local).map(n=>`<button type="button" class="btn sec" data-vecino="${esc(n)}" style="width:100%;margin:8px 0">Ver el stock de ${esc(n)} <small>(solo lectura)</small></button>`).join("");
+}
+function vecinoStockView(){
+  const v=S.verVecino, d=S.vecinoData;
+  const volver=`<button class="btn volver" type="button" id="volverVecino" style="margin-bottom:12px">‹ Volver a Stock</button>`;
+  if(!d||d.local!==v) return `${volver}<h2 class="ingPreg">Stock de ${esc(v)}</h2><div class="empty">${S.vecinoError?esc(S.vecinoError):"Cargando…"}</div>`;
+  const ids=Object.keys(d.stock).filter(id=>S.saboresPorId[id]);
+  const porGrupo={}; ids.forEach(id=>{ const g=grupoProductoDe(S.saboresPorId[id]); (porGrupo[g]=porGrupo[g]||[]).push(id) });
+  const bloques=GRUPO_PRODUCTO_ORDEN.filter(g=>porGrupo[g]).map(g=>{
+    const filas=porGrupo[g].sort((a,b)=>S.saboresPorId[a].nombre.localeCompare(S.saboresPorId[b].nombre,"es"));
+    const tot=filas.filter(id=>!esGel(id)).reduce((a,id)=>a+d.stock[id],0);
+    return `<p class="sec" style="margin-top:14px">${esc(GRUPO_PRODUCTO_LABEL[g]||g)}${g==="geladot"?"":` · ${tot} u.`}</p><div class="rows">${filas.map(id=>`<div class="row">${plateHTML(id)}<div class="nm">${esc(S.saboresPorId[id].nombre)}</div><div class="big">${esGel(id)?fmtGelBig(d.stock[id]):d.stock[id]}</div></div>`).join("")}</div>`;
+  }).join("");
+  const btnCopiar=ids.length?`<button class="btn" type="button" id="copiarVecino" style="margin:10px 0">Copiar el stock</button>`:"";
+  return `${volver}<h2 class="ingPreg">Stock de ${esc(v)}</h2>${btnCopiar}<small class="trNota">Solo lectura · al ${esc(new Date(d.ts).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}))}</small>${bloques||`<div class="empty">No hay stock cargado.</div>`}`;
 }
 function trasladosStockHTML(){
   if(!S.empleado||S.empleado.rol==="colaborador") return "";
@@ -11176,7 +11210,7 @@ function trasladosStockHTML(){
   const dif=trasladosConDif();
   h+=dif.map(t=>{ const d=t.dif||{}; return `<div class="trCard dif"><div class="trTop"><b>Diferencia en tránsito</b><span class="trChip rojo">Faltan ${trTotal(d)}</span></div>
     <p class="trSub">${esc(t.origen)} → ${esc(t.destino)} · enviado ${trTotal(t.items)}, recibido ${trTotal(t.recibidos)}</p><p class="trItems">${trItemsTxt(d)}</p>
-    ${["admin","supervisor","encargado"].indexOf(S.empleado.rol)!==-1?`<div class="trBtns"><button type="button" class="btn sec" data-tr-dif="${t.id}" data-res="devolver">Devolver a la planta</button><button type="button" class="btn sec" data-tr-dif="${t.id}" data-res="baja">Dar de baja</button></div>`:""}</div>` }).join("");
+    ${["admin","supervisor","encargado"].indexOf(S.empleado.rol)!==-1?`<div class="trBtns">${(esOperador()||S.local===t.origen||misLugares().indexOf(t.origen)!==-1)?`<button type="button" class="btn sec" data-tr-dif="${t.id}" data-res="devolver">Devolver a ${esc(t.origen)}</button>`:""}<button type="button" class="btn sec" data-tr-dif="${t.id}" data-res="baja">Dar de baja</button></div>`:""}</div>` }).join("");
   return h;
 }
 
@@ -11240,6 +11274,7 @@ document.addEventListener("click",async e=>{
     if(S.trasladoEnviando||!S.envDest||!envHayCarga()) return;
     S.envPreview=true; renderApp(); window.scrollTo(0,0); return }
   if(t.id==="trEnvEditar"){ S.envPreview=false; renderApp(); return }
+  if(t.id==="trEnvCancelar"){ if(!confirm("¿Cancelar el envío y vaciar lo cargado?")) return; S.envCant={}; S.envPreview=false; S.envDest=""; if(!esDeposito()) resetSalidaMenu(); renderApp(); window.scrollTo(0,0); return }
   if(t.id==="trEnvConfirmar"){
     if(S.trasladoEnviando||!S.envDest) return;
     const items={}; Object.keys(S.envCant).forEach(id=>{ if(S.envCant[id]>0) items[id]=S.envCant[id] });
@@ -11247,7 +11282,7 @@ document.addEventListener("click",async e=>{
     S.trasladoEnviando=true; renderApp();
     const r=await api("trasladoEnviar",{clienteId:uuid(),origen:S.local,destino:S.envDest,items});
     S.trasladoEnviando=false;
-    if(r&&r.ok){ toast("Enviado a "+S.envDest+" ✓"); S.envCant={}; S.envPreview=false; await cargarDatos(); renderApp() }
+    if(r&&r.ok){ toast("Enviado a "+S.envDest+" ✓"); S.envCant={}; S.envPreview=false; if(!esDeposito()) resetSalidaMenu(); await cargarDatos(); renderApp() }
     else { toast((r&&r.error)||"No se pudo enviar. Hace falta señal."); renderApp() }
     return }
   if(t.dataset.trCancelar){
