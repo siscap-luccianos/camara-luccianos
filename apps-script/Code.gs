@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.138.0";
+const BACKEND_VERSION = "1.139.0";
 
 function doPost(e) {
   let resultado;
@@ -142,6 +142,11 @@ function _despacharConSesion(accion, body, empleado) {
     case "etiquetar": return etiquetar(body.clienteId, body.local, body.items, body.vencimientos, empleado);
     case "cambiarVencimiento": return cambiarVencimiento(body.clienteId, body.local, body.id, body.de, body.f, body.k, body.c, empleado);
     case "registrarMerma": return registrarMerma(body.clienteId, body.local, body.saborId, body.kilos, body.lugar, body.motivo, empleado);
+    case "trasladoEnviar": return trasladoEnviar(body.clienteId, body.origen, body.destino, body.items, empleado);
+    case "trasladoRecibir": return trasladoRecibir(body.trasladoId, body.recibidos, empleado);
+    case "trasladoCancelar": return trasladoCancelar(body.trasladoId, empleado);
+    case "trasladoDiferencia": return trasladoDiferencia(body.trasladoId, body.resolucion, body.motivo, empleado);
+    case "traslados": return trasladosLista(body.local, empleado);
     case "cambioSabor": return cambioSabor(body.clienteId, body.local, body.desde, body.hacia, body.cantidad, body.kilos, body.motivo, empleado);
     case "anular": return anular(body.registroId, body.motivo, empleado, body.pin);
     case "eliminarRegistro": return eliminarRegistro(body.registroId, empleado);
@@ -259,7 +264,7 @@ function _verificarSesion(token) {
 }
 
 function _empleadoPublico(empleado) {
-  return { id: empleado.id, nombre: empleado.nombre, rol: empleado.rol, local: empleado.local || "", tienePin: !!String(empleado.pin_hash || "") };
+  return { id: empleado.id, nombre: empleado.nombre, rol: empleado.rol, local: empleado.local || "", locales: _localesDe(empleado), tienePin: !!String(empleado.pin_hash || "") };
 }
 
 /** Cualquier empleado logueado puede corregir SU PROPIO nombre (typos al
@@ -297,6 +302,7 @@ function localesActivos() {
     locales: filas.map((l) => ({
       nombre: l.nombre, grupo: l.grupo || "", tieneClave: !!String(l.clave || "").trim(),
       esGestion: _esVerdadero(l.operaciones) === true,
+      deposito: _esVerdadero(l.deposito) === true,
       controlEquipos: _esVerdadero(l.control_equipos) === true,
       pais: _esVerdadero(l.operaciones) === true ? "" : _paisDeLocal(l),
     })),
@@ -497,7 +503,7 @@ function estadoEquipo(equipoId, equipoNombre, local, empleadoId) {
 
 function _puedeGestionarEquipos(empleado, local) {
   if (empleado.rol === "admin" || empleado.rol === "supervisor") return true;
-  return empleado.rol === "encargado" && String(empleado.local || "").trim() === String(local || "").trim();
+  return empleado.rol === "encargado" && _esDeLocal(empleado, local);
 }
 
 function _equipoPublico(d) {
@@ -870,7 +876,19 @@ function _resultadoLogin(empleado, local, esLocalDeGestion, empleadoActual) {
 
 function _puedeVerLocal(empleado, local) {
   if (empleado.rol === "admin" || empleado.rol === "supervisor") return true;
-  return String(empleado.local || "").trim() === String(local || "").trim();
+  return _esDeLocal(empleado, local);
+}
+
+/** Locales de una persona: el suyo (Empleados.local) más los extra (Empleados.locales_extra, separados por coma).
+ *  Así un responsable de Chile entra una vez y cambia entre sus locales y la planta (cada uno sigue siendo independiente). */
+function _localesDe(empleado) {
+  const lista = [String((empleado && empleado.local) || "").trim()];
+  String((empleado && empleado.locales_extra) || "").split(",").forEach((x) => { x = x.trim(); if (x && lista.indexOf(x) === -1) lista.push(x); });
+  return lista.filter((x) => x);
+}
+function _esDeLocal(empleado, local) {
+  const l = String(local || "").trim();
+  return !!l && _localesDe(empleado).indexOf(l) !== -1;
 }
 
 const DATOS_CACHE_SEGUNDOS = 45; // más que POLL_MS (30s) del cliente, para que la mayoría de los sondeos reutilicen el cache en vez de releer toda la hoja de Registros
@@ -1077,7 +1095,7 @@ function datos(local, empleado) {
     try { _cachePonerGrande(cache, key, JSON.stringify(base), DATOS_CACHE_SEGUNDOS); } catch (err) { /* no crítico */ }
   }
 
-  return { ok: true, registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
+  return { ok: true, traslados: _trasladosDatos(local), deposito: _esDeposito(local), registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
 }
 
 /** Quién ve la solapa Gestión (stock valorizado): admin, supervisor y responsable de local. */
@@ -1406,6 +1424,8 @@ function registrar(clienteId, tipo, local, items, remito, empleado, fotoRemito, 
   if (!local) return { ok: false, error: "Falta el local." };
   if (!_puedeVerLocal(empleado._quien || empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
   if (!items || !Object.keys(items).length) return { ok: false, error: "No hay sabores cargados." };
+  // Una planta (depósito) no tiene consumo: lo único que sale es un traslado a un local (trasladoEnviar).
+  if (tipo === "salida" && _esDeposito(local) && !_TRASLADO_INTERNO) return { ok: false, error: "La planta no tiene consumo: lo que sale se envía a un local desde «Enviar a un local»." };
   // Las cantidades son unidades enteras y nunca negativas (un valor raro rompería el stock).
   const cantidadRara = Object.keys(items).filter((id) => { const v = Number(items[id]); return !isFinite(v) || v < 0 || Math.floor(v) !== v; });
   if (cantidadRara.length) return { ok: false, error: "Las cantidades tienen que ser números enteros, sin negativos." };
@@ -4043,7 +4063,7 @@ function anular(registroId, motivo, empleado, pin) {
 
     let permitido = false;
     if (empleado.rol === "admin" || empleado.rol === "supervisor") permitido = true;
-    else if ((empleado.rol === "encargado" || empleado.rol === "turno" || empleado.rol === "produccion") && String(empleado.local) === String(local) && edad <= VENTANA_ANULAR_ENCARGADO_MS) permitido = true;
+    else if ((empleado.rol === "encargado" || empleado.rol === "turno" || empleado.rol === "produccion") && _esDeLocal(empleado, local) && edad <= VENTANA_ANULAR_ENCARGADO_MS) permitido = true;
     else if (empleado.rol === "colaborador" && empleadoIdDueño === String(empleado.id) && edad <= VENTANA_ANULAR_COLABORADOR_MS) permitido = true;
 
     if (!permitido) return { ok: false, error: "No tenés permiso para anular ese movimiento (o ya pasó el tiempo permitido)." };
@@ -4915,7 +4935,7 @@ function auditoriaDecidir(clave, problema, opcion, titulo, nota, desde, hasta, e
  *  toggleSaborLocal: Responsable de ese local o admin. Solo en locales con Producción activada. */
 function guardarProduccionSabores(local, ids, empleado) {
   if (!local) return { ok: false, error: "Falta el local." };
-  const esResponsableDeEse = empleado.rol === "encargado" && String(empleado.local || "").trim() === String(local).trim();
+  const esResponsableDeEse = empleado.rol === "encargado" && _esDeLocal(empleado, local);
   if (!esResponsableDeEse && empleado.rol !== "admin") {
     return { ok: false, error: "Solo el responsable de ese local o un admin dentro de ese local puede ajustar esto." };
   }
@@ -4956,7 +4976,7 @@ function guardarProduccionSabores(local, ids, empleado) {
 function toggleSaborLocal(saborId, local, empleado) {
   if (!saborId) return { ok: false, error: "Falta el sabor." };
   if (!local) return { ok: false, error: "Falta el local." };
-  const esResponsableDeEse = empleado.rol === "encargado" && String(empleado.local || "").trim() === String(local).trim();
+  const esResponsableDeEse = empleado.rol === "encargado" && _esDeLocal(empleado, local);
   if (!esResponsableDeEse && empleado.rol !== "admin") {
     return { ok: false, error: "Solo el responsable de ese local o un admin dentro de ese local puede ajustar esto." };
   }
@@ -5257,4 +5277,214 @@ function _eliminarCrudo(hoja, id) {
     if (String(datos[i][colId]) === String(id)) { sheet.deleteRow(i + 1); if (HOJAS_CACHE[hoja]) _invalidarHojaCache(hoja); return { ok: true }; }
   }
   return { ok: false, error: "No se encontró id " + id + " en " + hoja };
+}
+
+/* ============================================================
+   TRASLADOS: depósito (planta de acopio) → local, con recepción y diferencia
+   - Un local con Locales.deposito=SI no tiene consumo: lo que entra es un Ingreso y lo único que sale es un traslado.
+   - Enviar descuenta la planta al toque (salida «transferencia», no es consumo) y deja el traslado «pendiente».
+   - El local recibe lo que llegó (ingreso «transferencia»): lo que falte queda como «diferencia» a resolver
+     (devolver a la planta o dar de baja, con motivo). Todo guarda quién y cuándo.
+   - Hoja Traslados (se crea sola).
+============================================================ */
+const COLUMNAS_TRASLADOS = ["id", "clienteId", "origen", "destino", "items", "estado", "enviado_por", "enviado_por_id", "enviado_ts", "reg_salida",
+  "recibidos", "recibido_por", "recibido_ts", "reg_ingreso", "dif", "dif_estado", "dif_resuelto_por", "dif_resuelto_ts", "dif_motivo", "cancelado_por", "cancelado_ts"];
+var _TRASLADO_INTERNO = false; // solo lo prende trasladoEnviar para que registrar() acepte la salida de un depósito
+
+function _esDeposito(local) {
+  try {
+    const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
+    return !!f && _esVerdadero(f.deposito) === true;
+  } catch (err) { return false; }
+}
+
+function _hojaTraslados() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName("Traslados");
+  if (!sh) {
+    sh = ss.insertSheet("Traslados");
+    sh.getRange(1, 1, 1, COLUMNAS_TRASLADOS.length).setValues([COLUMNAS_TRASLADOS]).setFontWeight("bold").setBackground("#2A1E17").setFontColor("#FFFFFF");
+    sh.setFrozenRows(1);
+  } else {
+    const lastCol = Math.max(1, sh.getLastColumn());
+    const headers = sh.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h));
+    const faltan = COLUMNAS_TRASLADOS.filter((c) => headers.indexOf(c) === -1);
+    if (faltan.length) sh.getRange(1, lastCol + 1, 1, faltan.length).setValues([faltan]).setFontWeight("bold").setBackground("#2A1E17").setFontColor("#FFFFFF");
+  }
+  delete _MEMO_HOJAS["Traslados"];
+  if (HOJAS_CACHE["Traslados"]) _invalidarHojaCache("Traslados");
+  return sh;
+}
+
+function _leerTraslados() {
+  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Traslados")) return [];
+  return _leerCrudo("Traslados");
+}
+
+function _trJson(x) { try { const o = JSON.parse(String(x || "{}")); return o && typeof o === "object" ? o : {}; } catch (err) { return {}; } }
+function _trSuma(o) { return Object.keys(o || {}).reduce((a, k) => a + (Number(o[k]) || 0), 0); }
+
+function _trasladoPublico(t) {
+  return {
+    id: t.id, origen: t.origen, destino: t.destino, estado: t.estado || "pendiente", items: _trJson(t.items),
+    enviadoPor: t.enviado_por || "", enviadoTs: Number(t.enviado_ts) || 0,
+    recibidos: _trJson(t.recibidos), recibidoPor: t.recibido_por || "", recibidoTs: Number(t.recibido_ts) || 0,
+    dif: _trJson(t.dif), difEstado: t.dif_estado || "", difResueltoPor: t.dif_resuelto_por || "", difMotivo: t.dif_motivo || ""
+  };
+}
+
+/** Lo que le interesa a un local en cada sondeo: lo que espera recibir, lo que mandó y sigue en camino, las diferencias abiertas y lo último recibido. */
+function _trasladosDatos(local) {
+  try {
+    const l = String(local || "").trim(), hace7 = Date.now() - 7 * 86400000;
+    return _leerTraslados().filter((t) => (String(t.origen) === l || String(t.destino) === l) &&
+      (t.estado === "pendiente" || t.dif_estado === "abierta" || (t.estado === "recibido" && Number(t.recibido_ts) >= hace7)))
+      .map(_trasladoPublico);
+  } catch (err) { return []; }
+}
+
+function _trEnteros(obj) {
+  const out = {};
+  Object.keys(obj || {}).forEach((id) => { const q = Number(obj[id]); if (isFinite(q) && q > 0 && Math.floor(q) === q) out[String(id)] = q; });
+  return out;
+}
+
+function trasladoEnviar(clienteId, origen, destino, items, empleado) {
+  origen = String(origen || "").trim(); destino = String(destino || "").trim();
+  if (["admin", "supervisor", "encargado", "turno"].indexOf(empleado.rol) === -1) return { ok: false, error: "Esta carga la hace un responsable." };
+  if (!origen || !destino || origen === destino) return { ok: false, error: "Elegí el local de destino." };
+  if (!_puedeVerLocal(empleado, origen)) return { ok: false, error: "No tenés acceso a ese lugar." };
+  if (!_esDeposito(origen)) return { ok: false, error: "Solo una planta (depósito) envía traslados." };
+  const locales = _leerCrudo("Locales");
+  const fo = locales.filter((l) => String(l.nombre || "").trim() === origen)[0];
+  const fd = locales.filter((l) => String(l.nombre || "").trim() === destino)[0];
+  if (!fd || _esVerdadero(fd.activo) === false || _esVerdadero(fd.operaciones) === true) return { ok: false, error: "El destino no existe." };
+  if (_esDeposito(destino)) return { ok: false, error: "El destino tiene que ser un local, no otra planta." };
+  if (_esVerdadero(fo.kilos_reales) === true || _esVerdadero(fd.kilos_reales) === true) return { ok: false, error: "Los traslados con kilos reales todavía no están disponibles." };
+  const items2 = _trEnteros(items);
+  if (!Object.keys(items2).length) return { ok: false, error: "No hay sabores cargados." };
+  if (clienteId) {
+    const ya = _leerTraslados().filter((t) => String(t.clienteId) === String(clienteId))[0];
+    if (ya) return { ok: true, id: ya.id, repetido: true };
+  }
+  _TRASLADO_INTERNO = true;
+  let r;
+  try { r = registrar(clienteId ? clienteId + "-s" : "", "salida", origen, items2, "", empleado, "", "transferencia", "Traslado a " + destino, null, null, null, "", null, null, null); }
+  finally { _TRASLADO_INTERNO = false; }
+  if (!r || !r.ok) return r || { ok: false, error: "No se pudo registrar el envío." };
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    _hojaTraslados();
+    const w = _escribirCrudo("Traslados", { clienteId: clienteId || "", origen: origen, destino: destino, items: JSON.stringify(items2), estado: "pendiente",
+      enviado_por: empleado.nombre, enviado_por_id: empleado.id, enviado_ts: Date.now(), reg_salida: r.id || "" });
+    _auditar("traslado_enviado", empleado.id, empleado.nombre, origen + " → " + destino + ": " + _trSuma(items2) + " u. (traslado " + w.id + ")");
+    return { ok: true, id: w.id };
+  } finally { lock.releaseLock(); }
+}
+
+function trasladoRecibir(trasladoId, recibidos, empleado) {
+  if (["admin", "supervisor", "encargado", "turno"].indexOf(empleado.rol) === -1) return { ok: false, error: "La recepción la hace un responsable." };
+  const t = _leerTraslados().filter((x) => String(x.id) === String(trasladoId))[0];
+  if (!t) return { ok: false, error: "No se encontró el traslado." };
+  if (!_puedeVerLocal(empleado, t.destino)) return { ok: false, error: "No tenés acceso a ese local." };
+  if (t.estado === "recibido") return { ok: true, repetido: true, id: t.id };
+  if (t.estado === "cancelado") return { ok: false, error: "Ese envío fue cancelado." };
+  const enviados = _trJson(t.items);
+  const reg = _leerUltimasFilas("Registros", 3000).filter((r) => String(r.id) === String(t.reg_salida))[0];
+  if (reg && reg.anulado_ts) return { ok: false, error: "El envío fue anulado: no se puede recibir." };
+  const rec = {}, dif = {};
+  const ids = Object.keys(enviados);
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i], q = Number((recibidos || {})[id] != null ? recibidos[id] : 0);
+    if (!isFinite(q) || q < 0 || Math.floor(q) !== q) return { ok: false, error: "Las cantidades recibidas tienen que ser números enteros." };
+    if (q > Number(enviados[id])) return { ok: false, error: "No se puede recibir más de lo que se envió." };
+    if (q > 0) rec[id] = q;
+    if (Number(enviados[id]) - q > 0) dif[id] = Number(enviados[id]) - q;
+  }
+  let regIngreso = "";
+  if (Object.keys(rec).length) {
+    const r = registrar("traslado-" + t.id + "-r", "ingreso", t.destino, rec, "", empleado, "", "transferencia", "Traslado de " + t.origen, null, null, null, "", null, null, null);
+    if (!r || !r.ok) return r || { ok: false, error: "No se pudo registrar la recepción." };
+    regIngreso = r.id || "";
+  }
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    _hojaTraslados();
+    const hayDif = Object.keys(dif).length > 0;
+    _actualizarCrudo("Traslados", t.id, { estado: "recibido", recibidos: JSON.stringify(rec), recibido_por: empleado.nombre, recibido_ts: Date.now(),
+      reg_ingreso: regIngreso, dif: JSON.stringify(dif), dif_estado: hayDif ? "abierta" : "" });
+    _auditar("traslado_recibido", empleado.id, empleado.nombre, t.origen + " → " + t.destino + ": enviado " + _trSuma(enviados) + ", recibido " + _trSuma(rec) + (hayDif ? ", diferencia " + _trSuma(dif) : "") + " (traslado " + t.id + ")");
+    return { ok: true, id: t.id, diferencia: hayDif ? _trSuma(dif) : 0 };
+  } finally { lock.releaseLock(); }
+}
+
+function trasladoCancelar(trasladoId, empleado) {
+  const t = _leerTraslados().filter((x) => String(x.id) === String(trasladoId))[0];
+  if (!t) return { ok: false, error: "No se encontró el traslado." };
+  if (!_puedeVerLocal(empleado, t.origen)) return { ok: false, error: "No tenés acceso a esa planta." };
+  if (t.estado !== "pendiente") return { ok: false, error: t.estado === "recibido" ? "Ya fue recibido: se corrige con un ajuste." : "Ya estaba cancelado." };
+  if (t.reg_salida) {
+    const a = anular(t.reg_salida, "Traslado cancelado", empleado);
+    if (!a || !a.ok) return a || { ok: false, error: "No se pudo cancelar el envío." };
+  }
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    _hojaTraslados();
+    _actualizarCrudo("Traslados", t.id, { estado: "cancelado", cancelado_por: empleado.nombre, cancelado_ts: Date.now() });
+    _auditar("traslado_cancelado", empleado.id, empleado.nombre, t.origen + " → " + t.destino + " (traslado " + t.id + ")");
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+/** Resuelve una diferencia: «devolver» vuelve a la planta (ingreso), «baja» la descuenta con motivo (el stock no cambia: ya estaba fuera). */
+function trasladoDiferencia(trasladoId, resolucion, motivo, empleado) {
+  if (["admin", "supervisor", "encargado"].indexOf(empleado.rol) === -1) return { ok: false, error: "Esto lo resuelve el franquiciado o el responsable de local." };
+  const t = _leerTraslados().filter((x) => String(x.id) === String(trasladoId))[0];
+  if (!t) return { ok: false, error: "No se encontró el traslado." };
+  if (!_puedeVerLocal(empleado, t.origen) && !_puedeVerLocal(empleado, t.destino)) return { ok: false, error: "No tenés acceso a ese traslado." };
+  if (t.dif_estado !== "abierta") return { ok: false, error: "Esa diferencia ya está resuelta." };
+  if (resolucion !== "devolver" && resolucion !== "baja") return { ok: false, error: "Elegí qué hacer con el faltante." };
+  const motivo2 = String(motivo || "").trim();
+  if (motivo2.length < 3) return { ok: false, error: "Escribí el motivo." };
+  const dif = _trJson(t.dif);
+  if (resolucion === "devolver") {
+    if (!_puedeVerLocal(empleado, t.origen)) return { ok: false, error: "Para devolverlo a la planta necesitás acceso a la planta." };
+    const r = registrar("traslado-" + t.id + "-d", "ingreso", t.origen, dif, "", empleado, "", "transferencia", "Diferencia devuelta de " + t.destino + ": " + motivo2, null, null, null, "", null, null, null);
+    if (!r || !r.ok) return r || { ok: false, error: "No se pudo devolver a la planta." };
+  }
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    _hojaTraslados();
+    _actualizarCrudo("Traslados", t.id, { dif_estado: resolucion === "devolver" ? "devuelta" : "baja", dif_resuelto_por: empleado.nombre, dif_resuelto_ts: Date.now(), dif_motivo: motivo2 });
+    _auditar("traslado_diferencia_" + resolucion, empleado.id, empleado.nombre, t.origen + " → " + t.destino + ": " + _trSuma(dif) + " u. · " + motivo2 + " (traslado " + t.id + ")");
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+/** Lista de traslados del local (últimos 60 días, más lo pendiente o con diferencia abierta) y, si la persona maneja
+ *  varios lugares, un resumen de cada uno (unidades en stock y unidades en camino). */
+function trasladosLista(local, empleado) {
+  if (!local) return { ok: false, error: "Falta el local." };
+  if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
+  const l = String(local).trim(), desde = Date.now() - 60 * 86400000;
+  const todos = _leerTraslados();
+  const lista = todos.filter((t) => (String(t.origen) === l || String(t.destino) === l) &&
+    (t.estado === "pendiente" || t.dif_estado === "abierta" || Number(t.enviado_ts) >= desde)).map(_trasladoPublico).reverse();
+  const out = { ok: true, traslados: lista };
+  const lugares = _localesDe(empleado);
+  if (lugares.length > 1) {
+    const tipoDe = {};
+    _leerCrudo("Sabores").forEach((s) => { tipoDe[String(s.id)] = String(s.tipo || ""); });
+    out.resumen = lugares.map((lg) => {
+      const stock = _stockActualLocal(lg);
+      const unidades = Object.keys(stock).reduce((a, id) => a + (tipoDe[id] === "g" ? 0 : Math.max(0, Number(stock[id]) || 0)), 0);
+      const enCamino = todos.filter((t) => t.estado === "pendiente" && String(t.origen) === lg).reduce((a, t) => a + _trSuma(_trJson(t.items)), 0);
+      return { local: lg, deposito: _esDeposito(lg), unidades: unidades, enCamino: enCamino };
+    });
+  }
+  return out;
 }

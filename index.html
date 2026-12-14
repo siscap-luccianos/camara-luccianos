@@ -1156,6 +1156,19 @@ body:has(.etiqOv){overflow:hidden}
 .menuGrid{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;align-items:stretch}
 .menuGrid.solo{grid-template-columns:1fr;max-width:640px}
 @media (max-width:760px){.menuGrid{grid-template-columns:1fr}}
+/* Traslados planta → local */
+.trCard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.trCard.pend{border-color:rgba(var(--warn-rgb),.45);background:var(--warn-soft)}.trCard.dif{border-color:rgba(var(--alert-rgb),.45);background:var(--alert-soft)}
+.trTop{display:flex;justify-content:space-between;align-items:center;gap:8px}.trSub{margin:6px 0 2px;font-size:.88rem}.trItems{margin:4px 0 10px;font-size:.84rem;color:var(--muted);line-height:1.45}
+.trChip{font-size:.7rem;font-weight:800;border-radius:99px;padding:2px 9px;background:var(--accent-soft);color:var(--accent)}.trChip.rojo{background:var(--alert);color:#fff}
+.trNota{display:block;margin-top:6px;color:var(--muted)}
+.trAviso{border-radius:12px;padding:10px 12px;margin:10px 0;font-size:.88rem;background:var(--warn-soft);color:var(--warn)}.trAviso.rojo{background:var(--alert-soft);color:var(--alert)}.trAviso.ok{background:var(--ok-soft);color:var(--ok)}
+.trFila{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.trFila:last-child{border-bottom:0}.trFila small{display:block;color:var(--muted);font-size:.76rem}
+.trStep{display:flex;align-items:center;gap:8px}.trStep button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:800 1.2rem var(--body);cursor:pointer}.trStep output{min-width:34px;text-align:center;font-weight:800;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.trDests{display:flex;gap:8px;flex-wrap:wrap}.trDest{flex:1 1 140px;min-height:48px;font:inherit;font-weight:800;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;cursor:pointer}.trDest[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.trBtns{display:flex;gap:8px;flex-wrap:wrap}.trBtns .btn{flex:1 1 150px}.trTbl{width:100%;border-collapse:collapse;font-size:.88rem}.trTbl th,.trTbl td{text-align:center;padding:7px 4px;border-bottom:1px solid var(--line)}.trTbl th:first-child,.trTbl td:first-child{text-align:left}
+.btn.sec{background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
+
 .menuHero{all:unset;box-sizing:border-box;cursor:pointer;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px;min-height:300px;padding:24px;border-radius:26px;color:#FFF7E8;
  background:radial-gradient(circle at 92% 4%,rgba(224,192,122,.55),transparent 58%),radial-gradient(circle at 4% 100%,rgba(232,100,122,.34),transparent 55%),radial-gradient(circle at 55% 45%,rgba(53,167,201,.22),transparent 50%),linear-gradient(150deg,rgba(255,255,255,.16),rgba(255,255,255,0) 60%),#51453D;
  border:1.5px solid rgba(255,224,138,.85);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),0 0 0 5px rgba(224,192,122,.14),0 0 38px rgba(224,192,122,.35),0 22px 44px -18px rgba(60,35,10,.65)}
@@ -2030,7 +2043,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.259.0";
+const FRONTEND_VERSION = "1.260.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4084,14 +4097,14 @@ function valorLocalHeader(){
 function renderHeader(){
   const st = S.stock!==undefined ? stockMap() : {};
   const al = S.sabores.length ? alertas(st) : [];
-  const puedeElegirLocal = S.empleado.rol==="admin" || S.empleado.rol==="supervisor";
+  const puedeElegirLocal = S.empleado.rol==="admin" || S.empleado.rol==="supervisor" || esMultiLugar();
   return `<header>
     <div class="brand">
       <div class="tit"><h1><small>front v${esc(FRONTEND_VERSION)}${S.backendVersion?` · back v${esc(S.backendVersion)}`:""}${S.loginMs?` · login ${(S.loginMs/1000).toFixed(1)} s`:""}${S.cargaMs?` · datos ${(S.cargaMs/1000).toFixed(1)} s`:""}</small>LogiStock Lucciano's</h1></div>
       <div class="localSel">
         <label for="local">Equipo</label>
         ${puedeElegirLocal
-          ? `<input type="text" id="local" list="localList" value="${esc(valorLocalHeader())}" autocomplete="off"><datalist id="localList">${esOperador()?`<option value="Operaciones"></option>`:""}${S.locales.filter(l=>!l.esGestion).map(l=>`<option value="${esc(l.nombre)}"></option>`).join("")}</datalist>`
+          ? `<input type="text" id="local" list="localList" value="${esc(valorLocalHeader())}" autocomplete="off"><datalist id="localList">${esOperador()?`<option value="Operaciones"></option>`:""}${S.locales.filter(l=>!l.esGestion&&(!esMultiLugar()||misLugares().indexOf(l.nombre)!==-1)).map(l=>`<option value="${esc(l.nombre)}"></option>`).join("")}</datalist>`
           : `<span class="localFija">${esc(S.local||"")}</span>`}
       </div>
       ${esOperador() && S.local ? `<button type="button" class="btn ghost" data-ir-operaciones="1">Operaciones</button>` : ""}
@@ -4858,13 +4871,13 @@ function renderNav(){
   if(!S.empleado) return "";
   const al = S.sabores.length ? alertas(stockMap()) : [];
   const esColaborador = S.empleado.rol==="colaborador";
-  const tabs = [["salida","Salida"], esColaborador?["devolucion","Devolución"]:["ingreso","Ingreso"]];
+  const tabs = [["salida",esDeposito()?"Enviar":"Salida"], esColaborador?["devolucion","Devolución"]:["ingreso","Ingreso"]];
   if(!esColaborador) tabs.push(["stock","Stock"]);
   tabs.push(["historial","Historial"]);
   if(S.empleado.rol==="admin"||S.empleado.rol==="supervisor"||S.empleado.rol==="encargado") tabs.push(["equipo","Equipo"]);
   if(S.empleado.rol==="admin"||S.empleado.rol==="encargado") tabs.push(["sabores","Sabores"]);
   if(S.stockValorizado) tabs.push(["gestion","Gestión"]);
-  return `<nav role="tablist" id="tabs" class="bottomNav${tabs.length<=3?" navCorta":""}">${tabs.map(([t,l])=>`<button role="tab" data-t="${t}" aria-selected="${S.tab===t}">${ICONOS_TAB[t]}<span>${l}</span>${t==="stock"&&al.length?`<span class="n">${al.length}</span>`:""}</button>`).join("")}</nav>`;
+  return `<nav role="tablist" id="tabs" class="bottomNav${tabs.length<=3?" navCorta":""}">${tabs.map(([t,l])=>`<button role="tab" data-t="${t}" aria-selected="${S.tab===t}">${ICONOS_TAB[t]}<span>${l}</span>${t==="stock"&&al.length?`<span class="n">${al.length}</span>`:""}${t==="ingreso"&&trasladosPorRecibir().length?`<span class="n">${trasladosPorRecibir().length}</span>`:""}</button>`).join("")}</nav>`;
 }
 
 /* ---------- Panel de locales (solo admin) ---------- */
@@ -5613,6 +5626,7 @@ function menuSalidaHTML(){
   return menuPrincipalHTML("Salida","salida",t,"Empezar el retiro");
 }
 function gridSalida(st){
+  if(esDeposito()) return gridEnviarPlanta(st);
   if(S.modoDesperdicio) return gridDesperdicio(st);
   if(S.modoVenta) return gridVentaDia(st);
   if(S.verVencimientos) return vencimientosPantallaHTML();
@@ -6119,18 +6133,19 @@ function accionesIngresoHTML(hayPendiente,soloProd,soloEsc){
 }
 /** Menú «¿Qué vas a hacer?»: primero se elige la acción, recién después aparece la lista de sabores. */
 function menuIngresoHTML(){
-  const rol=S.empleado.rol, resp=puedeDevolverPorOtro(), t=[];
+  const rol=S.empleado.rol, resp=puedeDevolverPorOtro()&&!esDeposito(), t=[];
   const tile=(k,ic,tit,sub)=>t.push({attr:`data-ing-menu="${k}"`,ic,tit,sub});
   if(rol!=="colaborador") tile("merc","box","Mercadería que llegó","Con remito de fábrica, lector de foto o motivo escrito.");
-  tile("dev","undo","Devolución","Lo que sacó cualquiera del equipo y vuelve a la cámara.");
-  if(puedeTransferir()) tile("transf","tr","Transferencia recibida","Te la mandó otro local. Local de origen y lector.");
+  if(!esDeposito()) tile("dev","undo","Devolución","Lo que sacó cualquiera del equipo y vuelve a la cámara.");
+  if(puedeTransferir()&&!esDeposito()) tile("transf","tr","Transferencia recibida","Te la mandó otro local. Local de origen y lector.");
   if(puedeCambioSabor()) tile("cambio","swap","Llegó un sabor mal rotulado","Cambio de sabor: figura uno y era otro.");
-  if(S.produccionLocal) tile("prod","prod","Producción","Lo que fabricás en el local (kilos y vasquetas).");
+  if(S.produccionLocal&&!esDeposito()) tile("prod","prod","Producción","Lo que fabricás en el local (kilos y vasquetas).");
   if(resp) tile("compa","undo","Devolver por un compañero","Se fue y dejó algo pendiente: lo devolvés a su nombre.");
-  return menuPrincipalHTML("Ingreso","ingreso",t,rol!=="colaborador"?"Cargar mercadería":"Cargar devolución");
+  return trasladosPendientesHTML()+menuPrincipalHTML("Ingreso","ingreso",t,rol!=="colaborador"?"Cargar mercadería":"Cargar devolución");
 }
 function gridIngreso(st){
   if(S.lectorRemito) return lectorRemitoView();
+  if(S.recibirTraslado) return gridRecibirTraslado();
   if(S.modoCambio) return gridCambioSabor(st);
   if(!S.ingresoElegido) return menuIngresoHTML();
   const cart=S.cart.ingreso;
@@ -6372,7 +6387,7 @@ function stockViewGeneral(st){
   const lun0=lunesDe(Date.now()), sem3=[3,2,1].map(k=>Math.round(S.sabores.filter(sb=>sb.tipo!=="g").reduce((a,sb)=>a+salidasPorDia(sb.id,addDias(lun0,-7*k),7).reduce((x,y)=>x+y,0),0)));
   const puedeGestionar = S.empleado.rol!=="colaborador";
   if(puedeGestionar) cargarInicialUnaVez();
-  const puedePedido = S.empleado.rol!=="colaborador";
+  const puedePedido = S.empleado.rol!=="colaborador" && !esDeposito();
   const last=S.stock?new Date(S.stock.ts).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):null;
   const listaVisible = listaFiltrada(st);
 
@@ -6395,6 +6410,7 @@ function stockViewGeneral(st){
     ${km?`<div class="kpi"><span class="lbl">Kilos de helado en cámara</span><span class="val">${fmtKg(kgReal)} kg</span><span class="sub">${sinKilos?`${sinKilos} ${sinKilos===1?"sabor sin kilos cargados":"sabores sin kilos cargados"}: se cargan con un conteo con kilos`:"Lo que entró menos lo que salió, pesado"}</span></div>`:""}
     ${(!km&&kgTotal>0)?`<div class="kpi"><span class="lbl">Peso en cámara (estimado)</span><span class="val">${kgTotal.toFixed(1)} kg</span><span class="sub">Según el peso promedio cargado por sabor, no el peso real</span></div>`:""}
   </div>
+  ${trasladosStockHTML()}
   ${puedeGestionar?riesgoAvisoHTML():""}
   ${bannerBorradorConteoHTML_si(puedeGestionar)}
   ${stockAccionesHTML(puedePedido,puedeGestionar,al,pedidoTotal,{consumoSemanal,sem3})}
@@ -8568,6 +8584,7 @@ async function cargarDatos(){
   S.saboresExcluidos = r.excluidos || []; S.saboresFuera = r.fueraDePais || []; S.paisLocal = r.pais || "";
   S.controlEquipos = !!r.controlEquipos; S.escanerPeso = !!r.escanerPeso; S.escanerSalida = !!(r.escanerSalida||r.escanerPeso); S.escanerConteo = !!(r.escanerConteo||r.escanerPeso); S.sinEscaner = !!r.sinEscaner; S.kilosReales = !!r.kilosReales; S.kilosSoloConteo = !!r.kilosSoloConteo; S.stockValorizado = !!r.stockValorizado; S.ventaDia = !!r.ventaDia; S.produccionLocal = !!r.produccion; S.produccionRubros = r.produccionRubros || []; S.produccionSabores = (r.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.ingresoSoloProduccion;
   S.regs = r.registros;
+  S.deposito = !!r.deposito; S.traslados = r.traslados || [];
   S.stock = r.stock; S.chocoLocal = r.chocoLocal || null;
   if(S.stockValorizado && S.preciosLocal!==local && !S.errorPrecios) cargarPrecios(); // se piden de fondo, antes de que se abra Gestión
   guardarDatosCache(local, {sabores:r.sabores, excluidos:r.excluidos||[], produccion:!!r.produccion, escanerPeso:!!r.escanerPeso, escanerSalida:!!(r.escanerSalida||r.escanerPeso), escanerConteo:!!(r.escanerConteo||r.escanerPeso), sinEscaner:!!r.sinEscaner, kilosReales:!!r.kilosReales, kilosSoloConteo:!!r.kilosSoloConteo, ventaDia:!!r.ventaDia, produccionRubros:r.produccionRubros||[], produccionSabores:r.produccionSabores||[], ingresoSoloProduccion:!!r.ingresoSoloProduccion, registros:r.registros, stock:r.stock});
@@ -8585,7 +8602,7 @@ function iniciarPolling(){
   S.pollTimer = setInterval(()=>{ cargarDatos(); colaFlush(); }, POLL_MS);
 }
 function setLocal(local){
-  S.local = local; S.chocoLocal = null; S.hubInicial=false; resetIngresoMenu(); resetSalidaMenu(); S.stockValorizado=false; S.precios=null; S.preciosLocal=""; S.errorPrecios=null; S.invGestion=null; S.invGestionLocal=""; S.gvDef=null; S.filtroValor="todos"; S.catValor="todas"; S.catValorAbierta=false; S.controlEquipos=false; S.equipos=undefined; S.subEquipo="empleados"; S.sabores=[]; S.saboresPorId={}; S.saboresExcluidos=[]; S.saboresFuera=[]; S.paisLocal=""; S.produccionLocal=false; S.escanerPeso=false; S.ventaDia=false; S.produccionRubros=[]; S.produccionSabores=[]; S.ingresoSoloProduccion=false; S.regs=[]; limpiarPesos(); S.stock=undefined; S.errorCarga=null;
+  S.local = local; S.chocoLocal = null; S.hubInicial=false; S.deposito=false; S.traslados=[]; resetTraslados(); resetIngresoMenu(); resetSalidaMenu(); S.stockValorizado=false; S.precios=null; S.preciosLocal=""; S.errorPrecios=null; S.invGestion=null; S.invGestionLocal=""; S.gvDef=null; S.filtroValor="todos"; S.catValor="todas"; S.catValorAbierta=false; S.controlEquipos=false; S.equipos=undefined; S.subEquipo="empleados"; S.sabores=[]; S.saboresPorId={}; S.saboresExcluidos=[]; S.saboresFuera=[]; S.paisLocal=""; S.produccionLocal=false; S.escanerPeso=false; S.ventaDia=false; S.produccionRubros=[]; S.produccionSabores=[]; S.ingresoSoloProduccion=false; S.regs=[]; limpiarPesos(); S.stock=undefined; S.errorCarga=null;
   try{ ls.set("ultimoLocal", local); }catch(e){}
   S.cart={salida:{},ingreso:{},devolucion:{},desperdicio:{},produccion:{},venta:{}}; S.kilosProduccion={}; S.vencimientos={}; S.vencOmit={}; S.lotePick={}; limpiarLotesExtra("ing:"); S.modoDevolucion=false; S.modoDesperdicio=false; S.modoVenta=false; S.fechaVenta=""; resetTipoChoco(); S.modoProduccion=false; S.motivoDesperdicio=""; S.inv=null; S.conteo=null; resetConteoEsc(); S.conteoAlcance="todo"; S.conteoRevisar=false; S.conteoTocado={}; S.conteoAck={}; S.conteoInicio=0; S.verPedido=false; S.verResumenPedido=false; S.confirm=false; S.equipo=undefined; S.errorEquipo=null; S.pedidoAdj={}; S.categoriaHist="todas"; S.tipoHist="todos"; S.rangoHist="s0"; S.calHist=null; S.rangoMenu=false;
   // Pintamos al toque con lo último que vimos de este local (si lo vimos antes)
@@ -9651,7 +9668,7 @@ function aplicarLocalHeader(input, avisar){
     irAOperaciones();
     return;
   }
-  const match=resolverLocalEscrito(v, S.locales.filter(l=>!l.esGestion));
+  const match=resolverLocalEscrito(v, S.locales.filter(l=>!l.esGestion&&(!esMultiLugar()||misLugares().indexOf(l.nombre)!==-1)));
   if(match && match.nombre!==S.local) setLocal(match.nombre);
   else {
     if((avisar||S.enterLocal) && !match && v) toast("Hay varios locales con ese nombre o ninguno: elegí uno de la lista.");
@@ -9790,6 +9807,7 @@ async function start(){
   cargarLocalesSiFalta(); // en paralelo, no bloquea el primer render
   if(S.token && S.empleado){
     S.local = S.deviceLocal || S.empleado.local || S.local;
+    if(esMultiLugar()){ const ult=ls.get("ultimoLocal",""); if(ult&&misLugares().indexOf(ult)!==-1) S.local=ult }
     if(!S.local && (S.empleado.rol==="admin"||S.empleado.rol==="supervisor")){
       const ultimo = ls.get("ultimoLocal","");
       if(ultimo===OPERACIONES_RECUERDO){
@@ -11005,6 +11023,156 @@ function scheduleRender(){
   _renderProgramado=true;
   requestAnimationFrame(()=>{ _renderProgramado=false; renderApp(); });
 }
+/* ============================================================
+   TRASLADOS: planta (depósito) → local. Mock aprobado por Gabi (Chile: Parque Arauco, Alto Las Condes y la Planta).
+   - La planta no tiene consumo: solo Ingreso y «Enviar a un local». Lo enviado queda pendiente hasta que el local lo recibe.
+   - El local revisa lo que llegó: si falta algo queda una «diferencia» que el franquiciado/responsable devuelve a la planta o da de baja.
+   - Una persona puede manejar varios lugares (Empleados.locales_extra): entra una vez y cambia con el selector de arriba.
+============================================================ */
+function misLugares(){ return (S.empleado&&S.empleado.locales)||[] }
+function esMultiLugar(){ return !esOperador() && misLugares().length>1 }
+function esDeposito(){ return !!S.deposito }
+function resetTraslados(){ S.recibirTraslado=null; S.recibidos={}; S.envDest=""; S.envCant={}; S.trasladoEnviando=false; S.resumen=null; S.resumenTs=0 }
+function trasladosPara(fn){ return (S.traslados||[]).filter(fn) }
+function trasladosPorRecibir(){ return trasladosPara(t=>t.estado==="pendiente"&&t.destino===S.local) }
+function trasladosEnCamino(){ return trasladosPara(t=>t.estado==="pendiente"&&t.origen===S.local) }
+function trasladosConDif(){ return trasladosPara(t=>t.difEstado==="abierta") }
+function trItemsTxt(items){
+  return Object.keys(items||{}).map(id=>{ const q=+items[id]||0; const sb=S.saboresPorId[id]; return esc(nombre(id))+" ×"+(sb&&sb.tipo==="g"?fmtG(q):q) }).join(" · ");
+}
+function trTotal(items){ return Object.keys(items||{}).reduce((a,id)=>{ const sb=S.saboresPorId[id]; return a+((sb&&sb.tipo==="g")?0:(+items[id]||0)) },0) }
+function trFecha(ts){ return ts?new Date(ts).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"" }
+function trVieja(t){ return Date.now()-(+t.enviadoTs||0) > 24*3600*1000 }
+
+/* ----- Tarjetas «por recibir» (arriba del menú de Ingreso del local que espera mercadería) ----- */
+function trasladosPendientesHTML(){
+  const l=trasladosPorRecibir();
+  if(!l.length) return "";
+  return l.map(t=>`<div class="trCard pend"><div class="trTop"><b>Pendiente de recibir</b><span class="trChip${trVieja(t)?" rojo":""}">${trVieja(t)?"Hace más de 1 día":"En camino"}</span></div>
+    <p class="trSub">Desde <b>${esc(t.origen)}</b> · ${trTotal(t.items)} u. · enviado por ${esc(t.enviadoPor||"")} el ${esc(trFecha(t.enviadoTs))}</p>
+    <p class="trItems">${trItemsTxt(t.items)}</p>
+    <button type="button" class="btn" data-tr-recibir="${t.id}">Revisar y recibir</button>
+    <small class="trNota">Mientras no lo recibas, no suma al stock del local.</small></div>`).join("");
+}
+
+/* ----- Recibir: cada sabor arranca con lo enviado; si llegó menos, se baja y queda la diferencia ----- */
+function gridRecibirTraslado(){
+  const t=(S.traslados||[]).find(x=>String(x.id)===String(S.recibirTraslado));
+  if(!t||t.estado!=="pendiente"){ S.recibirTraslado=null; return menuIngresoHTML() }
+  const ids=Object.keys(t.items);
+  const rec=id=>{ const v=S.recibidos[id]; return v==null?+t.items[id]:v };
+  const enviado=trTotal(t.items), recibido=ids.reduce((a,id)=>{ const sb=S.saboresPorId[id]; return a+((sb&&sb.tipo==="g")?0:rec(id)) },0);
+  const hayDif=ids.some(id=>rec(id)<+t.items[id]);
+  const paso=id=>{ const sb=S.saboresPorId[id]; return sb&&sb.tipo==="g"?(+sb.cantidad_maestra||2500):1 };
+  const fila=id=>{ const sb=S.saboresPorId[id]||{}, g=sb.tipo==="g";
+    return `<div class="trFila"><div><b>${esc(nombre(id))}</b><small>Enviado ${g?fmtG(t.items[id]):t.items[id]}</small></div>
+      <div class="trStep"><button type="button" data-tr-rec="${id}" data-d="-1" aria-label="Menos">−</button><output>${g?fmtG(rec(id)):rec(id)}</output><button type="button" data-tr-rec="${id}" data-d="1" aria-label="Más">+</button></div></div>` };
+  return `<button class="btn volver" type="button" id="trVolver" style="margin-bottom:12px">‹ Volver</button>
+  <p class="sec">Recibir de ${esc(t.origen)}</p>
+  <div class="trCard">${ids.map(fila).join("")}</div>
+  ${hayDif?`<div class="trAviso rojo"><b>Hay diferencia:</b> enviado ${enviado}, recibido ${recibido}. Se va a registrar${enviado-recibido>0?" (faltan "+(enviado-recibido)+")":""}.</div>`:`<div class="trAviso ok">Todo coincide con lo enviado.</div>`}
+  <button type="button" class="btn" id="trConfirmarRecibo" data-tr-id="${t.id}" ${S.trasladoEnviando?"disabled":""}>${S.trasladoEnviando?"Guardando…":hayDif?"Confirmar con diferencia":"Todo bien, recibir"}</button>`;
+}
+
+/* ----- Enviar (solo en la planta): reemplaza a la Salida común ----- */
+function destinosTraslado(){
+  const lugares=misLugares();
+  const base=esOperador()?S.locales.filter(l=>!l.esGestion&&!l.deposito).map(l=>l.nombre):lugares.filter(n=>{ const l=S.locales.find(x=>x.nombre===n); return !(l&&l.deposito) });
+  return base.filter(n=>n!==S.local);
+}
+function gridEnviarPlanta(st){
+  const dest=destinosTraslado(), cart=S.envCant||{};
+  if(!S.envDest&&dest.length===1) S.envDest=dest[0];
+  const list=listaFiltrada(st).filter(s=>(st[s.id]||0)>0);
+  const paso=s=>s.tipo==="g"?(+s.cantidad_maestra||2500):1;
+  const total=Object.keys(cart).reduce((a,id)=>{ const sb=S.saboresPorId[id]; return a+((sb&&sb.tipo==="g")?0:(cart[id]||0)) },0);
+  const hay=Object.values(cart).some(q=>q>0);
+  const row=s=>{ const q=cart[s.id]||0, g=s.tipo==="g";
+    return `<div class="row">${plateHTML(s.id)}<div class="nm">${esc(s.nombre)}<div class="meta">Hay ${g?fmtG(st[s.id]):st[s.id]} en la planta</div></div>
+      <div class="stepper"><button type="button" data-env-dec="${s.id}" aria-label="Restar">−</button><span class="n"${g?' style="min-width:5.5em;white-space:nowrap"':""}>${g?fmtG(q):q}</span><button type="button" data-env-inc="${s.id}" aria-label="Sumar">+</button></div></div>` };
+  return `<p class="sec">Envía: <b>${esc(S.empleado.nombre)}</b></p>
+  <h2 class="ingPreg">Enviar a un local</h2>
+  ${trasladosEnCamino().length?`<div class="trCard"><div class="trTop"><b>En camino</b></div>${trasladosEnCamino().map(t=>`<p class="trSub">A <b>${esc(t.destino)}</b> · ${trTotal(t.items)} u. · ${esc(trFecha(t.enviadoTs))}${trVieja(t)?` <span class="trChip rojo">Hace más de 1 día</span>`:""} <button type="button" class="chip" data-tr-cancelar="${t.id}">Cancelar envío</button></p>`).join("")}</div>`:""}
+  ${dest.length?`<p class="sec" style="margin-top:12px">¿A qué local va?</p><div class="trDests">${dest.map(d=>`<button type="button" class="trDest" data-env-dest="${esc(d)}" aria-pressed="${S.envDest===d}">${esc(d)}</button>`).join("")}</div>`:`<div class="trAviso rojo">No hay locales a donde enviar: a esta persona le falta asignar los locales.</div>`}
+  ${chipFiltros()}
+  <div class="rows" style="margin-top:12px">${list.length?list.map(row).join(""):`<div class="empty">No hay stock en la planta para enviar.</div>`}</div>
+  <div class="trCard" style="margin-top:12px"><b>${total} unidades</b>${S.envDest?` a ${esc(S.envDest)}`:""}<br><small class="trNota">La planta descuenta ahora. El local suma recién cuando lo confirme.</small></div>
+  <button type="button" class="btn" id="trEnviar" ${hay&&S.envDest&&!S.trasladoEnviando?"":"disabled"} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":S.envDest?"Enviar a "+esc(S.envDest):"Elegí el local de destino"}</button>`;
+}
+
+/* ----- Stock: diferencias abiertas, envíos en camino y, si maneja varios lugares, el resumen de cada uno ----- */
+function cargarResumenLugares(){
+  if(S.resumenCargando||!S.local) return;
+  S.resumenCargando=true; S.resumenTs=Date.now();
+  api("traslados",{local:S.local}).then(r=>{ S.resumenCargando=false; if(r&&r.ok){ S.resumen=r.resumen||null; const ae=document.activeElement, escribiendo=ae&&(ae.tagName==="INPUT"||ae.tagName==="TEXTAREA")&&ae.id!=="local"; if(S.tab==="stock"&&!escribiendo) renderApp() } }).catch(()=>{ S.resumenCargando=false });
+}
+function trasladosStockHTML(){
+  if(!S.empleado||S.empleado.rol==="colaborador") return "";
+  let h="";
+  if(esMultiLugar()&&(!S.resumenTs||Date.now()-S.resumenTs>60000)) cargarResumenLugares();
+  if(S.resumen&&S.resumen.length){
+    h+=`<div class="trCard"><p class="sec" style="margin:0 0 6px">Tus lugares</p><table class="trTbl"><tr><th>Lugar</th><th>Unidades</th><th>En camino</th></tr>${S.resumen.map(x=>`<tr><td>${esc(x.local)}${x.deposito?` <span class="trChip">Planta</span>`:""}</td><td>${x.unidades}</td><td>${x.enCamino||""}</td></tr>`).join("")}</table></div>`;
+  }
+  const por=trasladosPorRecibir(); if(por.length) h+=`<div class="trAviso">Tenés ${por.length} ${por.length===1?"envío":"envíos"} por recibir. Está en Ingreso.</div>`;
+  const dif=trasladosConDif();
+  h+=dif.map(t=>{ const d=t.dif||{}; return `<div class="trCard dif"><div class="trTop"><b>Diferencia en tránsito</b><span class="trChip rojo">Faltan ${trTotal(d)}</span></div>
+    <p class="trSub">${esc(t.origen)} → ${esc(t.destino)} · enviado ${trTotal(t.items)}, recibido ${trTotal(t.recibidos)}</p><p class="trItems">${trItemsTxt(d)}</p>
+    ${["admin","supervisor","encargado"].indexOf(S.empleado.rol)!==-1?`<div class="trBtns"><button type="button" class="btn sec" data-tr-dif="${t.id}" data-res="devolver">Devolver a la planta</button><button type="button" class="btn sec" data-tr-dif="${t.id}" data-res="baja">Dar de baja</button></div>`:""}</div>` }).join("");
+  return h;
+}
+
+/* ----- Clicks ----- */
+document.addEventListener("click",async e=>{
+  const t=e.target.closest&&e.target.closest("[data-tr-recibir],[data-tr-rec],#trVolver,#trConfirmarRecibo,[data-env-dest],[data-env-inc],[data-env-dec],#trEnviar,[data-tr-cancelar],[data-tr-dif]");
+  if(!t) return;
+  if(t.dataset.trRecibir){ S.recibirTraslado=t.dataset.trRecibir; S.recibidos={}; S.ingresoElegido=false; renderApp(); return }
+  if(t.id==="trVolver"){ S.recibirTraslado=null; S.recibidos={}; renderApp(); return }
+  if(t.dataset.trRec){
+    S.recibidos=S.recibidos||{}; const tr=(S.traslados||[]).find(x=>String(x.id)===String(S.recibirTraslado)); if(!tr) return;
+    const id=t.dataset.trRec, sb=S.saboresPorId[id]||{}, paso=sb.tipo==="g"?(+sb.cantidad_maestra||2500):1;
+    const act=S.recibidos[id]==null?+tr.items[id]:S.recibidos[id];
+    S.recibidos[id]=Math.max(0,Math.min(+tr.items[id],act+(+t.dataset.d)*paso)); renderApp(); return }
+  if(t.id==="trConfirmarRecibo"){
+    if(S.trasladoEnviando) return;
+    const tr=(S.traslados||[]).find(x=>String(x.id)===String(S.recibirTraslado)); if(!tr) return;
+    const rec={}; Object.keys(tr.items).forEach(id=>{ rec[id]=S.recibidos[id]==null?+tr.items[id]:S.recibidos[id] });
+    const falta=Object.keys(tr.items).some(id=>rec[id]<+tr.items[id]);
+    if(falta && !confirm("Hay diferencia con lo enviado. ¿Confirmás lo que recibiste? La diferencia queda registrada.")) return;
+    S.trasladoEnviando=true; renderApp();
+    const r=await api("trasladoRecibir",{trasladoId:tr.id,recibidos:rec});
+    S.trasladoEnviando=false;
+    if(r&&r.ok){ toast(r.diferencia?"Recibido con diferencia: quedó registrada.":"Recibido ✓"); S.recibirTraslado=null; S.recibidos={}; await cargarDatos(); renderApp() }
+    else { toast((r&&r.error)||"No se pudo registrar. Revisá la señal."); renderApp() }
+    return }
+  if(t.dataset.envDest){ S.envDest=t.dataset.envDest; renderApp(); return }
+  if(t.dataset.envInc||t.dataset.envDec){
+    S.envCant=S.envCant||{}; const id=t.dataset.envInc||t.dataset.envDec, sb=S.saboresPorId[id]||{}, paso=sb.tipo==="g"?(+sb.cantidad_maestra||2500):1, st=stockMap();
+    const act=S.envCant[id]||0, nuevo=act+(t.dataset.envInc?paso:-paso);
+    if(nuevo>(st[id]||0)){ toast("No hay más stock de ese sabor en la planta."); return }
+    S.envCant[id]=Math.max(0,nuevo); renderApp(); return }
+  if(t.id==="trEnviar"){
+    if(S.trasladoEnviando||!S.envDest) return;
+    const items={}; Object.keys(S.envCant).forEach(id=>{ if(S.envCant[id]>0) items[id]=S.envCant[id] });
+    if(!Object.keys(items).length) return;
+    if(!confirm("¿Enviar "+trTotal(items)+" unidades a "+S.envDest+"? La planta descuenta ahora.")) return;
+    S.trasladoEnviando=true; renderApp();
+    const r=await api("trasladoEnviar",{clienteId:uuid(),origen:S.local,destino:S.envDest,items});
+    S.trasladoEnviando=false;
+    if(r&&r.ok){ toast("Enviado a "+S.envDest+" ✓"); S.envCant={}; await cargarDatos(); renderApp() }
+    else { toast((r&&r.error)||"No se pudo enviar. Hace falta señal."); renderApp() }
+    return }
+  if(t.dataset.trCancelar){
+    if(!confirm("¿Cancelar este envío? Vuelve al stock de la planta.")) return;
+    const r=await api("trasladoCancelar",{trasladoId:t.dataset.trCancelar});
+    if(r&&r.ok){ toast("Envío cancelado"); await cargarDatos(); renderApp() } else toast((r&&r.error)||"No se pudo cancelar."); return }
+  if(t.dataset.trDif){
+    const res=t.dataset.res, motivo=prompt(res==="devolver"?"Motivo (ej. «no llegó en el camión»). El faltante vuelve a la planta:":"Motivo de la baja (ej. «se rompió»):");
+    if(!motivo) return;
+    const r=await api("trasladoDiferencia",{trasladoId:t.dataset.trDif,resolucion:res,motivo});
+    if(r&&r.ok){ toast("Diferencia resuelta ✓"); await cargarDatos(); S.resumenTs=0; renderApp() } else toast((r&&r.error)||"No se pudo resolver.");
+    return }
+});
+
 function renderApp(){
   _lotesMemo=null; _riesgoMemo=null;
   guardarTabLocal();
