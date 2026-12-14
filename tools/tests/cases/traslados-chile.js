@@ -8,19 +8,19 @@ const { chromium } = require("playwright");
   let fallas = 0; const ok = (c, m) => { console.log((c ? "OK   " : "FALLA") + " " + m); if (!c) fallas++ };
   const tipear = async pin => { for (const d of pin) await page.click(`[data-tecla="${d}"]`) };
   const texto = async () => (await page.innerText("main")).replace(/\s+/g, " ");
-  const irA = async lugar => { await page.fill("#local", lugar); await page.press("#local", "Enter"); await page.waitForTimeout(900) };
+  const irA = async lugar => { await page.click("#lugarBtn"); await page.click(`[data-lugar="${lugar}"]`); await page.waitForTimeout(900) };
   const tab = async t => { await page.click(`#tabs [data-t="${t}"]`); await page.waitForTimeout(500) };
   // Login: entra una vez como franquiciado de Alto Las Condes
   await page.goto("http://localhost:8987/"); await page.waitForSelector("#authLocal");
   await page.fill("#authLocal", "Alto Las Condes"); await page.click("#authLocalOk");
   await page.waitForSelector("[data-authemp]"); await page.click('[data-authemp="21"]'); await page.waitForSelector("[data-tecla]"); await tipear("1234");
   await page.waitForSelector("header"); await page.waitForTimeout(800);
-  ok(await page.$("#local") !== null, "el franquiciado ve el selector de lugar");
-  const opciones = await page.$$eval("#localList option", e => e.map(x => x.value));
+  ok(await page.$("#lugarBtn") !== null && await page.$("#local") === null, "el franquiciado ve el desplegable de lugares");
+  await page.click("#lugarBtn"); const opciones = await page.$$eval("[data-lugar]", e => e.map(x => x.dataset.lugar)); await page.click("#lugarBtn");
   ok(opciones.length === 3 && opciones.includes("Planta") && opciones.includes("Parque Arauco") && opciones.includes("Alto Las Condes"), "el selector ofrece solo sus 3 lugares: " + opciones.join(", "));
   // Planta: depósito
   await irA("Planta");
-  ok(await page.$eval("#local", e => e.value) === "Planta", "cambia a la Planta sin volver a iniciar sesión");
+  ok((await page.$eval("#lugarBtn", e => e.textContent)).includes("Planta"), "cambia a la Planta sin volver a iniciar sesión");
   ok(await page.$('#tabs [data-t="salida"] span') && /Enviar/.test(await page.innerText('#tabs [data-t="salida"]')), "en la Planta la pestaña Salida pasa a «Enviar»");
   await tab("stock"); let t = await texto();
   ok(!/Pedido sugerido/.test(t), "la Planta no muestra Pedido sugerido");

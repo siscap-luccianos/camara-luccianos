@@ -1929,6 +1929,12 @@ body.invBlur .invProt>*:not(.invMarca){filter:blur(16px)}
 .ctlPrint{display:none}
 @media (max-width:700px){.ctlHead{display:none}.ctlRow{grid-template-columns:1fr 1fr;text-align:left}}
 @media print{.ctl .noPrint{display:none!important}.ctlPrint{display:block}.ctlTabla{display:none}.ctlFranja{background:#fff!important;color:#000!important;border:1px solid #000}.ctlKpi{background:#fff!important;border:1px solid #999;color:#000!important}.ctlTot,.ctlTot small,.ctlTot span,.ctlKpi small{color:#000!important}.ctlEq .t{background:#fff!important;color:#000!important;border:1px solid #000}}
+.localSel{position:relative}
+.lugarSel{position:relative}
+.lugarBtn{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:200px;padding:11px 14px;border-radius:12px;border:1px solid var(--line,#d9cfc2);background:#fff;color:#2A201A;font:inherit;font-weight:600;cursor:pointer}
+.lugarMenu{position:absolute;left:0;top:calc(100% + 6px);z-index:60;min-width:100%;background:#fff;color:#2A201A;border:1px solid #d9cfc2;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;gap:2px}
+.lugarOp{text-align:left;padding:11px 12px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}
+.lugarOp:hover,.lugarOp.on{background:#F3E9DA}.lugarOp.on{font-weight:700}.lugarOp small{color:#7a6a58;margin-left:6px}
 </style>
 </head>
 <body>
@@ -2048,7 +2054,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.264.0";
+const FRONTEND_VERSION = "1.265.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4108,7 +4114,9 @@ function renderHeader(){
       <div class="tit"><h1><small>front v${esc(FRONTEND_VERSION)}${S.backendVersion?` · back v${esc(S.backendVersion)}`:""}${S.loginMs?` · login ${(S.loginMs/1000).toFixed(1)} s`:""}${S.cargaMs?` · datos ${(S.cargaMs/1000).toFixed(1)} s`:""}</small>LogiStock Lucciano's</h1></div>
       <div class="localSel">
         <label for="local">Equipo</label>
-        ${puedeElegirLocal
+        ${esMultiLugar()
+          ? `<div class="lugarSel"><button type="button" class="lugarBtn" id="lugarBtn" aria-haspopup="listbox" aria-expanded="${!!S.lugarAbierto}">${esc(S.local||"Elegí")}<span aria-hidden="true">▾</span></button>${S.lugarAbierto?`<div class="lugarMenu" role="listbox">${misLugares().map(n=>{ const l=S.locales.find(x=>x.nombre===n); return `<button type="button" role="option" class="lugarOp${n===S.local?" on":""}" data-lugar="${esc(n)}">${esc(n)}${l&&l.deposito?` <small>planta</small>`:""}</button>` }).join("")}</div>`:""}</div>`
+          : puedeElegirLocal
           ? `<input type="text" id="local" list="localList" value="${esc(valorLocalHeader())}" autocomplete="off"><datalist id="localList">${esOperador()?`<option value="Operaciones"></option>`:""}${S.locales.filter(l=>!l.esGestion&&(!esMultiLugar()||misLugares().indexOf(l.nombre)!==-1)).map(l=>`<option value="${esc(l.nombre)}"></option>`).join("")}</datalist>`
           : `<span class="localFija">${esc(S.local||"")}</span>`}
       </div>
@@ -11231,6 +11239,12 @@ document.addEventListener("click",async e=>{
     return }
 });
 
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("#lugarBtn,[data-lugar]");
+  if(b&&b.id==="lugarBtn"){ S.lugarAbierto=!S.lugarAbierto; renderApp(); return }
+  if(b&&b.dataset.lugar){ S.lugarAbierto=false; if(b.dataset.lugar!==S.local) setLocal(b.dataset.lugar); else renderApp(); return }
+  if(S.lugarAbierto){ S.lugarAbierto=false; renderApp() }
+});
 function renderApp(){
   _lotesMemo=null; _riesgoMemo=null;
   guardarTabLocal();
