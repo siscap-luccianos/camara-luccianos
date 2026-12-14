@@ -1946,6 +1946,7 @@ body.invBlur .invProt>*:not(.invMarca){filter:blur(16px)}
 .lugarMenu{position:absolute;left:0;top:calc(100% + 6px);z-index:60;min-width:100%;background:#fff;color:#2A201A;border:1px solid #d9cfc2;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;gap:2px}
 .lugarOp{text-align:left;padding:11px 12px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}
 .lugarOp:hover,.lugarOp.on{background:#F3E9DA}.lugarOp.on{font-weight:700}.lugarOp small{color:#7a6a58;margin-left:6px}
+.envCard{display:flex;flex-direction:column}.envCtl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:0 10px 10px}.envCard .cStep input{width:64px}
 </style>
 </head>
 <body>
@@ -2066,7 +2067,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.265.0";
+const FRONTEND_VERSION = "1.266.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -11134,16 +11135,24 @@ function gridEnviarPlanta(st){
   <button type="button" class="btn" id="trEnvConfirmar" ${S.trasladoEnviando?"disabled":""} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":"Confirmar envío a "+esc(S.envDest)}</button>
   <button type="button" class="btn volver" id="trEnvEditar" style="width:100%;margin-top:8px">Volver a editar</button>`;
   }
-  const list=listaFiltrada(st).filter(s=>(st[s.id]||0)>0);
-  const row=s=>{ const q=cart[s.id]||0, g=s.tipo==="g";
-    return `<div class="row">${plateHTML(s.id)}<div class="nm">${esc(s.nombre)}<div class="meta">Hay ${g?fmtG(st[s.id]):st[s.id]} en la planta</div></div>
-      <div class="right">${s.cantidad_maestra?`<button type="button" class="chip" data-env-caja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${g?"2,5 kg":s.cantidad_maestra})</button>`:""}<span class="cStep"><button type="button" class="cM" data-paso="env:${s.id}:-1" aria-label="Restar">−</button><input type="number" min="0" max="${st[s.id]}" inputmode="numeric" data-env-input="${s.id}" value="${q||""}" placeholder="${g?"0 g":"–"}"${g?' style="width:96px"':""} aria-label="Cantidad a enviar de ${esc(s.nombre)}"><button type="button" class="cP" data-paso="env:${s.id}:1" aria-label="Sumar">+</button></span></div></div>` };
+  const list=listaFiltrada(st);
+  // (1.266.0) Mismas tarjetas que Salida (foto, nombre, estado y stock grande de la planta) con el campo de cantidad abajo.
+  const row=s=>{ const q=cart[s.id]||0, g=s.tipo==="g", hay=(st[s.id]||0)>0, ed=estadoSabor(s.id,st);
+    return `<div class="card envCard${q?" sel":""}${hay?"":" agotado"}">
+      <div class="pick" style="cursor:default">
+        <span class="strip" style="background:${colorCategoria(s.categoria)}"></span>
+        <span class="cardTop">${plateHTML(s.id)}<span class="pnombre">${esc(s.nombre)}</span></span>
+        ${ed?`<span class="badge ${ed.cls}">${ed.label}</span>`:`<span class="badge" style="visibility:hidden">&nbsp;</span>`}
+        <span class="pstock">${pstockHTML(s.id,st[s.id])}</span>
+      </div>
+      ${hay?`<div class="envCtl">${s.cantidad_maestra?`<button type="button" class="chip" data-env-caja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${g?"2,5 kg":s.cantidad_maestra})</button>`:""}<span class="cStep"><button type="button" class="cM" data-paso="env:${s.id}:-1" aria-label="Restar">−</button><input type="number" min="0" max="${st[s.id]}" inputmode="numeric" data-env-input="${s.id}" value="${q||""}" placeholder="${g?"0 g":"–"}"${g?' style="width:96px"':""} aria-label="Cantidad a enviar de ${esc(s.nombre)}"><button type="button" class="cP" data-paso="env:${s.id}:1" aria-label="Sumar">+</button></span></div>`:""}
+    </div>` };
   return `<p class="sec">Envía: <b>${esc(S.empleado.nombre)}</b></p>
   <h2 class="ingPreg">Enviar a un local</h2>
   ${trasladosEnCamino().length?`<div class="trCard"><div class="trTop"><b>En camino</b></div>${trasladosEnCamino().map(t=>`<p class="trSub">A <b>${esc(t.destino)}</b> · ${trTotal(t.items)} u. · ${esc(trFecha(t.enviadoTs))}${trVieja(t)?` <span class="trChip rojo">Hace más de 1 día</span>`:""} <button type="button" class="chip" data-tr-cancelar="${t.id}">Cancelar envío</button></p>`).join("")}</div>`:""}
   ${dest.length?`<p class="sec" style="margin-top:12px">¿A qué local va?</p><div class="trDests">${dest.map(d=>`<button type="button" class="trDest" data-env-dest="${esc(d)}" aria-pressed="${S.envDest===d}">${esc(d)}</button>`).join("")}</div>`:`<div class="trAviso rojo">No hay locales a donde enviar: a esta persona le falta asignar los locales.</div>`}
   ${chipFiltros()}
-  <div class="rows cntGrid" style="margin-top:12px">${list.length?list.map(row).join(""):`<div class="empty">No hay stock en la planta para enviar.</div>`}</div>
+  <div class="grid" style="margin-top:12px">${list.length?list.map(row).join(""):`<div class="empty">Ningún producto coincide con la búsqueda.</div>`}</div>
   <div class="trCard" id="trEnvResumen" style="margin-top:12px">${envResumenHTML()}</div>
   <button type="button" class="btn" id="trEnviar" ${envHayCarga()&&S.envDest&&!S.trasladoEnviando?"":"disabled"} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":S.envDest?"Enviar a "+esc(S.envDest):"Elegí el local de destino"}</button>`;
 }
