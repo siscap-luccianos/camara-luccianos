@@ -2048,7 +2048,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.262.0";
+const FRONTEND_VERSION = "1.263.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -6160,10 +6160,10 @@ function gridIngreso(st){
     return `<div class="row">
       ${plateHTML(s.id)}
       <div class="nm">${esc(s.nombre)}<div class="meta">En cámara: ${esGel(s.id)?fmtGel(st[s.id]):st[s.id]+" "+unidad(s.id,st[s.id])}</div></div>
-      ${(esChocolateria(s.id)||esGel(s.id))?`<div class="right">${s.cantidad_maestra?`<button type="button" class="chip" data-icaja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${esGel(s.id)?"2,5 kg":s.cantidad_maestra})</button>`:""}<input type="${esGel(s.id)?"text":"number"}" ${esGel(s.id)?'inputmode="numeric"':'min="0" inputmode="numeric"'} data-cant-input="${s.id}" value="${esGel(s.id)?strDeG(q):(q||"")}" placeholder="${esGel(s.id)?"0 g":"–"}"${esGel(s.id)?' style="width:96px"':""} aria-label="Cantidad de ${esc(s.nombre)}"></div>`:`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-        ${s.cantidad_maestra?`<button type="button" class="chip" data-icaja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${esGel(s.id)?"2,5 kg":s.cantidad_maestra})</button>`:""}
+      ${esGel(s.id)?`<div class="right">${s.cantidad_maestra?`<button type="button" class="chip" data-icaja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${esGel(s.id)?"2,5 kg":s.cantidad_maestra})</button>`:""}<input type="${esGel(s.id)?"text":"number"}" ${esGel(s.id)?'inputmode="numeric"':'min="0" inputmode="numeric"'} data-cant-input="${s.id}" value="${esGel(s.id)?strDeG(q):(q||"")}" placeholder="${esGel(s.id)?"0 g":"–"}"${esGel(s.id)?' style="width:96px"':""} aria-label="Cantidad de ${esc(s.nombre)}"></div>`:`<div class="right">
+        ${s.cantidad_maestra?`<button type="button" class="chip" data-icaja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${s.cantidad_maestra})</button>`:""}
         ${kilosInlineHTML(s.id)}
-        <div class="stepper"><button type="button" data-idec="${s.id}" aria-label="Restar">−</button><span class="n"${esGel(s.id)?' style="min-width:5.5em;font-size:1.05rem;white-space:nowrap"':""}>${esGel(s.id)?fmtG(q):q}</span><button type="button" data-iinc="${s.id}" aria-label="Sumar">+</button></div>
+        <span class="cStep"><button type="button" class="cM" data-idec="${s.id}" aria-label="Restar">−</button><input type="number" min="0" inputmode="numeric" data-cant-input="${s.id}" value="${q||""}" placeholder="–" aria-label="Cantidad de ${esc(s.nombre)}"><button type="button" class="cP" data-iinc="${s.id}" aria-label="Sumar">+</button></span>
       </div>`}
     ${usaLotes(s.id)&&q>0?`<div class="lotesFull">${lotesPanelHTML("ing:"+s.id,s.id,q)}</div>`:""}
     ${esGel(s.id)?`<div class="gelAyuda" style="grid-column:1/-1;text-align:right">${q>0?`= <b>${fmtG(q)}</b>`:"Escribí los <b>gramos</b> (ej. 30 = 0,03 kg) o tocá «+1 caja»."}</div>`:""}
@@ -6184,7 +6184,7 @@ function gridIngreso(st){
   <input type="file" accept="image/*" id="inputRemitoFoto" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
   <p style="margin:8px 0 10px;color:var(--muted);font-size:.78rem;line-height:1.4">Si no es un remito de proveedor (ej. llegó de otro local, de un foodtruck o de un evento), escribí ahí mismo de dónde viene en vez de un número.</p>`:""}
   <p class="sec">Cantidad que entra de cada sabor</p>
-  ${list.length?`<div class="rows">${list.map(row).join("")}</div>`:`<div class="empty">Ningún sabor coincide con la búsqueda.</div>`}`;
+  ${list.length?`<div class="rows cntGrid">${list.map(row).join("")}</div>`:`<div class="empty">Ningún sabor coincide con la búsqueda.</div>`}`;
 }
 function gridDevolucion(st){
   const pendiente=pendienteDevolucionHoy();
@@ -11081,11 +11081,11 @@ function gridRecibirTraslado(){
   if(!t||t.estado!=="pendiente"){ S.recibirTraslado=null; return menuIngresoHTML() }
   const ids=Object.keys(t.items), e=recEstado(t);
   const fila=id=>{ const sb=S.saboresPorId[id]||{}, g=sb.tipo==="g";
-    return `<div class="trFila"><div><b>${esc(nombre(id))}</b><small>Enviado ${g?fmtG(t.items[id]):t.items[id]}</small></div>
-      <input type="number" min="0" max="${t.items[id]}" inputmode="numeric" class="trNum" data-rec-input="${id}" value="${e.rec(id)}" aria-label="Cantidad recibida de ${esc(nombre(id))}"${g?` title="En gramos"`:""}></div>` };
+    return `<div class="row">${plateHTML(id)}<div class="nm">${esc(nombre(id))}<div class="meta">Enviado ${g?fmtG(t.items[id]):t.items[id]}</div></div>
+      <div class="right"><span class="cStep"><button type="button" class="cM" data-paso="rec:${id}:-1" aria-label="Restar">−</button><input type="number" min="0" max="${t.items[id]}" inputmode="numeric" data-rec-input="${id}" value="${e.rec(id)}" aria-label="Cantidad recibida de ${esc(nombre(id))}"${g?` title="En gramos"`:""}><button type="button" class="cP" data-paso="rec:${id}:1" aria-label="Sumar">+</button></span></div></div>` };
   return `<button class="btn volver" type="button" id="trVolver" style="margin-bottom:12px">‹ Volver</button>
   <p class="sec">Recibir de ${esc(t.origen)}</p>
-  <div class="trCard">${ids.map(fila).join("")}</div>
+  <div class="rows cntGrid">${ids.map(fila).join("")}</div>
   <div id="trRecAviso">${recAvisoHTML(t)}</div>
   <button type="button" class="btn" id="trConfirmarRecibo" data-tr-id="${t.id}" ${S.trasladoEnviando?"disabled":""}>${recTextoBoton(t)}</button>`;
 }
@@ -11106,13 +11106,13 @@ function gridEnviarPlanta(st){
   const list=listaFiltrada(st).filter(s=>(st[s.id]||0)>0);
   const row=s=>{ const q=cart[s.id]||0, g=s.tipo==="g";
     return `<div class="row">${plateHTML(s.id)}<div class="nm">${esc(s.nombre)}<div class="meta">Hay ${g?fmtG(st[s.id]):st[s.id]} en la planta</div></div>
-      <div class="right">${s.cantidad_maestra?`<button type="button" class="chip" data-env-caja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${g?"2,5 kg":s.cantidad_maestra})</button>`:""}<input type="number" min="0" max="${st[s.id]}" inputmode="numeric" data-env-input="${s.id}" value="${q||""}" placeholder="${g?"0 g":"–"}"${g?' style="width:96px"':""} aria-label="Cantidad a enviar de ${esc(s.nombre)}"></div></div>` };
+      <div class="right">${s.cantidad_maestra?`<button type="button" class="chip" data-env-caja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${g?"2,5 kg":s.cantidad_maestra})</button>`:""}<span class="cStep"><button type="button" class="cM" data-paso="env:${s.id}:-1" aria-label="Restar">−</button><input type="number" min="0" max="${st[s.id]}" inputmode="numeric" data-env-input="${s.id}" value="${q||""}" placeholder="${g?"0 g":"–"}"${g?' style="width:96px"':""} aria-label="Cantidad a enviar de ${esc(s.nombre)}"><button type="button" class="cP" data-paso="env:${s.id}:1" aria-label="Sumar">+</button></span></div></div>` };
   return `<p class="sec">Envía: <b>${esc(S.empleado.nombre)}</b></p>
   <h2 class="ingPreg">Enviar a un local</h2>
   ${trasladosEnCamino().length?`<div class="trCard"><div class="trTop"><b>En camino</b></div>${trasladosEnCamino().map(t=>`<p class="trSub">A <b>${esc(t.destino)}</b> · ${trTotal(t.items)} u. · ${esc(trFecha(t.enviadoTs))}${trVieja(t)?` <span class="trChip rojo">Hace más de 1 día</span>`:""} <button type="button" class="chip" data-tr-cancelar="${t.id}">Cancelar envío</button></p>`).join("")}</div>`:""}
   ${dest.length?`<p class="sec" style="margin-top:12px">¿A qué local va?</p><div class="trDests">${dest.map(d=>`<button type="button" class="trDest" data-env-dest="${esc(d)}" aria-pressed="${S.envDest===d}">${esc(d)}</button>`).join("")}</div>`:`<div class="trAviso rojo">No hay locales a donde enviar: a esta persona le falta asignar los locales.</div>`}
   ${chipFiltros()}
-  <div class="rows" style="margin-top:12px">${list.length?list.map(row).join(""):`<div class="empty">No hay stock en la planta para enviar.</div>`}</div>
+  <div class="rows cntGrid" style="margin-top:12px">${list.length?list.map(row).join(""):`<div class="empty">No hay stock en la planta para enviar.</div>`}</div>
   <div class="trCard" id="trEnvResumen" style="margin-top:12px">${envResumenHTML()}</div>
   <button type="button" class="btn" id="trEnviar" ${envHayCarga()&&S.envDest&&!S.trasladoEnviando?"":"disabled"} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":S.envDest?"Enviar a "+esc(S.envDest):"Elegí el local de destino"}</button>`;
 }
@@ -11170,8 +11170,11 @@ document.addEventListener("keydown",e=>{
 
 /* ----- Clicks ----- */
 document.addEventListener("click",async e=>{
-  const t=e.target.closest&&e.target.closest("[data-tr-recibir],#trVolver,#trConfirmarRecibo,[data-env-dest],[data-env-caja],#trEnviar,[data-tr-cancelar],[data-tr-dif]");
+  const t=e.target.closest&&e.target.closest("[data-paso],[data-tr-recibir],#trVolver,#trConfirmarRecibo,[data-env-dest],[data-env-caja],#trEnviar,[data-tr-cancelar],[data-tr-dif]");
   if(!t) return;
+  if(t.dataset.paso){
+    const [k,id,d]=t.dataset.paso.split(":"), inp=document.querySelector(k==="env"?`input[data-env-input="${id}"]`:`input[data-rec-input="${id}"]`); if(!inp) return;
+    const v=Math.max(0,(Math.floor(+inp.value)||0)+(+d)); inp.value=v||(k==="env"?"":0); inp.dispatchEvent(new Event("input",{bubbles:true})); return }
   if(t.dataset.trRecibir){ S.recibirTraslado=t.dataset.trRecibir; S.recibidos={}; S.ingresoElegido=false; renderApp(); return }
   if(t.id==="trVolver"){ S.recibirTraslado=null; S.recibidos={}; renderApp(); return }
   if(t.id==="trConfirmarRecibo"){
