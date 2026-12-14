@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.139.1";
+const BACKEND_VERSION = "1.140.0";
 
 function doPost(e) {
   let resultado;
@@ -3771,6 +3771,14 @@ function _pesoPromedioConteo(inicial, tsHasta, local, catalogo, regs) {
   });
   const out = {};
   Object.keys(kg).forEach((id) => { if (vq[id] > 0) out[id] = Math.round(kg[id] / vq[id] * 1000) / 1000; });
+  // (1.140.0) Sin kilos en el conteo ni en remitos para ese sabor: se usa el peso general del sabor (Sabores.peso, o el de su país).
+  const pais = _paisDeLocal(fila);
+  Object.keys(catalogo).forEach((id) => {
+    const sab = catalogo[id];
+    if (out[id] > 0 || !sab || !_esVqOBalde(sab)) return;
+    const pg = _pesoDeSabor(sab, pais);
+    if (pg > 0) out[id] = Math.round(pg * 1000) / 1000;
+  });
   return out;
 }
 
