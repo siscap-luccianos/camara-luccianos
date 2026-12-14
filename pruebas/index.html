@@ -1947,6 +1947,14 @@ body.invBlur .invProt>*:not(.invMarca){filter:blur(16px)}
 .lugarOp{text-align:left;padding:11px 12px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}
 .lugarOp:hover,.lugarOp.on{background:#F3E9DA}.lugarOp.on{font-weight:700}.lugarOp small{color:#7a6a58;margin-left:6px}
 .envCard{display:flex;flex-direction:column}.envCtl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:0 10px 10px}.envCard .cStep input{width:64px}
+.lgEnv{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;margin-bottom:10px;background:#fff;color:#2A201A}
+.lgEnv small{color:#7a6a58;font-size:.82rem}.lgEnv.late{background:#FDE9E6;border-color:#B3261E}.lgEnv.late b,.lgEnv.late small{color:#B3261E}
+.lgChip{align-self:flex-start;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:99px;background:#B3261E;color:#fff}
+.lgLugar{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:10px;background:#fff;color:#2A201A}
+.lgHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.lgLugar b{font-family:var(--serif,Fraunces,Georgia,serif);font-size:1.05rem}
+.lgTot{font-weight:700;font-variant-numeric:tabular-nums}.lgVacio{margin:0;color:#7a6a58;font-size:.9rem}
+.lgRub{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.lgRub div{background:#F3E9DA;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;min-width:0}
+.lgRub span{font-size:.7rem;color:#7a6a58}.lgRub strong{font-variant-numeric:tabular-nums;font-size:1.05rem}
 </style>
 </head>
 <body>
@@ -2067,7 +2075,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.266.0";
+const FRONTEND_VERSION = "1.267.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -11168,7 +11176,13 @@ function trasladosStockHTML(){
   let h="";
   if(esMultiLugar()&&(!S.resumenTs||Date.now()-S.resumenTs>60000)) cargarResumenLugares();
   if(S.resumen&&S.resumen.length){
-    h+=`<div class="trCard"><p class="sec" style="margin:0 0 6px">Tus lugares</p><table class="trTbl"><tr><th>Lugar</th><th>Unidades</th><th>En camino</th></tr>${S.resumen.map(x=>`<tr><td>${esc(x.local)}${x.deposito?` <span class="trChip">Planta</span>`:""}</td><td>${x.unidades}</td><td>${x.enCamino||""}</td></tr>`).join("")}</table></div>`;
+    const sinRecibir=[]; S.resumen.forEach(x=>(x.pendientes||[]).forEach(t=>sinRecibir.push({origen:x.local,destino:t.destino,unidades:t.unidades,ts:t.ts})));
+    const envHTML=sinRecibir.map(t=>{ const vieja=Date.now()-t.ts>24*3600*1000; return `<div class="lgEnv${vieja?" late":""}">${vieja?`<span class="lgChip">Hace más de 1 día</span>`:""}<b>${t.unidades} u. enviadas · ${esc(t.origen)} → ${esc(t.destino)}</b><small>Salió ${esc(trFecha(t.ts))} · todavía sin recibir. Se recibe en Ingreso › Pendiente de recibir.</small></div>` }).join("");
+    const lugarHTML=x=>{ const r=x.rubros||{}, ks=Object.keys(GRUPO_PRODUCTO_LABEL).filter(k=>r[k]>0);
+      const chips=ks.map(k=>`<div><span>${esc(GRUPO_PRODUCTO_LABEL[k])}</span><strong>${k==="geladot"?fmtG(r[k]):r[k]}</strong></div>`).join("");
+      const llegan=sinRecibir.filter(t=>t.destino===x.local).reduce((a,t)=>a+t.unidades,0);
+      return `<div class="lgLugar"><div class="lgHead"><b>${esc(x.local)}${x.deposito?` <span class="trChip">Planta</span>`:""}</b><span class="lgTot">${x.unidades} u.</span></div>${chips?`<div class="lgRub">${chips}</div>`:!x.rubros?"":`<p class="lgVacio">Sin stock cargado todavía.${llegan?` Le llegan ${llegan} u. desde otro lugar.`:""}</p>`}</div>` };
+    h+=`<div class="trCard"><p class="sec" style="margin:0 0 6px">Tus lugares</p>${envHTML}${S.resumen.map(lugarHTML).join("")}</div>`;
   }
   const por=trasladosPorRecibir(); if(por.length) h+=`<div class="trAviso">Tenés ${por.length} ${por.length===1?"envío":"envíos"} por recibir. Está en Ingreso.</div>`;
   const dif=trasladosConDif();
