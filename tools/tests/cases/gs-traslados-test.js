@@ -87,5 +87,5 @@ r=run(`trasladoEnviar("o1","Oroño","Alto Rosario",{"1":2},${ext(oro)})`); ok(r.
 r=run(`trasladoEnviar("o2","Oroño","Otro AR",{"1":1},${ext(oro)})`); ok(!r.ok,"no envía a un local no habilitado");
 r=run(`stockVecino("Oroño","Alto Rosario",${ext(oro)})`); ok(r.ok&&r.local==="Alto Rosario"&&r.stock["1"]===5,"stockVecino: Oroño ve el stock de Alto Rosario (solo lectura)");
 r=run(`stockVecino("Oroño","Otro AR",${ext(oro)})`); ok(!r.ok,"stockVecino: no deja ver un local no habilitado");
-r=run(`stockVecino("Oroño","Alto Rosario",${ext({id:"6",nombre:"C",rol:"colaborador",local:"Oroño"})})`); ok(!r.ok,"stockVecino: el colaborador no lo ve");
+r=run(`stockVecino("Oroño","Alto Rosario",${ext({id:"6",nombre:"C",rol:"turno",local:"Oroño"})})`); ok(!r.ok,"stockVecino: turno no lo ve");
 console.log(f?"FALLAS "+f:"TODO OK"); process.exit(f?1:0);

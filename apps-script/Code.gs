@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.143.0";
+const BACKEND_VERSION = "1.143.1";
 
 function doPost(e) {
   let resultado;
@@ -5489,7 +5489,7 @@ function trasladoDiferencia(trasladoId, resolucion, motivo, empleado) {
 /** (1.143.0) Solo lectura: stock del local con el que el propio local tiene «traslado_con» (ej. Oroño ↔ Alto Rosario). No sirve para operar en él. */
 function stockVecino(local, otro, empleado) {
   if (!local || !otro) return { ok: false, error: "Falta el local." };
-  if (!empleado || empleado.rol === "colaborador") return { ok: false, error: "No tenés permiso para ver ese stock." };
+  if (!empleado || ["admin", "supervisor", "encargado"].indexOf(empleado.rol) === -1) return { ok: false, error: "Solo el responsable de local puede ver ese stock." };
   if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
   const o = String(otro).trim();
   if (_trasladoCon(local).indexOf(o) === -1) return { ok: false, error: "Ese local no está habilitado para consultar." };
