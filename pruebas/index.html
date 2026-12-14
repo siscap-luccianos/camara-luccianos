@@ -2060,7 +2060,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.263.0";
+const FRONTEND_VERSION = "1.264.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4845,6 +4845,7 @@ async function cargarPedidoConteo(){
   if((S.pedidoConteo&&S.pedidoConteo.id)!==(nuevo&&nuevo.id)){ S.pedidoConteo=nuevo; if(!_estaEscribiendo() && !(S.inv && S.inv.paso==="contar")) renderApp(); }
 }
 function pedidoConteoBannerHTML(){
+  if(esDeposito()) return "";
   if(!S.pedidoConteo || !S.empleado || ["encargado","turno","produccion","admin","supervisor"].indexOf(S.empleado.rol)===-1) return "";
   if(S.hubInicial && !S.inv) return ""; // adentro del Conteo inicial no se mezcla con el control que pidió supervisión
   const fin=S.pedidoConteo.tipo==="final", ini=S.pedidoConteo.tipo==="inicial", rub=(!fin&&!ini)?(S.pedidoConteo.rubro||""):"";
@@ -6459,7 +6460,7 @@ function stockAccionesHTML(puedePedido,puedeGestionar,al,pedidoTotal,x){
   const fch=ts=>new Date(ts).toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit"});
   const esCierreSol=!!(S.pedidoConteo&&S.pedidoConteo.tipo==="final");
   const chip=esCierreSol?"Solicitado":hecho?`Hecho ${fch(S.cobertura.ts)} · 🔒`:"Pendiente";
-  const fisico=puedeGestionar?`<button type="button" class="stkCI" id="conteoInicialBtn" aria-label="${esCierreSol?"Conteo de cierre: cámara más local":"Conteo inicial: cámara más local"}">
+  const fisico=(puedeGestionar&&!esDeposito())?`<button type="button" class="stkCI" id="conteoInicialBtn" aria-label="${esCierreSol?"Conteo de cierre: cámara más local":"Conteo inicial: cámara más local"}">
       <span class="ciTop"><span class="ciIco">${ic('<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9L12 3z"/>')}</span><span class="ciChip">${chip}</span></span>
       <span class="ciTx"><b>${esCierreSol?"Conteo de cierre":"Conteo inicial"}</b><span>Cámara + Local</span><small>${esc(mesActualTxt())}</small></span>
       <span class="ciKg">${ini?kgTxt(ini.tot):"—"} <small>kg</small></span></button>`:"";
@@ -11115,6 +11116,16 @@ function envHayCarga(){ return Object.values(S.envCant||{}).some(q=>q>0) }
 function gridEnviarPlanta(st){
   const dest=destinosTraslado(), cart=S.envCant||{};
   if(!S.envDest&&dest.length===1) S.envDest=dest[0];
+  if(S.envPreview&&envHayCarga()&&S.envDest){
+    const ids=Object.keys(cart).filter(id=>cart[id]>0&&S.saboresPorId[id]);
+    return `<p class="sec">Envía: <b>${esc(S.empleado.nombre)}</b></p>
+  <h2 class="ingPreg">Revisá antes de enviar</h2>
+  <div class="trCard"><p class="trSub">De <b>${esc(S.local)}</b> a <b>${esc(S.envDest)}</b></p></div>
+  <div class="rows" style="margin-top:12px">${ids.map(id=>{ const s=S.saboresPorId[id], g=s.tipo==="g"; return `<div class="row">${plateHTML(id)}<div class="nm">${esc(s.nombre)}<div class="meta">Quedan ${g?fmtG((st[id]||0)-cart[id]):(st[id]||0)-cart[id]} en la planta</div></div><div class="right"><b>${g?fmtG(cart[id]):cart[id]}</b></div></div>` }).join("")}</div>
+  <div class="trCard" style="margin-top:12px"><b>${envTotal()} unidades</b><br><small class="trNota">La planta descuenta ahora. El local suma recién cuando lo confirme.</small></div>
+  <button type="button" class="btn" id="trEnvConfirmar" ${S.trasladoEnviando?"disabled":""} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":"Confirmar envío a "+esc(S.envDest)}</button>
+  <button type="button" class="btn volver" id="trEnvEditar" style="width:100%;margin-top:8px">Volver a editar</button>`;
+  }
   const list=listaFiltrada(st).filter(s=>(st[s.id]||0)>0);
   const row=s=>{ const q=cart[s.id]||0, g=s.tipo==="g";
     return `<div class="row">${plateHTML(s.id)}<div class="nm">${esc(s.nombre)}<div class="meta">Hay ${g?fmtG(st[s.id]):st[s.id]} en la planta</div></div>
@@ -11182,7 +11193,7 @@ document.addEventListener("keydown",e=>{
 
 /* ----- Clicks ----- */
 document.addEventListener("click",async e=>{
-  const t=e.target.closest&&e.target.closest("[data-paso],[data-tr-recibir],#trVolver,#trConfirmarRecibo,[data-env-dest],[data-env-caja],#trEnviar,[data-tr-cancelar],[data-tr-dif]");
+  const t=e.target.closest&&e.target.closest("[data-paso],[data-tr-recibir],#trVolver,#trConfirmarRecibo,[data-env-dest],[data-env-caja],#trEnviar,#trEnvConfirmar,#trEnvEditar,[data-tr-cancelar],[data-tr-dif]");
   if(!t) return;
   if(t.dataset.paso){
     const [k,id,d]=t.dataset.paso.split(":"), inp=document.querySelector(k==="env"?`input[data-env-input="${id}"]`:`input[data-rec-input="${id}"]`); if(!inp) return;
@@ -11207,14 +11218,17 @@ document.addEventListener("click",async e=>{
     if(nuevo>(st[id]||0)){ toast("No hay más stock de ese sabor en la planta."); return }
     S.envCant[id]=nuevo; const inp=document.querySelector(`input[data-env-input="${id}"]`); if(inp) inp.value=nuevo; envActualizarResumen(); return }
   if(t.id==="trEnviar"){
+    if(S.trasladoEnviando||!S.envDest||!envHayCarga()) return;
+    S.envPreview=true; renderApp(); window.scrollTo(0,0); return }
+  if(t.id==="trEnvEditar"){ S.envPreview=false; renderApp(); return }
+  if(t.id==="trEnvConfirmar"){
     if(S.trasladoEnviando||!S.envDest) return;
     const items={}; Object.keys(S.envCant).forEach(id=>{ if(S.envCant[id]>0) items[id]=S.envCant[id] });
     if(!Object.keys(items).length) return;
-    if(!confirm("¿Enviar "+trTotal(items)+" unidades a "+S.envDest+"? La planta descuenta ahora.")) return;
     S.trasladoEnviando=true; renderApp();
     const r=await api("trasladoEnviar",{clienteId:uuid(),origen:S.local,destino:S.envDest,items});
     S.trasladoEnviando=false;
-    if(r&&r.ok){ toast("Enviado a "+S.envDest+" ✓"); S.envCant={}; await cargarDatos(); renderApp() }
+    if(r&&r.ok){ toast("Enviado a "+S.envDest+" ✓"); S.envCant={}; S.envPreview=false; await cargarDatos(); renderApp() }
     else { toast((r&&r.error)||"No se pudo enviar. Hace falta señal."); renderApp() }
     return }
   if(t.dataset.trCancelar){
