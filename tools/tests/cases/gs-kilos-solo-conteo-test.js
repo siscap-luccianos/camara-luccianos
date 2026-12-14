@@ -55,4 +55,18 @@ sb.__ini2={ts:100,camara:JSON.stringify({"108":{u:2,k:12}}),items:"{}"};
 regs=[{local:"Oroño",tipo:"ingreso",ts:200,items:JSON.stringify({"108":2}),kilos:JSON.stringify({"108":14})},{local:"Oroño",tipo:"salida",ts:300,items:JSON.stringify({"108":1})}];
 ok(run(`_pesoPromedioConteo(__ini2, 1000, "Oroño", __cat, null)`)["108"]===6.5,"peso promedio del balde = (12+14)÷(2+2) = 6,5");
 ok(run(`_vasqCamaraEsperada(__ini2, 1000, "Oroño", __cat, null)`)["108"]===3,"baldes que debería haber = 2+2−1 = 3");
+// (1.138.0) cada retiro guarda el peso promedio por sabor de ese momento (Registros.kg_prom)
+const invs=[{local:"Oroño",tipo:"inicial",ts:100,camara:JSON.stringify({"4":{u:20,k:82}}),items:"{}"}];
+regs=[{local:"Oroño",tipo:"ingreso",ts:200,items:JSON.stringify({"4":10}),kilos:JSON.stringify({"4":38})}];
+sb._leerCrudo=h=>h==="Locales"?locales:h==="Sabores"?sabores:h==="Registros"?regs:h==="Inventarios"?invs:[];
+const hojaReg={getLastColumn:()=>2,getRange:()=>({getValues:()=>[["id","kg_prom"]],setValue(){return this},setFontWeight(){return this}})};
+sb.SpreadsheetApp.getActiveSpreadsheet=()=>({getSheetByName:n=>n==="Inventarios"?{}:n==="Registros"?hojaReg:null});
+sb._datosSinCache=()=>({stock:{base:{"4":10,"49":5},ts:1},registros:[],sabores:sabores});
+r=run(`registrar("s9","salida","Oroño",{"4":2,"49":1},"",emp,"","",undefined,{},{},{})`);
+ok(r.ok && JSON.parse(escritos[escritos.length-1].kg_prom||"{}")["4"]===4 && JSON.parse(escritos[escritos.length-1].kg_prom||"{}")["49"]===undefined,"el retiro guarda el peso promedio de Chocolate (4 kg) y no el del icepop: "+escritos[escritos.length-1].kg_prom);
+r=run(`registrar("s10","salida","Obelisco CABA",{"4":1},"",emp,"","",undefined,{},{},{})`);
+ok(r.ok && !escritos[escritos.length-1].kg_prom,"un local sin el modo no guarda promedio");
+r=run(`registrar("i9","ingreso","Oroño",{"4":2},"R9",emp,"","",undefined,{},{},{})`);
+ok(r.ok && !escritos[escritos.length-1].kg_prom,"un ingreso no guarda promedio");
+ok(run(`_registroPublico({items:"{}",kg_prom:'{"4":4.2}'}).kg_prom["4"]`)===4.2,"el historial recibe kg_prom");
 console.log(f?"FALLAS "+f:"FALLAS 0"); process.exit(f?1:0);

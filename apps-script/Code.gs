@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.137.0";
+const BACKEND_VERSION = "1.138.0";
 
 function doPost(e) {
   let resultado;
@@ -1203,11 +1203,13 @@ function _registroPublico(r) {
   try { pesos = JSON.parse(r.pesos || "{}"); } catch (e) { pesos = {}; }
   let rotulos = {};
   try { rotulos = JSON.parse(r.rotulos || "{}"); } catch (e) { rotulos = {}; }
+  let kgProm = {};
+  try { kgProm = JSON.parse(r.kg_prom || "{}"); } catch (e) { kgProm = {}; }
   return {
     id: String(r.id), tipo: r.tipo, local: r.local, empleadoId: String(r.empleadoId || ""), empleado: r.empleado, items: items,
     total: Number(r.total) || 0, remito: r.remito || "", ts: Number(r.ts),
     anulado: !!r.anulado_ts, anulado_por: r.anulado_por || "", motivo: r.motivo || "",
-    foto_remito: r.foto_remito || "", subtipo: r.subtipo || "", kilos: kilos, vencimientos: vencimientos, pesos: pesos, rotulos: rotulos, cargado_por: r.cargado_por || "",
+    foto_remito: r.foto_remito || "", subtipo: r.subtipo || "", kilos: kilos, vencimientos: vencimientos, pesos: pesos, rotulos: rotulos, kg_prom: kgProm, cargado_por: r.cargado_por || "",
   };
 }
 
@@ -1622,8 +1624,14 @@ function registrar(clienteId, tipo, local, items, remito, empleado, fotoRemito, 
       const bts2 = stockVenta ? stockVenta.ts : 0;
       if (ts <= bts2) return { ok: false, error: "Esa fecha es anterior al último conteo físico: el conteo ya incluye ese movimiento." };
     }
+    // (1.138.0) «Kilos solo en conteos»: cada retiro guarda el peso promedio por sabor de ese momento (Registros.kg_prom).
+    let kgProm2 = {};
+    if (tipo === "salida" && _kilosSoloConteo(filaLocalKilos)) {
+      try { kgProm2 = _kgPromRetiro(local, items2, ts); if (Object.keys(kgProm2).length) _columnaRegistrosSiFalta("kg_prom"); } catch (e) { kgProm2 = {}; }
+    }
     const r = _escribirCrudo("Registros", {
       clienteId: clienteId || "", tipo: tipo, local: local, empleadoId: empleado.id, empleado: empleado.nombre,
+      kg_prom: Object.keys(kgProm2).length ? JSON.stringify(kgProm2) : "",
       items: JSON.stringify(items2), total: total, remito: remito || "", ts: ts,
       anulado_por: "", anulado_ts: "", motivo: motivo || "", foto_remito: fotoRemito || "", subtipo: subtipo || "",
       kilos: Object.keys(kilos2).length ? JSON.stringify(kilos2) : "",
@@ -3744,6 +3752,36 @@ function _pesoPromedioConteo(inicial, tsHasta, local, catalogo, regs) {
   const out = {};
   Object.keys(kg).forEach((id) => { if (vq[id] > 0) out[id] = Math.round(kg[id] / vq[id] * 1000) / 1000; });
   return out;
+}
+
+/** (1.138.0) Peso promedio por sabor al momento de un retiro (solo vasquetas y baldes del retiro), con base en el último
+ *  conteo inicial o de cierre del local. {sabor: kg por unidad}; {} si no hay base o el local no usa «Kilos solo en conteos». */
+function _kgPromRetiro(local, items, tsHasta) {
+  const ids = Object.keys(items || {}).filter((id) => (Number(items[id]) || 0) > 0);
+  if (!ids.length) return {};
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss.getSheetByName("Inventarios")) return {};
+  const base = _leerCrudo("Inventarios").filter((r) => String(r.local || "").trim() === String(local).trim() && String(r.tipo) !== "parcial" && (Number(r.ts) || 0) <= tsHasta)
+    .sort((a, b) => Number(a.ts) - Number(b.ts)).pop();
+  if (!base) return {};
+  const catalogo = {};
+  _leerCrudo("Sabores").forEach((sb) => { catalogo[String(sb.id)] = sb; });
+  const prom = _pesoPromedioConteo(base, tsHasta, local, catalogo, null);
+  const out = {};
+  ids.forEach((id) => { if (_esVqOBalde(catalogo[id]) && prom[id] > 0) out[id] = prom[id]; });
+  return out;
+}
+
+/** Agrega una columna al final de Registros si todavía no existe (así no hay que crearla a mano en la planilla). */
+function _columnaRegistrosSiFalta(col) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Registros");
+  if (!sh) return;
+  const lastCol = Math.max(1, sh.getLastColumn());
+  const headers = sh.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h));
+  if (headers.indexOf(col) !== -1) return;
+  sh.getRange(1, lastCol + 1).setValue(col).setFontWeight("bold");
+  delete _MEMO_HOJAS["Registros"];
+  if (HOJAS_CACHE["Registros"]) _invalidarHojaCache("Registros");
 }
 
 /** (1.135.0) «Kilos solo en conteos»: vasquetas que debería haber EN LA CÁMARA (en unidades, la diferencia oficial):

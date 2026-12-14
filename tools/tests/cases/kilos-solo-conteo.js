@@ -59,6 +59,9 @@ const { chromium } = require("playwright");
   await page.fill('[data-cwtk="108"]', "12,5"); await page.fill('[data-cwtn="108"]', "2"); await page.waitForTimeout(300);
   ok(await page.evaluate(() => S.conteo["108"] === 2 && kilosNum(S.kilosConteo["108"]) === 12.5), "2 baldes con 12,5 kg: " + await page.evaluate(() => JSON.stringify([S.conteo["108"], S.kilosConteo["108"]])));
   ok(/6,25 kg por balde/.test(await page.$eval('[data-prom="108"]', e => e.textContent)), "muestra el promedio por balde");
+  // (1.257.0) el retiro con peso promedio guardado se ve en Historial como «≈ 4,2 kg c/u · 8,4 kg»
+  const lin = await page.evaluate(() => { const d=document.createElement("div"); d.innerHTML=lineaMovHTML({tipo:"salida",items:{"4":2},kg_prom:{"4":4.2},kilos:{},pesos:{}},"4",2); return d.textContent });
+  ok(/≈ 4,20 kg c\/u/.test(lin) && /≈ 8,40 kg/.test(lin), "Historial: peso promedio del retiro: " + lin);
   console.log("errores:", err.length ? err : "ninguno"); await b.close();
   console.log(fallas || err.length ? "FALLAS " + (fallas + err.length) : "FALLAS 0"); process.exit(fallas || err.length ? 1 : 0);
 })();
