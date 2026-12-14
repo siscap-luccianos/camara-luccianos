@@ -880,6 +880,17 @@ th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);width:150px;white-space:normal;overflow:visible;text-overflow:clip}
 .totalFila td{border-top:2px solid var(--ink);border-bottom:none;background:var(--bg)}
 .totalFila td:first-child{background:var(--bg)}
+/* Historial › Salidas por sabor: cierre único, kg en acento y tarjetas en celular */
+.histTbl .tbl td{font-size:.98rem}.histTbl .tbl td.kgCol{color:var(--accent)}
+.histCierre{display:flex;flex-wrap:wrap;gap:12px;padding:14px 16px;border-top:2px solid var(--ink);background:var(--bg);border-radius:0 0 14px 14px}
+.histCierre>div{flex:1 1 150px;text-align:left}.histCierre small{display:block;font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}.histCierre b{font-family:'Fraunces',Georgia,serif;font-size:1.45rem}
+.histCards{display:none;flex-direction:column;gap:8px}
+.hcRub{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:8px 2px 0;text-align:left}
+.hcItem{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);text-align:left}
+.hcT{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.hcT b{font-size:1rem}.hcT span{font-weight:800;font-size:1.1rem;white-space:nowrap}.hcT em{font-style:normal;color:var(--accent);font-weight:800;font-size:.82rem;margin-left:6px}
+.hcChips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.hcChip{font-size:.78rem;font-weight:600;border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:3px 10px}.hcChip b{font-weight:800}
+@media (max-width:640px){.histTbl>.tbl{display:none}.histCards{display:flex}.histTbl>.histCierre{margin-top:10px;border-radius:12px}}
+@media print{.histCards{display:none!important}.histTbl>.tbl{display:block!important}}
 th{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:20;max-width:calc(100% - 32px)}
@@ -2019,7 +2030,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.258.0";
+const FRONTEND_VERSION = "1.259.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -7612,42 +7623,49 @@ function histView(){
     ids.forEach(s=>{ if(s.tipo==="g") kgSab[s.id]=sem[s.id].reduce((a,b)=>a+b,0)/1000 });
     const hayGel=ids.some(s=>s.tipo==="g");
     const fk=n=>n.toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:2});
-    const celda=(s,x)=>s.tipo==="g"?(x?fk(x/1000):"·"):(x||"·");
+    const celda=(s,x)=>s.tipo==="g"?(x?fk(x/1000):""):(x||"");
     const hayKg=ids.some(s=>kgSab[s.id]), totalKgTabla=ids.reduce((a,s)=>a+(kgSab[s.id]||0),0);
     const hayProm=ids.some(s=>kgAprox[s.id]);
-    const thKg=hayKg?(hayProm?"<th>Kg prom.</th>":"<th>Kg</th>"):"", tdKg=s=>hayKg?`<td>${kgSab[s.id]?`<b>${kgAprox[s.id]?"≈ ":""}${fmtKg(kgSab[s.id])}</b>`:"·"}</td>`:"";
-    const nDias=esSemana?7:0, nCols=1+nDias+1+(hayKg?1:0);
+    const thKg=hayKg?(hayProm?"<th>Kg prom.</th>":"<th>Kg</th>"):"", tdKg=s=>hayKg?`<td class="kgCol">${s.tipo!=="g"&&kgSab[s.id]?`<b>${kgAprox[s.id]?"≈ ":""}${fmtKg(kgSab[s.id])}</b>`:""}</td>`:"";
+    // Solo las columnas de los días con movimiento (si todos los días tienen, salen los 7); celdas vacías en blanco, sin puntos.
+    const diasAct=esSemana?[0,1,2,3,4,5,6].filter(i=>ids.some(s=>sem[s.id][i])):[];
+    const nCols=1+diasAct.length+1+(hayKg?1:0);
     const sumaSem=s=>sem[s.id].reduce((a,b)=>a+b,0);
-    const filaSabor=s=>`<tr><td>${esc(s.nombre)}${tagHtml(s)}</td>${esSemana?sem[s.id].map(x=>`<td>${celda(s,x)}</td>`).join(""):""}<td><b>${s.tipo==="g"?fk(sumaSem(s)/1000)+" kg":sumaSem(s)}</b></td>${tdKg(s)}</tr>`;
-    const vacioDia=()=>esSemana?"<td>·</td>".repeat(7):"";
+    const filaSabor=s=>`<tr><td>${esc(s.nombre)}${tagHtml(s)}</td>${diasAct.map(i=>`<td>${celda(s,sem[s.id][i])}</td>`).join("")}<td><b>${s.tipo==="g"?fk(sumaSem(s)/1000)+" kg":sumaSem(s)}</b></td>${tdKg(s)}</tr>`;
     const filaSub=(tit,lista,gel,sinKg)=>{ const dias=[0,0,0,0,0,0,0]; lista.forEach(s=>sem[s.id].forEach((x,i)=>dias[i]+=x)); const tot=dias.reduce((a,b)=>a+b,0), kg=lista.reduce((a,s)=>a+(kgSab[s.id]||0),0);
-      return `<tr class="totalFila"><td><b>${tit}</b></td>${esSemana?dias.map(x=>`<td><b>${x?(gel?fk(x/1000):x):"·"}</b></td>`).join(""):""}<td><b>${gel?fk(tot/1000)+" kg":tot}</b></td>${hayKg?`<td><b>${kg&&!sinKg?(lista.some(s=>kgAprox[s.id])?"≈ ":"")+fmtKg(kg):"·"}</b></td>`:""}</tr>` };
-    const cabeza=`<thead><tr><th>Sabor</th>${esSemana?diasSem.map(d=>`<th>${d}</th>`).join(""):""}<th>Total</th>${thKg}</tr></thead>`;
+      return `<tr class="totalFila"><td><b>${tit}</b></td>${diasAct.map(i=>`<td><b>${dias[i]?(gel?fk(dias[i]/1000):dias[i]):""}</b></td>`).join("")}<td><b>${gel?fk(tot/1000)+" kg":tot}</b></td>${hayKg?`<td class="kgCol"><b>${kg&&!sinKg?(lista.some(s=>kgAprox[s.id])?"≈ ":"")+fmtKg(kg):""}</b></td>`:""}</tr>` };
+    const cabeza=`<thead><tr><th>Sabor</th>${diasAct.map(i=>`<th>${diasSem[i]}</th>`).join("")}<th>Total</th>${thKg}</tr></thead>`;
+    // Celular: una tarjeta por sabor (nombre, total, kilos y chips con los días que tuvieron movimiento).
+    const cardSabor=s=>{ const g=s.tipo==="g", tot=sumaSem(s);
+      const kgTxt=!g&&kgSab[s.id]?`<em>${kgAprox[s.id]?"≈ ":""}${fmtKg(kgSab[s.id])} kg</em>`:"";
+      const chips=diasAct.filter(i=>sem[s.id][i]).map(i=>`<span class="hcChip">${diasSem[i]} <b>${g?fk(sem[s.id][i]/1000):sem[s.id][i]}</b></span>`).join("");
+      return `<div class="hcItem"><div class="hcT"><b>${esc(s.nombre)}${tagHtml(s)}</b><span>${g?fk(tot/1000)+" kg":tot}${kgTxt}</span></div>${chips?`<div class="hcChips">${chips}</div>`:""}</div>` };
+    const cierreHTML=(partes)=>`<div class="histCierre">${partes.filter(Boolean).map(([t,v])=>`<div><small>${t}</small><b>${v}</b></div>`).join("")}</div>`;
+    const kgTotalTxt=hayKg?(hayProm?"≈ ":"")+fmtKg(totalKgTabla)+" kg":"";
     if(!ids.length) tabla=`<div class="empty">Sin salidas en este período.</div>`;
-    else if(!hayGel && S.categoriaHist!=="todas"){
-      tabla=`<div class="tbl"><table>${cabeza}<tbody>
+    else if(!hayGel){
+      // Sin Geladot's: una sola tabla con su Total (y en celular, tarjetas).
+      const totU=ids.reduce((a,s)=>a+sumaSem(s),0);
+      tabla=`<div class="histTbl"><div class="tbl"><table>${cabeza}<tbody>
         ${ids.map(filaSabor).join("")}
         ${filaSub("Total",ids,false)}
-        </tbody></table></div>`;
-    } else if(!hayGel){
-      // Sin Geladot's: igual que antes, una sola tabla con su Total.
-      tabla=`<div class="tbl"><table>${cabeza}<tbody>
-        ${ids.map(filaSabor).join("")}
-        ${filaSub("Total",ids,false)}
-        </tbody></table></div>`;
+        </tbody></table></div>
+        <div class="histCards">${ids.map(cardSabor).join("")}${cierreHTML([["Total",totU],hayKg?["Helado",kgTotalTxt]:null])}</div></div>`;
     } else {
-      // Con Geladot's: un bloque por rubro (con su unidad y subtotal), el Geladot's aparte y los totales sin mezclar unidades con gramos.
+      // Con Geladot's: un bloque por rubro (con su unidad), el Geladot's aparte y un único cierre que no mezcla unidades con kilos.
       const grupos=GRUPO_PRODUCTO_ORDEN.filter(g=>ids.some(s=>grupoProductoDe(s)===g));
+      const nomG=g=>GRUPO_PRODUCTO_LABEL[g]||g;
+      const tituloG=g=>nomG(g)+` <small style="font-weight:600;text-transform:none;letter-spacing:0">${g==="geladot"?"en kilos":"en unidades"}</small>`;
       const bloques=grupos.map(g=>{ const lista=ids.filter(s=>grupoProductoDe(s)===g), gel=g==="geladot";
-        const tit=(GRUPO_PRODUCTO_LABEL[g]||g)+` <small style="font-weight:600;text-transform:none;letter-spacing:0">${gel?"en kilos":"en unidades"}</small>`;
-        return `<tr class="grpFila"><td colspan="${nCols}" style="text-align:left;background:var(--line);font-weight:800;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase">${tit}</td></tr>${lista.map(filaSabor).join("")}${lista.length>1||gel?filaSub("Subtotal "+(GRUPO_PRODUCTO_LABEL[g]||g).toLowerCase(),lista,gel):""}` }).join("");
+        return `<tr class="grpFila"><td colspan="${nCols}" style="text-align:left;background:var(--line);font-weight:800;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase">${tituloG(g)}</td></tr>${lista.map(filaSabor).join("")}${lista.length>1?filaSub(nomG(g),lista,gel,gel):""}` }).join("");
+      const tarjetas=grupos.map(g=>{ const lista=ids.filter(s=>grupoProductoDe(s)===g);
+        return `<p class="hcRub">${tituloG(g)}</p>${lista.map(cardSabor).join("")}` }).join("");
       const uni=ids.filter(s=>s.tipo!=="g"), gel=ids.filter(s=>s.tipo==="g");
-      tabla=`<div class="tbl"><table>${cabeza}<tbody>
+      const cierre=cierreHTML([uni.length?["Unidades",uni.reduce((a,s)=>a+sumaSem(s),0)]:null, gel.length?["Geladot's",fk(gel.reduce((a,s)=>a+sumaSem(s),0)/1000)+" kg"]:null, hayKg?["Helado total",kgTotalTxt]:null]);
+      tabla=`<div class="histTbl"><div class="tbl"><table>${cabeza}<tbody>
         ${bloques}
-        ${uni.length?filaSub("Total unidades",uni,false,true):""}
-        ${filaSub("Total Geladot's (kg)",gel,true)}
-        ${hayKg?`<tr class="totalFila"><td><b>Total helado (kg)</b></td>${esSemana?"<td></td>".repeat(7):""}<td></td><td><b>${hayProm?"≈ ":""}${fmtKg(totalKgTabla)}</b></td></tr>`:""}
-        </tbody></table></div>`;
+        </tbody></table></div>
+        <div class="histCards">${tarjetas}</div>${cierre}</div>`;
     }
   }
   // La lista de abajo sigue a la pill de categoría igual que la tabla de arriba
