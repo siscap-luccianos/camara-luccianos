@@ -893,6 +893,10 @@ th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:
 .totalFila td:first-child{background:var(--bg)}
 /* Historial › Salidas por sabor: cierre único, kg en acento y tarjetas en celular */
 .histTbl .tbl td{font-size:.98rem}.histTbl .tbl td.kgCol{color:var(--accent)}
+.hkWrap{margin:12px 0}.hkCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.hkCard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left}.hkCard small{display:block;font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}.hkCard b{display:block;font-family:Fraunces,Georgia,serif;font-size:1.7rem;line-height:1.1}.hkCard span{display:block;font-size:.78rem;color:var(--muted);margin-top:4px}
+.hkTotal{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;margin-top:10px}.hkTotal span{font-size:.7rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.8;margin-right:auto}.hkTotal b{font-family:Fraunces,Georgia,serif;font-size:1.25rem}
+@media print{.hkCard,.hkTotal{break-inside:avoid;border:1px solid #000;background:#fff!important;color:#000!important}.hkTotal span{opacity:1}}
 .histCierre{display:flex;flex-wrap:wrap;gap:12px;padding:14px 16px;border-top:2px solid var(--ink);background:var(--bg);border-radius:0 0 14px 14px}
 .histCierre>div{flex:1 1 150px;text-align:left}.histCierre small{display:block;font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}.histCierre b{font-family:'Fraunces',Georgia,serif;font-size:1.45rem}
 .histCards{display:none;flex-direction:column;gap:8px}
@@ -2055,7 +2059,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.260.1";
+const FRONTEND_VERSION = "1.261.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -3956,7 +3960,7 @@ function renderAuth(){
       ${a.otroLocal?`<h1 style="visibility:hidden" aria-hidden="true">Bienvenido</h1><p style="visibility:hidden" aria-hidden="true">Elegí tu sucursal para empezar.</p>`:`<h1>Bienvenido</h1>
       <p>Elegí tu sucursal para empezar.</p>`}
       <input type="text" class="selectLocal" id="authLocal" list="authLocalList" placeholder="${a.otroLocal?"":"Buscá tu sucursal…"}" autocomplete="off">
-      <datalist id="authLocalList">${S.locales.map(l=>`<option value="${esc(l.nombre)}"></option>`).join("")}</datalist>
+      <datalist id="authLocalList">${S.locales.filter(l=>!l.deposito).map(l=>`<option value="${esc(l.nombre)}"></option>`).join("")}</datalist>
       
       <button class="btn" id="authLocalOk" style="width:100%">Continuar</button>`;
   } else if(a.paso==="clave"){
@@ -4886,7 +4890,7 @@ function renderNav(){
   const tabs = [["salida",esDeposito()?"Enviar":"Salida"], esColaborador?["devolucion","Devolución"]:["ingreso","Ingreso"]];
   if(!esColaborador) tabs.push(["stock","Stock"]);
   tabs.push(["historial","Historial"]);
-  if(S.empleado.rol==="admin"||S.empleado.rol==="supervisor"||S.empleado.rol==="encargado") tabs.push(["equipo","Equipo"]);
+  if((S.empleado.rol==="admin"||S.empleado.rol==="supervisor"||S.empleado.rol==="encargado")&&!esDeposito()) tabs.push(["equipo","Equipo"]);
   if(S.empleado.rol==="admin"||S.empleado.rol==="encargado") tabs.push(["sabores","Sabores"]);
   if(S.stockValorizado) tabs.push(["gestion","Gestión"]);
   return `<nav role="tablist" id="tabs" class="bottomNav${tabs.length<=3?" navCorta":""}">${tabs.map(([t,l])=>`<button role="tab" data-t="${t}" aria-selected="${S.tab===t}">${ICONOS_TAB[t]}<span>${l}</span>${t==="stock"&&al.length?`<span class="n">${al.length}</span>`:""}${t==="ingreso"&&trasladosPorRecibir().length?`<span class="n">${trasladosPorRecibir().length}</span>`:""}</button>`).join("")}</nav>`;
@@ -7670,15 +7674,22 @@ function histView(){
       return `<div class="hcItem"><div class="hcT"><b>${esc(s.nombre)}${tagHtml(s)}</b><span>${g?fk(tot/1000)+" kg":tot}${kgTxt}</span></div>${chips?`<div class="hcChips">${chips}</div>`:""}</div>` };
     const cierreHTML=(partes)=>`<div class="histCierre">${partes.filter(Boolean).map(([t,v])=>`<div><small>${t}</small><b>${v}</b></div>`).join("")}</div>`;
     const kgTotalTxt=hayKg?(hayProm?"≈ ":"")+fmtKg(totalKgTabla)+" kg":"";
+    // Tarjetas por rubro (solo los que tuvieron salidas en el período elegido) y una franja con el total: van arriba y abajo de la tabla.
+    const kpiBloque=(()=>{
+      const gs=GRUPO_PRODUCTO_ORDEN.filter(g=>ids.some(s=>grupoProductoDe(s)===g));
+      const tarj=gs.map(g=>{ const l=ids.filter(s=>grupoProductoDe(s)===g), gel=g==="geladot";
+        const u=gel?0:l.reduce((a,s)=>a+sumaSem(s),0), kg=l.reduce((a,s)=>a+(kgSab[s.id]||0),0);
+        const valor=gel?fk(kg)+" kg":u.toLocaleString("es-AR"), sub=gel?"en kilos":kg?(l.some(s=>kgAprox[s.id])?"≈ ":"")+fmtKg(kg)+" kg":"unidades";
+        return `<div class="hkCard"><small>${esc(GRUPO_PRODUCTO_LABEL[g]||g)}</small><b>${valor}</b><span>${sub}</span></div>` }).join("");
+      const totU=ids.filter(s=>s.tipo!=="g").reduce((a,s)=>a+sumaSem(s),0);
+      return `<div class="hkWrap"><div class="hkCards">${tarj}</div><div class="hkTotal"><span>Total · ${esc(rango.label||"período")}</span>${totU?`<b>${totU.toLocaleString("es-AR")} unidades</b>`:""}${hayKg?`<b>Helado ${kgTotalTxt}</b>`:""}</div></div>` })();
     if(!ids.length) tabla=`<div class="empty">Sin salidas en este período.</div>`;
     else if(!hayGel){
       // Sin Geladot's: una sola tabla con su Total (y en celular, tarjetas).
-      const totU=ids.reduce((a,s)=>a+sumaSem(s),0);
-      tabla=`<div class="histTbl"><div class="tbl"><table>${cabeza}<tbody>
+      tabla=`${kpiBloque}<div class="histTbl"><div class="tbl"><table>${cabeza}<tbody>
         ${ids.map(filaSabor).join("")}
-        ${filaSub("Total",ids,false)}
         </tbody></table></div>
-        <div class="histCards">${ids.map(cardSabor).join("")}${cierreHTML([["Total",totU],hayKg?["Helado",kgTotalTxt]:null])}</div></div>`;
+        <div class="histCards">${ids.map(cardSabor).join("")}</div></div>${kpiBloque}`;
     } else {
       // Con Geladot's: un bloque por rubro (con su unidad), el Geladot's aparte y un único cierre que no mezcla unidades con kilos.
       const grupos=GRUPO_PRODUCTO_ORDEN.filter(g=>ids.some(s=>grupoProductoDe(s)===g));
@@ -7688,12 +7699,10 @@ function histView(){
         return `<tr class="grpFila"><td colspan="${nCols}" style="text-align:left;background:var(--line);font-weight:800;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase">${tituloG(g)}</td></tr>${lista.map(filaSabor).join("")}${lista.length>1?filaSub(nomG(g),lista,gel,gel):""}` }).join("");
       const tarjetas=grupos.map(g=>{ const lista=ids.filter(s=>grupoProductoDe(s)===g);
         return `<p class="hcRub">${tituloG(g)}</p>${lista.map(cardSabor).join("")}` }).join("");
-      const uni=ids.filter(s=>s.tipo!=="g"), gel=ids.filter(s=>s.tipo==="g");
-      const cierre=cierreHTML([uni.length?["Unidades",uni.reduce((a,s)=>a+sumaSem(s),0)]:null, gel.length?["Geladot's",fk(gel.reduce((a,s)=>a+sumaSem(s),0)/1000)+" kg"]:null, hayKg?["Helado total",kgTotalTxt]:null]);
-      tabla=`<div class="histTbl"><div class="tbl"><table>${cabeza}<tbody>
+      tabla=`${kpiBloque}<div class="histTbl"><div class="tbl"><table>${cabeza}<tbody>
         ${bloques}
         </tbody></table></div>
-        <div class="histCards">${tarjetas}</div>${cierre}</div>`;
+        <div class="histCards">${tarjetas}</div></div>${kpiBloque}`;
     }
   }
   // La lista de abajo sigue a la pill de categoría igual que la tabla de arriba
@@ -11089,7 +11098,8 @@ function gridRecibirTraslado(){
 /* ----- Enviar (solo en la planta): reemplaza a la Salida común ----- */
 function destinosTraslado(){
   const lugares=misLugares();
-  const base=esOperador()?S.locales.filter(l=>!l.esGestion&&!l.deposito).map(l=>l.nombre):lugares.filter(n=>{ const l=S.locales.find(x=>x.nombre===n); return !(l&&l.deposito) });
+  const paisPl=S.paisLocal||"";
+  const base=esOperador()?S.locales.filter(l=>!l.esGestion&&!l.deposito&&(!paisPl||!l.pais||l.pais===paisPl)).map(l=>l.nombre):lugares.filter(n=>{ const l=S.locales.find(x=>x.nombre===n); return !(l&&l.deposito) });
   return base.filter(n=>n!==S.local);
 }
 function gridEnviarPlanta(st){
