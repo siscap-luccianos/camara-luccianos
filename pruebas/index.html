@@ -1179,6 +1179,7 @@ body:has(.etiqOv){overflow:hidden}
 .trNota{display:block;margin-top:6px;color:var(--muted)}
 .trAviso{border-radius:12px;padding:10px 12px;margin:10px 0;font-size:.88rem;background:var(--warn-soft);color:var(--warn)}.trAviso.rojo{background:var(--alert-soft);color:var(--alert)}.trAviso.ok{background:var(--ok-soft);color:var(--ok)}
 .trFila{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.trFila:last-child{border-bottom:0}.trFila small{display:block;color:var(--muted);font-size:.76rem}
+.trNum{width:84px;min-height:44px;text-align:center;font:800 1.1rem var(--body);border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
 .trStep{display:flex;align-items:center;gap:8px}.trStep button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:800 1.2rem var(--body);cursor:pointer}.trStep output{min-width:34px;text-align:center;font-weight:800;font-size:1.1rem;font-variant-numeric:tabular-nums}
 .trDests{display:flex;gap:8px;flex-wrap:wrap}.trDest{flex:1 1 140px;min-height:48px;font:inherit;font-weight:800;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;cursor:pointer}.trDest[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .trBtns{display:flex;gap:8px;flex-wrap:wrap}.trBtns .btn{flex:1 1 150px}.trTbl{width:100%;border-collapse:collapse;font-size:.88rem}.trTbl th,.trTbl td{text-align:center;padding:7px 4px;border-bottom:1px solid var(--line)}.trTbl th:first-child,.trTbl td:first-child{text-align:left}
@@ -2059,7 +2060,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.261.1";
+const FRONTEND_VERSION = "1.262.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -11077,22 +11078,28 @@ function trasladosPendientesHTML(){
 }
 
 /* ----- Recibir: cada sabor arranca con lo enviado; si llegó menos, se baja y queda la diferencia ----- */
+function recEstado(t){
+  const ids=Object.keys(t.items), rec=id=>{ const v=S.recibidos[id]; return v==null?+t.items[id]:v };
+  const enviado=trTotal(t.items), recibido=ids.reduce((a,id)=>{ const sb=S.saboresPorId[id]; return a+((sb&&sb.tipo==="g")?0:rec(id)) },0);
+  return {rec, enviado, recibido, hayDif:ids.some(id=>rec(id)<+t.items[id])};
+}
+function recAvisoHTML(t){
+  const e=recEstado(t);
+  return e.hayDif?`<div class="trAviso rojo"><b>Hay diferencia:</b> enviado ${e.enviado}, recibido ${e.recibido}. Se va a registrar${e.enviado-e.recibido>0?" (faltan "+(e.enviado-e.recibido)+")":""}.</div>`:`<div class="trAviso ok">Todo coincide con lo enviado.</div>`;
+}
+function recTextoBoton(t){ return S.trasladoEnviando?"Guardando…":recEstado(t).hayDif?"Confirmar con diferencia":"Todo bien, recibir" }
 function gridRecibirTraslado(){
   const t=(S.traslados||[]).find(x=>String(x.id)===String(S.recibirTraslado));
   if(!t||t.estado!=="pendiente"){ S.recibirTraslado=null; return menuIngresoHTML() }
-  const ids=Object.keys(t.items);
-  const rec=id=>{ const v=S.recibidos[id]; return v==null?+t.items[id]:v };
-  const enviado=trTotal(t.items), recibido=ids.reduce((a,id)=>{ const sb=S.saboresPorId[id]; return a+((sb&&sb.tipo==="g")?0:rec(id)) },0);
-  const hayDif=ids.some(id=>rec(id)<+t.items[id]);
-  const paso=id=>{ const sb=S.saboresPorId[id]; return sb&&sb.tipo==="g"?(+sb.cantidad_maestra||2500):1 };
+  const ids=Object.keys(t.items), e=recEstado(t);
   const fila=id=>{ const sb=S.saboresPorId[id]||{}, g=sb.tipo==="g";
     return `<div class="trFila"><div><b>${esc(nombre(id))}</b><small>Enviado ${g?fmtG(t.items[id]):t.items[id]}</small></div>
-      <div class="trStep"><button type="button" data-tr-rec="${id}" data-d="-1" aria-label="Menos">−</button><output>${g?fmtG(rec(id)):rec(id)}</output><button type="button" data-tr-rec="${id}" data-d="1" aria-label="Más">+</button></div></div>` };
+      <input type="number" min="0" max="${t.items[id]}" inputmode="numeric" class="trNum" data-rec-input="${id}" value="${e.rec(id)}" aria-label="Cantidad recibida de ${esc(nombre(id))}"${g?` title="En gramos"`:""}></div>` };
   return `<button class="btn volver" type="button" id="trVolver" style="margin-bottom:12px">‹ Volver</button>
   <p class="sec">Recibir de ${esc(t.origen)}</p>
   <div class="trCard">${ids.map(fila).join("")}</div>
-  ${hayDif?`<div class="trAviso rojo"><b>Hay diferencia:</b> enviado ${enviado}, recibido ${recibido}. Se va a registrar${enviado-recibido>0?" (faltan "+(enviado-recibido)+")":""}.</div>`:`<div class="trAviso ok">Todo coincide con lo enviado.</div>`}
-  <button type="button" class="btn" id="trConfirmarRecibo" data-tr-id="${t.id}" ${S.trasladoEnviando?"disabled":""}>${S.trasladoEnviando?"Guardando…":hayDif?"Confirmar con diferencia":"Todo bien, recibir"}</button>`;
+  <div id="trRecAviso">${recAvisoHTML(t)}</div>
+  <button type="button" class="btn" id="trConfirmarRecibo" data-tr-id="${t.id}" ${S.trasladoEnviando?"disabled":""}>${recTextoBoton(t)}</button>`;
 }
 
 /* ----- Enviar (solo en la planta): reemplaza a la Salida común ----- */
@@ -11102,24 +11109,24 @@ function destinosTraslado(){
   const base=esOperador()?S.locales.filter(l=>!l.esGestion&&!l.deposito&&(!paisPl||!l.pais||l.pais===paisPl)).map(l=>l.nombre):lugares.filter(n=>{ const l=S.locales.find(x=>x.nombre===n); return !(l&&l.deposito) });
   return base.filter(n=>n!==S.local);
 }
+function envTotal(){ const cart=S.envCant||{}; return Object.keys(cart).reduce((a,id)=>{ const sb=S.saboresPorId[id]; return a+((sb&&sb.tipo==="g")?0:(cart[id]||0)) },0) }
+function envResumenHTML(){ return `<b>${envTotal()} unidades</b>${S.envDest?` a ${esc(S.envDest)}`:""}<br><small class="trNota">La planta descuenta ahora. El local suma recién cuando lo confirme.</small>` }
+function envHayCarga(){ return Object.values(S.envCant||{}).some(q=>q>0) }
 function gridEnviarPlanta(st){
   const dest=destinosTraslado(), cart=S.envCant||{};
   if(!S.envDest&&dest.length===1) S.envDest=dest[0];
   const list=listaFiltrada(st).filter(s=>(st[s.id]||0)>0);
-  const paso=s=>s.tipo==="g"?(+s.cantidad_maestra||2500):1;
-  const total=Object.keys(cart).reduce((a,id)=>{ const sb=S.saboresPorId[id]; return a+((sb&&sb.tipo==="g")?0:(cart[id]||0)) },0);
-  const hay=Object.values(cart).some(q=>q>0);
   const row=s=>{ const q=cart[s.id]||0, g=s.tipo==="g";
     return `<div class="row">${plateHTML(s.id)}<div class="nm">${esc(s.nombre)}<div class="meta">Hay ${g?fmtG(st[s.id]):st[s.id]} en la planta</div></div>
-      <div class="stepper"><button type="button" data-env-dec="${s.id}" aria-label="Restar">−</button><span class="n"${g?' style="min-width:5.5em;white-space:nowrap"':""}>${g?fmtG(q):q}</span><button type="button" data-env-inc="${s.id}" aria-label="Sumar">+</button></div></div>` };
+      <div class="right">${s.cantidad_maestra?`<button type="button" class="chip" data-env-caja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${g?"2,5 kg":s.cantidad_maestra})</button>`:""}<input type="number" min="0" max="${st[s.id]}" inputmode="numeric" data-env-input="${s.id}" value="${q||""}" placeholder="${g?"0 g":"–"}"${g?' style="width:96px"':""} aria-label="Cantidad a enviar de ${esc(s.nombre)}"></div></div>` };
   return `<p class="sec">Envía: <b>${esc(S.empleado.nombre)}</b></p>
   <h2 class="ingPreg">Enviar a un local</h2>
   ${trasladosEnCamino().length?`<div class="trCard"><div class="trTop"><b>En camino</b></div>${trasladosEnCamino().map(t=>`<p class="trSub">A <b>${esc(t.destino)}</b> · ${trTotal(t.items)} u. · ${esc(trFecha(t.enviadoTs))}${trVieja(t)?` <span class="trChip rojo">Hace más de 1 día</span>`:""} <button type="button" class="chip" data-tr-cancelar="${t.id}">Cancelar envío</button></p>`).join("")}</div>`:""}
   ${dest.length?`<p class="sec" style="margin-top:12px">¿A qué local va?</p><div class="trDests">${dest.map(d=>`<button type="button" class="trDest" data-env-dest="${esc(d)}" aria-pressed="${S.envDest===d}">${esc(d)}</button>`).join("")}</div>`:`<div class="trAviso rojo">No hay locales a donde enviar: a esta persona le falta asignar los locales.</div>`}
   ${chipFiltros()}
   <div class="rows" style="margin-top:12px">${list.length?list.map(row).join(""):`<div class="empty">No hay stock en la planta para enviar.</div>`}</div>
-  <div class="trCard" style="margin-top:12px"><b>${total} unidades</b>${S.envDest?` a ${esc(S.envDest)}`:""}<br><small class="trNota">La planta descuenta ahora. El local suma recién cuando lo confirme.</small></div>
-  <button type="button" class="btn" id="trEnviar" ${hay&&S.envDest&&!S.trasladoEnviando?"":"disabled"} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":S.envDest?"Enviar a "+esc(S.envDest):"Elegí el local de destino"}</button>`;
+  <div class="trCard" id="trEnvResumen" style="margin-top:12px">${envResumenHTML()}</div>
+  <button type="button" class="btn" id="trEnviar" ${envHayCarga()&&S.envDest&&!S.trasladoEnviando?"":"disabled"} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":S.envDest?"Enviar a "+esc(S.envDest):"Elegí el local de destino"}</button>`;
 }
 
 /* ----- Stock: diferencias abiertas, envíos en camino y, si maneja varios lugares, el resumen de cada uno ----- */
@@ -11143,17 +11150,42 @@ function trasladosStockHTML(){
   return h;
 }
 
+
+function envActualizarResumen(){
+  const r=document.getElementById("trEnvResumen"); if(r) r.innerHTML=envResumenHTML();
+  const b=document.getElementById("trEnviar"); if(b) b.disabled=!(envHayCarga()&&S.envDest&&!S.trasladoEnviando);
+}
+function recActualizarResumen(){
+  const t=(S.traslados||[]).find(x=>String(x.id)===String(S.recibirTraslado)); if(!t) return;
+  const a=document.getElementById("trRecAviso"); if(a) a.innerHTML=recAvisoHTML(t);
+  const b=document.getElementById("trConfirmarRecibo"); if(b) b.textContent=recTextoBoton(t);
+}
+document.addEventListener("input",e=>{
+  const el=e.target; if(!el||!el.dataset) return;
+  if(el.dataset.envInput!==undefined){
+    S.envCant=S.envCant||{}; const id=el.dataset.envInput, st=stockMap(); let v=Math.floor(+el.value||0); if(v<0) v=0;
+    if(v>(st[id]||0)){ v=st[id]||0; el.value=v; toast("No hay más stock de ese sabor en la planta.") }
+    S.envCant[id]=v; envActualizarResumen(); return }
+  if(el.dataset.recInput!==undefined){
+    S.recibidos=S.recibidos||{}; const t=(S.traslados||[]).find(x=>String(x.id)===String(S.recibirTraslado)); if(!t) return;
+    const id=el.dataset.recInput, max=+t.items[id]; let v=Math.floor(+el.value||0); if(v<0) v=0; if(v>max){ v=max; el.value=v; toast("No se puede recibir más de lo que se envió.") }
+    S.recibidos[id]=v; recActualizarResumen(); return }
+});
+document.addEventListener("keydown",e=>{
+  const el=e.target; if(!el||!el.dataset||(el.dataset.envInput===undefined&&el.dataset.recInput===undefined)) return;
+  if(!["Enter","ArrowDown","ArrowUp"].includes(e.key)) return;
+  e.preventDefault();
+  const campos=[...document.querySelectorAll(el.dataset.envInput!==undefined?"input[data-env-input]":"input[data-rec-input]")];
+  const sig=campos[campos.indexOf(el)+(e.key==="ArrowUp"?-1:1)];
+  if(sig){ sig.focus(); sig.select&&sig.select(); sig.scrollIntoView({block:"center",behavior:"smooth"}) } else if(e.key!=="ArrowUp") el.blur();
+});
+
 /* ----- Clicks ----- */
 document.addEventListener("click",async e=>{
-  const t=e.target.closest&&e.target.closest("[data-tr-recibir],[data-tr-rec],#trVolver,#trConfirmarRecibo,[data-env-dest],[data-env-inc],[data-env-dec],#trEnviar,[data-tr-cancelar],[data-tr-dif]");
+  const t=e.target.closest&&e.target.closest("[data-tr-recibir],#trVolver,#trConfirmarRecibo,[data-env-dest],[data-env-caja],#trEnviar,[data-tr-cancelar],[data-tr-dif]");
   if(!t) return;
   if(t.dataset.trRecibir){ S.recibirTraslado=t.dataset.trRecibir; S.recibidos={}; S.ingresoElegido=false; renderApp(); return }
   if(t.id==="trVolver"){ S.recibirTraslado=null; S.recibidos={}; renderApp(); return }
-  if(t.dataset.trRec){
-    S.recibidos=S.recibidos||{}; const tr=(S.traslados||[]).find(x=>String(x.id)===String(S.recibirTraslado)); if(!tr) return;
-    const id=t.dataset.trRec, sb=S.saboresPorId[id]||{}, paso=sb.tipo==="g"?(+sb.cantidad_maestra||2500):1;
-    const act=S.recibidos[id]==null?+tr.items[id]:S.recibidos[id];
-    S.recibidos[id]=Math.max(0,Math.min(+tr.items[id],act+(+t.dataset.d)*paso)); renderApp(); return }
   if(t.id==="trConfirmarRecibo"){
     if(S.trasladoEnviando) return;
     const tr=(S.traslados||[]).find(x=>String(x.id)===String(S.recibirTraslado)); if(!tr) return;
@@ -11167,11 +11199,10 @@ document.addEventListener("click",async e=>{
     else { toast((r&&r.error)||"No se pudo registrar. Revisá la señal."); renderApp() }
     return }
   if(t.dataset.envDest){ S.envDest=t.dataset.envDest; renderApp(); return }
-  if(t.dataset.envInc||t.dataset.envDec){
-    S.envCant=S.envCant||{}; const id=t.dataset.envInc||t.dataset.envDec, sb=S.saboresPorId[id]||{}, paso=sb.tipo==="g"?(+sb.cantidad_maestra||2500):1, st=stockMap();
-    const act=S.envCant[id]||0, nuevo=act+(t.dataset.envInc?paso:-paso);
+  if(t.dataset.envCaja){
+    S.envCant=S.envCant||{}; const id=t.dataset.envCaja, st=stockMap(), act=S.envCant[id]||0, nuevo=act+(+t.dataset.cant||0);
     if(nuevo>(st[id]||0)){ toast("No hay más stock de ese sabor en la planta."); return }
-    S.envCant[id]=Math.max(0,nuevo); renderApp(); return }
+    S.envCant[id]=nuevo; const inp=document.querySelector(`input[data-env-input="${id}"]`); if(inp) inp.value=nuevo; envActualizarResumen(); return }
   if(t.id==="trEnviar"){
     if(S.trasladoEnviando||!S.envDest) return;
     const items={}; Object.keys(S.envCant).forEach(id=>{ if(S.envCant[id]>0) items[id]=S.envCant[id] });
