@@ -1929,6 +1929,21 @@ body.invBlur .invProt>*:not(.invMarca){filter:blur(16px)}
 .ctlPrint{display:none}
 @media (max-width:700px){.ctlHead{display:none}.ctlRow{grid-template-columns:1fr 1fr;text-align:left}}
 @media print{.ctl .noPrint{display:none!important}.ctlPrint{display:block}.ctlTabla{display:none}.ctlFranja{background:#fff!important;color:#000!important;border:1px solid #000}.ctlKpi{background:#fff!important;border:1px solid #999;color:#000!important}.ctlTot,.ctlTot small,.ctlTot span,.ctlKpi small{color:#000!important}.ctlEq .t{background:#fff!important;color:#000!important;border:1px solid #000}}
+.localSel{position:relative}
+.lugarSel{position:relative}
+.lugarBtn{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:200px;padding:11px 14px;border-radius:12px;border:1px solid var(--line,#d9cfc2);background:#fff;color:#2A201A;font:inherit;font-weight:600;cursor:pointer}
+.lugarMenu{position:absolute;left:0;top:calc(100% + 6px);z-index:60;min-width:100%;background:#fff;color:#2A201A;border:1px solid #d9cfc2;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;gap:2px}
+.lugarOp{text-align:left;padding:11px 12px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}
+.lugarOp:hover,.lugarOp.on{background:#F3E9DA}.lugarOp.on{font-weight:700}.lugarOp small{color:#7a6a58;margin-left:6px}
+.envCard{display:flex;flex-direction:column}.envCtl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:0 10px 10px}.envCard .cStep input{width:64px}
+.lgEnv{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;margin-bottom:10px;background:#fff;color:#2A201A}
+.lgEnv small{color:#7a6a58;font-size:.82rem}.lgEnv.late{background:#FDE9E6;border-color:#B3261E}.lgEnv.late b,.lgEnv.late small{color:#B3261E}
+.lgChip{align-self:flex-start;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:99px;background:#B3261E;color:#fff}
+.lgLugar{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:10px;background:#fff;color:#2A201A}
+.lgHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.lgLugar b{font-family:var(--serif,Fraunces,Georgia,serif);font-size:1.05rem}
+.lgTot{font-weight:700;font-variant-numeric:tabular-nums}.lgVacio{margin:0;color:#7a6a58;font-size:.9rem}
+.lgRub{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.lgRub div{background:#F3E9DA;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;min-width:0}
+.lgRub span{font-size:.7rem;color:#7a6a58}.lgRub strong{font-variant-numeric:tabular-nums;font-size:1.05rem}
 </style>
 </head>
 <body>
@@ -2048,7 +2063,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.264.0";
+const FRONTEND_VERSION = "1.267.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4108,7 +4123,9 @@ function renderHeader(){
       <div class="tit"><h1><small>front v${esc(FRONTEND_VERSION)}${S.backendVersion?` · back v${esc(S.backendVersion)}`:""}${S.loginMs?` · login ${(S.loginMs/1000).toFixed(1)} s`:""}${S.cargaMs?` · datos ${(S.cargaMs/1000).toFixed(1)} s`:""}</small>LogiStock Lucciano's</h1></div>
       <div class="localSel">
         <label for="local">Equipo</label>
-        ${puedeElegirLocal
+        ${esMultiLugar()
+          ? `<div class="lugarSel"><button type="button" class="lugarBtn" id="lugarBtn" aria-haspopup="listbox" aria-expanded="${!!S.lugarAbierto}">${esc(S.local||"Elegí")}<span aria-hidden="true">▾</span></button>${S.lugarAbierto?`<div class="lugarMenu" role="listbox">${misLugares().map(n=>{ const l=S.locales.find(x=>x.nombre===n); return `<button type="button" role="option" class="lugarOp${n===S.local?" on":""}" data-lugar="${esc(n)}">${esc(n)}${l&&l.deposito?` <small>planta</small>`:""}</button>` }).join("")}</div>`:""}</div>`
+          : puedeElegirLocal
           ? `<input type="text" id="local" list="localList" value="${esc(valorLocalHeader())}" autocomplete="off"><datalist id="localList">${esOperador()?`<option value="Operaciones"></option>`:""}${S.locales.filter(l=>!l.esGestion&&(!esMultiLugar()||misLugares().indexOf(l.nombre)!==-1)).map(l=>`<option value="${esc(l.nombre)}"></option>`).join("")}</datalist>`
           : `<span class="localFija">${esc(S.local||"")}</span>`}
       </div>
@@ -11114,16 +11131,24 @@ function gridEnviarPlanta(st){
   <button type="button" class="btn" id="trEnvConfirmar" ${S.trasladoEnviando?"disabled":""} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":"Confirmar envío a "+esc(S.envDest)}</button>
   <button type="button" class="btn volver" id="trEnvEditar" style="width:100%;margin-top:8px">Volver a editar</button>`;
   }
-  const list=listaFiltrada(st).filter(s=>(st[s.id]||0)>0);
-  const row=s=>{ const q=cart[s.id]||0, g=s.tipo==="g";
-    return `<div class="row">${plateHTML(s.id)}<div class="nm">${esc(s.nombre)}<div class="meta">Hay ${g?fmtG(st[s.id]):st[s.id]} en la planta</div></div>
-      <div class="right">${s.cantidad_maestra?`<button type="button" class="chip" data-env-caja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${g?"2,5 kg":s.cantidad_maestra})</button>`:""}<span class="cStep"><button type="button" class="cM" data-paso="env:${s.id}:-1" aria-label="Restar">−</button><input type="number" min="0" max="${st[s.id]}" inputmode="numeric" data-env-input="${s.id}" value="${q||""}" placeholder="${g?"0 g":"–"}"${g?' style="width:96px"':""} aria-label="Cantidad a enviar de ${esc(s.nombre)}"><button type="button" class="cP" data-paso="env:${s.id}:1" aria-label="Sumar">+</button></span></div></div>` };
+  const list=listaFiltrada(st);
+  // (1.266.0) Mismas tarjetas que Salida (foto, nombre, estado y stock grande de la planta) con el campo de cantidad abajo.
+  const row=s=>{ const q=cart[s.id]||0, g=s.tipo==="g", hay=(st[s.id]||0)>0, ed=estadoSabor(s.id,st);
+    return `<div class="card envCard${q?" sel":""}${hay?"":" agotado"}">
+      <div class="pick" style="cursor:default">
+        <span class="strip" style="background:${colorCategoria(s.categoria)}"></span>
+        <span class="cardTop">${plateHTML(s.id)}<span class="pnombre">${esc(s.nombre)}</span></span>
+        ${ed?`<span class="badge ${ed.cls}">${ed.label}</span>`:`<span class="badge" style="visibility:hidden">&nbsp;</span>`}
+        <span class="pstock">${pstockHTML(s.id,st[s.id])}</span>
+      </div>
+      ${hay?`<div class="envCtl">${s.cantidad_maestra?`<button type="button" class="chip" data-env-caja="${s.id}" data-cant="${s.cantidad_maestra}">+1 caja (${g?"2,5 kg":s.cantidad_maestra})</button>`:""}<span class="cStep"><button type="button" class="cM" data-paso="env:${s.id}:-1" aria-label="Restar">−</button><input type="number" min="0" max="${st[s.id]}" inputmode="numeric" data-env-input="${s.id}" value="${q||""}" placeholder="${g?"0 g":"–"}"${g?' style="width:96px"':""} aria-label="Cantidad a enviar de ${esc(s.nombre)}"><button type="button" class="cP" data-paso="env:${s.id}:1" aria-label="Sumar">+</button></span></div>`:""}
+    </div>` };
   return `<p class="sec">Envía: <b>${esc(S.empleado.nombre)}</b></p>
   <h2 class="ingPreg">Enviar a un local</h2>
   ${trasladosEnCamino().length?`<div class="trCard"><div class="trTop"><b>En camino</b></div>${trasladosEnCamino().map(t=>`<p class="trSub">A <b>${esc(t.destino)}</b> · ${trTotal(t.items)} u. · ${esc(trFecha(t.enviadoTs))}${trVieja(t)?` <span class="trChip rojo">Hace más de 1 día</span>`:""} <button type="button" class="chip" data-tr-cancelar="${t.id}">Cancelar envío</button></p>`).join("")}</div>`:""}
   ${dest.length?`<p class="sec" style="margin-top:12px">¿A qué local va?</p><div class="trDests">${dest.map(d=>`<button type="button" class="trDest" data-env-dest="${esc(d)}" aria-pressed="${S.envDest===d}">${esc(d)}</button>`).join("")}</div>`:`<div class="trAviso rojo">No hay locales a donde enviar: a esta persona le falta asignar los locales.</div>`}
   ${chipFiltros()}
-  <div class="rows cntGrid" style="margin-top:12px">${list.length?list.map(row).join(""):`<div class="empty">No hay stock en la planta para enviar.</div>`}</div>
+  <div class="grid" style="margin-top:12px">${list.length?list.map(row).join(""):`<div class="empty">Ningún producto coincide con la búsqueda.</div>`}</div>
   <div class="trCard" id="trEnvResumen" style="margin-top:12px">${envResumenHTML()}</div>
   <button type="button" class="btn" id="trEnviar" ${envHayCarga()&&S.envDest&&!S.trasladoEnviando?"":"disabled"} style="width:100%;margin-top:10px">${S.trasladoEnviando?"Enviando…":S.envDest?"Enviar a "+esc(S.envDest):"Elegí el local de destino"}</button>`;
 }
@@ -11139,7 +11164,13 @@ function trasladosStockHTML(){
   let h="";
   if(esMultiLugar()&&(!S.resumenTs||Date.now()-S.resumenTs>60000)) cargarResumenLugares();
   if(S.resumen&&S.resumen.length){
-    h+=`<div class="trCard"><p class="sec" style="margin:0 0 6px">Tus lugares</p><table class="trTbl"><tr><th>Lugar</th><th>Unidades</th><th>En camino</th></tr>${S.resumen.map(x=>`<tr><td>${esc(x.local)}${x.deposito?` <span class="trChip">Planta</span>`:""}</td><td>${x.unidades}</td><td>${x.enCamino||""}</td></tr>`).join("")}</table></div>`;
+    const sinRecibir=[]; S.resumen.forEach(x=>(x.pendientes||[]).forEach(t=>sinRecibir.push({origen:x.local,destino:t.destino,unidades:t.unidades,ts:t.ts})));
+    const envHTML=sinRecibir.map(t=>{ const vieja=Date.now()-t.ts>24*3600*1000; return `<div class="lgEnv${vieja?" late":""}">${vieja?`<span class="lgChip">Hace más de 1 día</span>`:""}<b>${t.unidades} u. enviadas · ${esc(t.origen)} → ${esc(t.destino)}</b><small>Salió ${esc(trFecha(t.ts))} · todavía sin recibir. Se recibe en Ingreso › Pendiente de recibir.</small></div>` }).join("");
+    const lugarHTML=x=>{ const r=x.rubros||{}, ks=Object.keys(GRUPO_PRODUCTO_LABEL).filter(k=>r[k]>0);
+      const chips=ks.map(k=>`<div><span>${esc(GRUPO_PRODUCTO_LABEL[k])}</span><strong>${k==="geladot"?fmtG(r[k]):r[k]}</strong></div>`).join("");
+      const llegan=sinRecibir.filter(t=>t.destino===x.local).reduce((a,t)=>a+t.unidades,0);
+      return `<div class="lgLugar"><div class="lgHead"><b>${esc(x.local)}${x.deposito?` <span class="trChip">Planta</span>`:""}</b><span class="lgTot">${x.unidades} u.</span></div>${chips?`<div class="lgRub">${chips}</div>`:!x.rubros?"":`<p class="lgVacio">Sin stock cargado todavía.${llegan?` Le llegan ${llegan} u. desde otro lugar.`:""}</p>`}</div>` };
+    h+=`<div class="trCard"><p class="sec" style="margin:0 0 6px">Tus lugares</p>${envHTML}${S.resumen.map(lugarHTML).join("")}</div>`;
   }
   const por=trasladosPorRecibir(); if(por.length) h+=`<div class="trAviso">Tenés ${por.length} ${por.length===1?"envío":"envíos"} por recibir. Está en Ingreso.</div>`;
   const dif=trasladosConDif();
@@ -11231,6 +11262,12 @@ document.addEventListener("click",async e=>{
     return }
 });
 
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("#lugarBtn,[data-lugar]");
+  if(b&&b.id==="lugarBtn"){ S.lugarAbierto=!S.lugarAbierto; renderApp(); return }
+  if(b&&b.dataset.lugar){ S.lugarAbierto=false; if(b.dataset.lugar!==S.local) setLocal(b.dataset.lugar); else renderApp(); return }
+  if(S.lugarAbierto){ S.lugarAbierto=false; renderApp() }
+});
 function renderApp(){
   _lotesMemo=null; _riesgoMemo=null;
   guardarTabLocal();
