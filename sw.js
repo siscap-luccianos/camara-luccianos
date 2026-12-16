@@ -9,7 +9,7 @@
 // Subir una versión nueva: cambiar CACHE_VERSION junto con FRONTEND_VERSION
 // en index.html (no hace falta que sea el mismo número, alcanza con que
 // cambie) — así el navegador descarta la caché vieja sola.
-const CACHE_VERSION = "logistock-shell-v1.270.0";
+const CACHE_VERSION = "logistock-shell-v1.270.3";
 const SHELL_KEY = "./";
 const PRECACHE = [
   "./",
@@ -68,7 +68,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(req, { cache: "no-cache" })
         .then((res) => {
-          caches.open(CACHE_VERSION).then((c) => c.put(clave, res.clone()));
+          e.waitUntil(caches.open(CACHE_VERSION).then((c) => c.put(clave, res.clone())).catch(() => {}));
           return res;
         })
         .catch(async () => {
@@ -99,7 +99,7 @@ self.addEventListener("fetch", (e) => {
       if (cacheado) return cacheado;
       return fetch(req)
         .then((res) => {
-          if (res && res.ok) caches.open(CACHE_VERSION).then((c) => c.put(req, res.clone()));
+          if (res && res.ok) e.waitUntil(caches.open(CACHE_VERSION).then((c) => c.put(req, res.clone())).catch(() => {}));
           return res;
         })
         .catch(() => new Response("", { status: 504 })); // nunca undefined, mismo motivo que arriba
