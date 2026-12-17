@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.144.0";
+const BACKEND_VERSION = "1.145.0";
 
 function doPost(e) {
   let resultado;
@@ -1096,7 +1096,7 @@ function datos(local, empleado) {
     try { _cachePonerGrande(cache, key, JSON.stringify(base), DATOS_CACHE_SEGUNDOS); } catch (err) { /* no crítico */ }
   }
 
-  return { ok: true, traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
+  return { ok: true, traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), verStockDe: _verStockDe(local), registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
 }
 
 /** Quién ve la solapa Gestión (stock valorizado): admin, supervisor y responsable de local. */
@@ -5319,6 +5319,12 @@ var _TRASLADO_INTERNO = false; // solo lo prende trasladoEnviar para que registr
 
 /** (1.142.0) Locales a los que este local puede enviar con recepción pendiente (Locales.traslado_con, nombres separados por coma). Vacío = ninguno. */
 /** (1.144.0) «Evento / Food truck»: por ahora solo locales propios (no franquicias ni Marruecos). */
+/** (1.145.0) Locales cuyo stock este local puede ver en SOLO lectura (Locales.ver_stock_de, nombres separados por coma). */
+function _verStockDe(local) {
+  const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
+  if (!f) return [];
+  return String(f.ver_stock_de || "").split(",").map((x) => x.trim()).filter(Boolean);
+}
 function _eventoHabilitado(local) {
   const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
   if (!f) return false;
@@ -5517,7 +5523,7 @@ function stockVecino(local, otro, empleado) {
   if (!empleado || ["admin", "supervisor", "encargado"].indexOf(empleado.rol) === -1) return { ok: false, error: "Solo el responsable de local puede ver ese stock." };
   if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
   const o = String(otro).trim();
-  if (_trasladoCon(local).indexOf(o) === -1) return { ok: false, error: "Ese local no está habilitado para consultar." };
+  if (_verStockDe(local).indexOf(o) === -1) return { ok: false, error: "Ese lugar no está habilitado para consultar." };
   const stock = _stockActualLocal(o), out = {};
   Object.keys(stock).forEach((id) => { const n = Math.max(0, Number(stock[id]) || 0); if (n > 0) out[id] = n; });
   return { ok: true, local: o, stock: out, ts: Date.now() };

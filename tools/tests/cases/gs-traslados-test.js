@@ -80,7 +80,7 @@ ok(r.resumen.every(x=>x.rubros&&Array.isArray(x.pendientes)),"el resumen trae st
 ok(r.resumen.filter(x=>x.local==="Planta")[0].deposito===true&&r.resumen.filter(x=>x.local==="Planta")[0].unidades===50,"el resumen marca la planta y suma sus unidades");
 r=run(`trasladosLista("Planta",${ext({id:"6",nombre:"Z",rol:"encargado",local:"Alto Las Condes"})})`); ok(!r.ok,"sin acceso no ve los traslados");
 // local ↔ local por «traslado_con» (Oroño ↔ Alto Rosario)
-locales.push({nombre:"Oroño",activo:"SI",pais:"Argentina",traslado_con:"Alto Rosario"},{nombre:"Alto Rosario",activo:"SI",pais:"Argentina",traslado_con:"Oroño"},{nombre:"Otro AR",activo:"SI",pais:"Argentina"});
+locales.push({nombre:"Oroño",activo:"SI",pais:"Argentina",traslado_con:"Alto Rosario",ver_stock_de:"Alto Rosario"},{nombre:"Alto Rosario",activo:"SI",pais:"Argentina",traslado_con:"Oroño"},{nombre:"Otro AR",activo:"SI",pais:"Argentina"});
 const oro={id:"5",nombre:"RespOro",rol:"encargado",local:"Oroño"};
 const antesL=llamadas.length;
 r=run(`trasladoEnviar("o1","Oroño","Alto Rosario",{"1":2},${ext(oro)})`); ok(r.ok&&llamadas.length===antesL+1&&llamadas[antesL].local==="Oroño"&&llamadas[antesL].sub==="transferencia","local→local con traslado_con: descuenta el origen y queda pendiente");
