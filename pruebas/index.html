@@ -2076,7 +2076,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.270.0";
+const FRONTEND_VERSION = "1.271.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -8641,7 +8641,7 @@ async function cargarDatos(){
   S.saboresExcluidos = r.excluidos || []; S.saboresFuera = r.fueraDePais || []; S.paisLocal = r.pais || "";
   S.controlEquipos = !!r.controlEquipos; S.escanerPeso = !!r.escanerPeso; S.escanerSalida = !!(r.escanerSalida||r.escanerPeso); S.escanerConteo = !!(r.escanerConteo||r.escanerPeso); S.sinEscaner = !!r.sinEscaner; S.kilosReales = !!r.kilosReales; S.kilosSoloConteo = !!r.kilosSoloConteo; S.stockValorizado = !!r.stockValorizado; S.ventaDia = !!r.ventaDia; S.produccionLocal = !!r.produccion; S.produccionRubros = r.produccionRubros || []; S.produccionSabores = (r.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.ingresoSoloProduccion;
   S.regs = r.registros;
-  S.deposito = !!r.deposito; S.traslados = r.traslados || []; S.trasladoCon = r.trasladoCon || []; S.eventoSalida = !!r.eventoSalida;
+  S.deposito = !!r.deposito; S.traslados = r.traslados || []; S.trasladoCon = r.trasladoCon || []; S.eventoSalida = !!r.eventoSalida; S.verStockDe = r.verStockDe || [];
   S.stock = r.stock; S.chocoLocal = r.chocoLocal || null;
   if(S.stockValorizado && S.preciosLocal!==local && !S.errorPrecios) cargarPrecios(); // se piden de fondo, antes de que se abra Gestión
   guardarDatosCache(local, {sabores:r.sabores, excluidos:r.excluidos||[], produccion:!!r.produccion, escanerPeso:!!r.escanerPeso, escanerSalida:!!(r.escanerSalida||r.escanerPeso), escanerConteo:!!(r.escanerConteo||r.escanerPeso), sinEscaner:!!r.sinEscaner, kilosReales:!!r.kilosReales, kilosSoloConteo:!!r.kilosSoloConteo, ventaDia:!!r.ventaDia, produccionRubros:r.produccionRubros||[], produccionSabores:r.produccionSabores||[], ingresoSoloProduccion:!!r.ingresoSoloProduccion, registros:r.registros, stock:r.stock});
@@ -8659,7 +8659,7 @@ function iniciarPolling(){
   S.pollTimer = setInterval(()=>{ cargarDatos(); colaFlush(); }, POLL_MS);
 }
 function setLocal(local){
-  S.local = local; S.chocoLocal = null; S.hubInicial=false; S.deposito=false; S.traslados=[]; S.trasladoCon=[]; S.eventoSalida=false; S.verVecino=null; S.vecinoData=null; resetTraslados(); resetIngresoMenu(); resetSalidaMenu(); S.stockValorizado=false; S.precios=null; S.preciosLocal=""; S.errorPrecios=null; S.invGestion=null; S.invGestionLocal=""; S.gvDef=null; S.filtroValor="todos"; S.catValor="todas"; S.catValorAbierta=false; S.controlEquipos=false; S.equipos=undefined; S.subEquipo="empleados"; S.sabores=[]; S.saboresPorId={}; S.saboresExcluidos=[]; S.saboresFuera=[]; S.paisLocal=""; S.produccionLocal=false; S.escanerPeso=false; S.ventaDia=false; S.produccionRubros=[]; S.produccionSabores=[]; S.ingresoSoloProduccion=false; S.regs=[]; limpiarPesos(); S.stock=undefined; S.errorCarga=null;
+  S.local = local; S.chocoLocal = null; S.hubInicial=false; S.deposito=false; S.traslados=[]; S.trasladoCon=[]; S.eventoSalida=false; S.verStockDe=[]; S.verVecino=null; S.vecinoData=null; resetTraslados(); resetIngresoMenu(); resetSalidaMenu(); S.stockValorizado=false; S.precios=null; S.preciosLocal=""; S.errorPrecios=null; S.invGestion=null; S.invGestionLocal=""; S.gvDef=null; S.filtroValor="todos"; S.catValor="todas"; S.catValorAbierta=false; S.controlEquipos=false; S.equipos=undefined; S.subEquipo="empleados"; S.sabores=[]; S.saboresPorId={}; S.saboresExcluidos=[]; S.saboresFuera=[]; S.paisLocal=""; S.produccionLocal=false; S.escanerPeso=false; S.ventaDia=false; S.produccionRubros=[]; S.produccionSabores=[]; S.ingresoSoloProduccion=false; S.regs=[]; limpiarPesos(); S.stock=undefined; S.errorCarga=null;
   try{ ls.set("ultimoLocal", local); }catch(e){}
   S.cart={salida:{},ingreso:{},devolucion:{},desperdicio:{},produccion:{},venta:{}}; S.kilosProduccion={}; S.vencimientos={}; S.vencOmit={}; S.lotePick={}; limpiarLotesExtra("ing:"); S.modoDevolucion=false; S.modoDesperdicio=false; S.modoVenta=false; S.fechaVenta=""; resetTipoChoco(); S.modoProduccion=false; S.motivoDesperdicio=""; S.inv=null; S.conteo=null; resetConteoEsc(); S.conteoAlcance="todo"; S.conteoRevisar=false; S.conteoTocado={}; S.conteoAck={}; S.conteoInicio=0; S.verPedido=false; S.verResumenPedido=false; S.confirm=false; S.equipo=undefined; S.errorEquipo=null; S.pedidoAdj={}; S.categoriaHist="todas"; S.tipoHist="todos"; S.rangoHist="s0"; S.calHist=null; S.rangoMenu=false;
   // Pintamos al toque con lo último que vimos de este local (si lo vimos antes)
@@ -11204,8 +11204,8 @@ function cargarResumenLugares(){
 }
 /* (1.269.0) Locales con «traslado_con»: ver (solo lectura) el stock del otro local. */
 function vecinoCardsHTML(){
-  if(!S.empleado||["admin","supervisor","encargado"].indexOf(S.empleado.rol)===-1||esDeposito()||!(S.trasladoCon&&S.trasladoCon.length)) return "";
-  return S.trasladoCon.filter(n=>n!==S.local).map(n=>`<button type="button" class="btn sec" data-vecino="${esc(n)}" style="width:100%;margin:8px 0">Ver el stock de ${esc(n)} <small>(solo lectura)</small></button>`).join("");
+  if(!S.empleado||["admin","supervisor","encargado"].indexOf(S.empleado.rol)===-1||!(S.verStockDe&&S.verStockDe.length)) return "";
+  return S.verStockDe.filter(n=>n!==S.local).map(n=>`<button type="button" class="btn sec" data-vecino="${esc(n)}" style="width:100%;margin:8px 0">Ver el stock de ${esc(n)} <small>(solo lectura)</small></button>`).join("");
 }
 function vecinoStockView(){
   const v=S.verVecino, d=S.vecinoData;
