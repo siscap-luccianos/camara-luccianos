@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.145.0";
+const BACKEND_VERSION = "1.146.0";
 
 function doPost(e) {
   let resultado;
@@ -129,7 +129,7 @@ function _despacharConSesion(accion, body, empleado) {
     case "cancelarPedidosMasivo": return cancelarPedidosMasivo(body.locales, empleado);
     case "pedirConteoFinal": return pedirConteo(body.local, "final", empleado, body.rubro);
     case "pedirConteoInicial": return pedirConteo(body.local, "inicial", empleado, body.rubro);
-    case "reabrirConteoInicial": return reabrirConteoInicial(body.local, body.pin, body.motivo, empleado, body.inventarioId);
+    case "reabrirConteoInicial": return reabrirConteoInicial(body.local, body.pin, body.motivo, empleado, body.inventarioId, body.rubro);
     case "corregirInventarioLote": return corregirInventarioLote(body.local, body.inventarioId, body.valores, body.motivo, body.cerrar, empleado);
     case "cerrarReapertura": return cerrarReapertura(body.local, body.parte, empleado);
     case "cancelarPedidoConteo": return cancelarPedidoConteo(body.local, empleado);
@@ -2553,9 +2553,9 @@ function _camaraDesb(local) {
   try {
     const v = PropertiesService.getScriptProperties().getProperty("camaraDesb:" + String(local).trim());
     if (!v) return null;
-    if (/^\d+$/.test(String(v))) return { hasta: Number(v), mot: "", por: "", ts: 0, inv: "" };
+    if (/^\d+$/.test(String(v))) return { hasta: Number(v), mot: "", por: "", ts: 0, inv: "", rubro: "" };
     const o = JSON.parse(v);
-    return o && Number(o.hasta) ? { hasta: Number(o.hasta), mot: String(o.mot || ""), por: String(o.por || ""), ts: Number(o.ts) || 0, inv: String(o.inv || "") } : null;
+    return o && Number(o.hasta) ? { hasta: Number(o.hasta), mot: String(o.mot || ""), por: String(o.por || ""), ts: Number(o.ts) || 0, inv: String(o.inv || ""), rubro: _normRubros(o.rubro) } : null;
   } catch (e) { return null; }
 }
 /** Hasta cuándo supervisión dejó ajustar la cámara de este local (el candado se cierra al terminar el ajuste). */
@@ -2686,6 +2686,10 @@ function conteoParcial(clienteId, local, rubro, items, empleado, kilos, kilosDel
   const filaLocal = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
   if (filaLocal && _rubrosApagados(filaLocal).indexOf(rubro) !== -1) return { ok: false, error: "Este local no lleva ese rubro." };
   if (!_soloSupervision(empleado) && _rubrosCerrados(local).indexOf(rubro) !== -1) return { ok: false, error: "El conteo de este rubro ya se cerró (guardado definitivo). Lo reabre supervisión." };
+  if (reapertura === true) { // (1.146.0) reapertura de un solo rubro: solo esos rubros
+    const dRea = _camaraDesb(local);
+    if (dRea && dRea.hasta > Date.now() && dRea.rubro && _listaRubros(dRea.rubro).indexOf(rubro) === -1) return { ok: false, error: "Esta reapertura es solo de " + _txtRubro(dRea.rubro) + "." };
+  }
   const pais = _paisDeLocal(filaLocal);
   const catalogo = _leerCrudo("Sabores");
   const deRubro = {};
@@ -3100,6 +3104,11 @@ function corregirInventarioLote(local, inventarioId, valores, motivo, cerrar, em
     if (!fila || String(fila.local).trim() !== String(local).trim()) return { ok: false, error: "No se encontró ese inventario." };
     const log = _jsonObj(fila.desbloqueo, []), ult = log.length ? log[log.length - 1] : null;
     if (!((Number(fila.desbloqueado_hasta) || 0) > Date.now()) || !(ult && ult.rea)) return { ok: false, error: "El conteo tiene candado: supervisión lo reabre con su PIN y un motivo." };
+    const rubReab = _normRubros(ult.rubro); // (1.146.0) reapertura de un solo rubro
+    if (rubReab) {
+      const fuera = Object.keys(nuevos).filter((id) => !_rubroEnLista(catalogo[id], rubReab)).map((id) => catalogo[id].nombre);
+      if (fuera.length) return { ok: false, error: "Esta reapertura es solo de " + _txtRubro(rubReab) + ": " + fuera.slice(0, 4).join(", ") + " no se puede tocar." };
+    }
     if (motivo.length < 3) motivo = "Reconteo por reapertura: " + String(ult.mot || "").trim();
     const items = _jsonObj(fila.items, {}), cambios = _jsonObj(fila.cambios, []), camara = _jsonObj(fila.camara, {});
     const ahora = Date.now(), recId = Number(ult.ts) || 0;
@@ -3294,13 +3303,13 @@ function pedirConteo(local, tipo, empleado, rubro) {
 /** (1.129.0) Estado de la reapertura de un local para el responsable: {camara: {hasta, mot, por}|null, local: {hasta, inventarioId}|null}. null si no hay nada abierto. */
 function _reaperturaEstado(local) {
   const d = _camaraDesb(local), ahora = Date.now();
-  const cam = d && d.hasta > ahora ? { hasta: d.hasta, mot: d.mot, por: d.por, ts: d.ts } : null;
+  const cam = d && d.hasta > ahora ? { hasta: d.hasta, mot: d.mot, por: d.por, ts: d.ts, rubro: d.rubro || "" } : null;
   let loc = null;
   try {
     _leerCrudo("Inventarios").forEach((r) => {
       if (String(r.local || "").trim() !== String(local).trim()) return;
       const h = Number(r.desbloqueado_hasta) || 0, log = _jsonObj(r.desbloqueo, []), ult = log.length ? log[log.length - 1] : null;
-      if (h > ahora && ult && ult.rea && (!loc || h > loc.hasta)) loc = { hasta: h, inventarioId: String(r.id), mot: String(ult.mot || ""), por: String(ult.q || "") };
+      if (h > ahora && ult && ult.rea && (!loc || h > loc.hasta)) loc = { hasta: h, inventarioId: String(r.id), mot: String(ult.mot || ""), por: String(ult.q || ""), rubro: _normRubros(ult.rubro) };
     });
   } catch (e) { loc = null; }
   return cam || loc ? { camara: cam, local: loc } : null;
@@ -3310,13 +3319,22 @@ function _reaperturaEstado(local) {
  *  queda siempre igual como estadística. Se habilitan dos ajustes: (a) la CÁMARA (el responsable cuenta con todo el catálogo y se aplica solo la
  *  diferencia al stock, con conteoParcial) y (b) el LOCAL (el conteo vigente queda desbloqueado para cargar o corregir cualquier producto, en la
  *  misma fila de Inventarios, con corregirInventarioLote). Cada ajuste se cierra solo al terminarlo (cerrarReapertura). */
-function reabrirConteoInicial(local, pin, motivo, empleado, inventarioId) {
+function reabrirConteoInicial(local, pin, motivo, empleado, inventarioId, rubro) {
   if (!_soloSupervision(empleado)) return { ok: false, error: "Solo supervisión puede reabrir el conteo inicial." };
   motivo = String(motivo || "").trim().slice(0, 200);
   if (motivo.length < 3) return { ok: false, error: "Escribí el motivo." };
   if (!local) return { ok: false, error: "Falta el local." };
   const filaLocal = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
   if (!filaLocal || _esVerdadero(filaLocal.operaciones) === true) return { ok: false, error: "No se encontró ese local." };
+  // (1.146.0) «Solo un rubro»: uno o varios rubros; vacío = todo el local, como antes.
+  rubro = _normRubros(rubro);
+  if (rubro) {
+    const lr = _listaRubros(rubro);
+    for (let i = 0; i < lr.length; i++) {
+      if (RUBROS_PEDIDO.indexOf(lr[i]) === -1) return { ok: false, error: "Ese rubro no existe." };
+      if (_rubrosApagados(filaLocal).indexOf(lr[i]) !== -1) return { ok: false, error: "Este local no lleva " + _txtRubro(lr[i]) + "." };
+    }
+  }
   const ePin = _exigirPinAdmin(empleado, pin, local);
   if (ePin) return ePin;
   const lock = LockService.getScriptLock();
@@ -3327,11 +3345,11 @@ function reabrirConteoInicial(local, pin, motivo, empleado, inventarioId) {
     const fila = _leerCrudo("Inventarios").filter((r) => String(r.local || "").trim() === String(local).trim() && String(r.id) === String(inventarioId || (cob && cob.id)))[0];
     if (!fila || String(fila.tipo) === "parcial") return { ok: false, error: "Este local no tiene un conteo inicial o de cierre para reabrir." };
     const ahora = Date.now(), hasta = ahora + 24 * 3600 * 1000;
-    try { PropertiesService.getScriptProperties().setProperty("camaraDesb:" + String(local).trim(), JSON.stringify({ hasta: hasta, mot: motivo, por: empleado.nombre, ts: ahora, inv: String(fila.id) })); } catch (e) { return { ok: false, error: "No se pudo guardar la reapertura." }; }
+    try { PropertiesService.getScriptProperties().setProperty("camaraDesb:" + String(local).trim(), JSON.stringify({ hasta: hasta, mot: motivo, por: empleado.nombre, ts: ahora, inv: String(fila.id), rubro: rubro })); } catch (e) { return { ok: false, error: "No se pudo guardar la reapertura." }; }
     const log = _jsonObj(fila.desbloqueo, []);
-    log.push({ ts: ahora, q: empleado.nombre, mot: motivo, rubro: "", rea: 1 });
-    _actualizarCrudo("Inventarios", fila.id, { desbloqueado_hasta: hasta, desbloqueo: JSON.stringify(log), desbloqueo_rubro: "" });
-    _auditar("reabrir_conteo_inicial", empleado.id, empleado.nombre, local + ": reabrió el conteo " + fila.id + " por 24 h para ajustar cámara y local (" + motivo + ")");
+    log.push({ ts: ahora, q: empleado.nombre, mot: motivo, rubro: rubro, rea: 1 });
+    _actualizarCrudo("Inventarios", fila.id, { desbloqueado_hasta: hasta, desbloqueo: JSON.stringify(log), desbloqueo_rubro: rubro });
+    _auditar("reabrir_conteo_inicial", empleado.id, empleado.nombre, local + ": reabrió el conteo " + fila.id + " por 24 h para ajustar cámara y local" + (rubro ? ", solo " + _txtRubro(rubro) : "") + " (" + motivo + ")");
     _invalidarCacheDatos(local);
     return { ok: true, hasta: hasta, inventarioId: String(fila.id), reapertura: _reaperturaEstado(local) };
   } finally {
