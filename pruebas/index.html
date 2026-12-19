@@ -463,6 +463,20 @@ html[lang="fr"] .bottomNav button span{font-size:.57rem;letter-spacing:-.03em}
 .bar .in{max-width:980px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .bar .sum{flex:1 1 200px;min-width:0;font-size:.88rem;color:var(--muted)}
 .bar .sum b{color:var(--ink)}
+.bar:has(.confSum){background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+.bar .in:has(.confSum){align-items:stretch}
+.bar .confSum{flex:1 1 100%;max-height:60vh;overflow-y:auto;overscroll-behavior:contain;line-height:1.35}
+.bar .in:has(.confSum) .btn{flex:1 1 140px}
+.confChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.confChip{background:var(--surface);color:var(--ink);border:1px solid rgba(var(--header-bg-rgb),.22);border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:600;white-space:nowrap}
+.confVer{display:inline-block;margin-top:6px;background:none;border:0;color:var(--accent);font-weight:800;font-size:.84rem;padding:6px 2px;text-decoration:underline;min-height:32px}
+.confDet{margin-top:6px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px 12px;max-height:max(160px,40vh);overflow-y:auto;overscroll-behavior:contain}
+.confGrupo{margin:8px 0 2px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.confFila{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--line);font-size:.86rem;color:var(--ink)}
+.confFila b{white-space:nowrap}
+.confDevAviso{background:#FBF3DF;color:#6B521C;border-radius:10px;padding:6px 10px;margin-top:6px}
+.confDevAviso .chip{margin-left:6px;min-height:28px}
+
 .btn{min-height:50px;border:0;border-radius:14px;padding:0 18px;font-weight:800;background:var(--accent);color:var(--accent-ink)}
 .btn.ghost{background:none;border:1.5px solid var(--line);color:var(--ink)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -2117,7 +2131,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.274.0";
+const FRONTEND_VERSION = "1.275.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -8737,8 +8751,26 @@ function cartKeyActual(){
   if(S.tab==="salida" && S.modoVenta) return "venta";
   return S.tab;
 }
+/** Resumen de la barra al confirmar: una chip por rubro (+ detalle plegable fuera de Salida,
+ *  donde la lista ya está en la página). Fondos sólidos: nada de texto sobre el vidrio. */
+function confResumenHTML(ent, cartKey, enProduccion, kilosDe){
+  const grupoDe=id=>{ const sb=S.saboresPorId[String(id)]; return sb?grupoProductoDe(sb):"otros" };
+  const orden=GRUPO_PRODUCTO_ORDEN.concat(["otros"]);
+  const gr=orden.map(g=>({g, es:ent.filter(([id])=>grupoDe(id)===g)})).filter(x=>x.es.length);
+  const lab=g=>g==="otros"?"Otros":(GRUPO_PRODUCTO_LABEL[g]||g);
+  const totTxt=x=>{ const n=x.es.reduce((a,[,q])=>a+q,0); return x.g==="geladot"?fmtG(n):n+" u." };
+  const conKg=cartKey==="ingreso"||cartKey==="devolucion"||enProduccion; // los kilos que se cargaron en la grilla también figuran acá
+  const kgTxt=n=>n.toLocaleString("es-AR",{maximumFractionDigits:1})+" kg";
+  const kgGrupo=x=>(conKg&&x.g!=="geladot")?x.es.reduce((a,[id])=>a+(kilosDe(id)||0),0):0;
+  const chips=gr.map(x=>{ const k=kgGrupo(x); return `<span class="confChip"><b>${esc(lab(x.g))}</b> · ${x.es.length} ${x.es.length===1?"sabor":"sabores"} · ${totTxt(x)}${k>0?" · "+kgTxt(k):""}</span>` }).join("");
+  const conDetalle=cartKey!=="salida"; // en Salida el detalle ya está en la página («Lo que vas a sacar»)
+  const fila=([id,q])=>`<div class="confFila"><span>${esc(nombre(id))}</span><b>${conKg&&kilosDe(id)>0?`${xq(id,q)} · ${kgTxt(kilosDe(id))}`:xq(id,q)}</b></div>`;
+  const det=(conDetalle&&S.confirmDetalle)?`<div class="confDet" id="confDet">${gr.map(x=>`<p class="confGrupo">${esc(lab(x.g))} · ${totTxt(x)}${kgGrupo(x)>0?" · "+kgTxt(kgGrupo(x)):""}</p>`+x.es.map(fila).join("")).join("")}</div>`:"";
+  return `<div class="confChips">${chips}</div>${conDetalle?`<button type="button" class="confVer" id="confDetBtn" aria-expanded="${S.confirmDetalle?"true":"false"}">${S.confirmDetalle?"Ocultar ▴":"Ver detalle ▾"}</button>`:""}${det}`;
+}
 function renderBar(){
   const bar=$("#bar"); if(!bar) return; const inn=$("#barIn");
+  if(!S.confirm) S.confirmDetalle=false;
   let visible=false;
   if(S.tab==="stock" && S.inv){ visible=invBar(inn); }
   else if(S.tab==="stock" && S.conteo){
@@ -8785,12 +8817,12 @@ function renderBar(){
       if(S.confirm){
         const neg=(S.tab==="salida")?ent.filter(([id,q])=>st[id]-q<0).map(([id])=>nombre(id)):[];
         const dup=cartKey==="ingreso" && !enTransfIn ? remitoDuplicado(S.remito, S.local) : null;
-        inn.innerHTML = `<div class="sum"><b>${esc(S.empleado.nombre)}</b> · ${esc(S.local)}${enTransfOut?`<br>Transferencia a <b>${esc(S.destinoTransf.trim())}</b>`:""}${enEvento?`<br>Evento: <b>${esc(S.eventoNombre.trim()||"…")}</b>`:""}${enTransfIn?`<br>Transferencia de <b>${esc(S.remito.trim())}</b>`:""}${enVenta?`<br>${subtipoChoco()==="venta"?`Venta del <b>${fechaVentaTexto(fechaVentaEfectiva())}</b>`:`<b>${esc(motivoChoco())}</b>`}`:""}<br>${ent.map(([id,q])=>enProduccion&&kilosDe(id)?`${esc(nombre(id))} ×${q} (${kilosDe(id).toLocaleString("es-AR",{maximumFractionDigits:1})} kg)`:`${esc(nombre(id))} ${xq(id,q)}`).join(" · ")}
+        inn.innerHTML = `<div class="sum confSum"><b>${esc(S.empleado.nombre)}</b> · ${esc(S.local)}${enTransfOut?`<br>Transferencia a <b>${esc(S.destinoTransf.trim())}</b>`:""}${enEvento?`<br>Evento: <b>${esc(S.eventoNombre.trim()||"…")}</b>`:""}${enTransfIn?`<br>Transferencia de <b>${esc(S.remito.trim())}</b>`:""}${enVenta?`<br>${subtipoChoco()==="venta"?`Venta del <b>${fechaVentaTexto(fechaVentaEfectiva())}</b>`:`<b>${esc(motivoChoco())}</b>`}`:""}${confResumenHTML(ent, cartKey, enProduccion, kilosDe)}
           ${kgEscan>0?`<br>Con peso: ${nEscan} · <b>${fmtKg(kgEscan)} kg</b>`:""}
           ${avisoKilos}
           ${fechaAntesConteo?`<div class="warn">Esa fecha es anterior al último conteo físico: el conteo ya incluye esa venta. Elegí una fecha posterior.</div>`:""}
-          ${neg.length?`<div class="warn">No hay stock suficiente de: ${neg.map(esc).join(", ")}. Actualizá la pantalla o sacá menos cantidad.</div>`:""}
-          ${cartKey==="ingreso"&&!enTransfIn&&!S.remito.trim()?`<div class="warn" style="background:#FBF3DF;color:#6B521C;border-radius:10px;padding:8px 10px">¿Estás devolviendo algo que habías sacado? Este ingreso no tiene remito ni motivo. Si es una devolución cargala en «Devolución»: se descuenta de lo que se sacó. <button type="button" class="chip" id="irDevolucionAviso" style="margin-top:6px">Ir a Devolución</button></div>`:""}
+          ${neg.length?`<div class="warn">No hay stock suficiente de: ${neg.slice(0,4).map(esc).join(", ")}${neg.length>4?` y ${neg.length-4} más`:""}. Actualizá la pantalla o sacá menos cantidad.</div>`:""}
+          ${cartKey==="ingreso"&&!enTransfIn&&!S.remito.trim()?`<div class="warn confDevAviso">¿Devolvés algo que sacaste? Falta el remito o motivo. <button type="button" class="chip" id="irDevolucionAviso">Ir a Devolución</button></div>`:""}
           ${dup?`<div class="warn">El remito N° ${esc(S.remito)} ya se cargó el ${esc(new Date(dup.ts).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}))} — ¿seguro que es otro?</div>`:""}</div>
           <button class="btn ghost" id="volver" ${S.busy?"disabled":""}>${cartKey==="salida"?"Seguir cargando":"Volver"}</button><button class="btn" id="ok" ${(S.busy||neg.length||faltaVenc.length||faltaKilos.length||fechaAntesConteo)?"disabled":""}>${S.busy?"Guardando…":"Confirmar "+verbo}</button>`;
       } else {
@@ -9545,6 +9577,7 @@ document.addEventListener("click", async e=>{
     renderApp(); return }
   if(t.dataset.devPor){ S.devPor=t.dataset.devPor; S.cart.devolucion={}; S.pesos.devolucion={}; S.devSel={}; S.devTip={}; S.devCajaSel={}; S.devCajaKg={}; S.kilosProduccion={}; renderApp(); return }
   if(t.dataset.devMotivo){ S.devMotivo=t.dataset.devMotivo; renderApp(); return }
+  if(t.id==="confDetBtn"){ S.confirmDetalle=!S.confirmDetalle; renderBar(); return }
   if(t.id==="irDevolucionAviso"){ S.devCompa=false; S.devPor=null; S.modoDevolucion=true; S.confirm=false; renderApp(); return }
   if(t.id==="irDevolucion"){ S.modoDevolucion=true; S.confirm=false; renderApp(); return }
   if(t.id==="irCambioSabor"){ resetCambio(); S.modoCambio=true; S.confirm=false; renderApp(); return }
