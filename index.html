@@ -665,6 +665,47 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 :root .infSl .kpi span{color:#5E5044}:root .infSl .kpi.r b{color:#C80E3B}:root .infSl .kpi.n b{color:#B25E00}:root .infSl .kpi.v b{color:#1B7F43}:root .infSl .kpi.a b{color:#0A6FD6}
 :root .infSl .col h3{color:#2B2118}:root .infSl .col.r h3{color:#C80E3B}:root .infSl .col.n h3{color:#B25E00}:root .infSl .col.a h3{color:#0A6FD6}
 :root .infSl .pill{color:#fff}:root .infSl .pasos li small{color:#5E5044}
+/* Movimientos (Operaciones, solo admin): feed único de todos los locales + supervisión. En el tema dorado va sobre un panel claro (sin texto sobre fondos translúcidos). */
+.mov{display:flex;flex-direction:column;gap:12px;max-width:820px;margin:0 auto;padding-bottom:20px;min-width:0;color:var(--ink)}
+:root[data-tema="dorado"] .mov{--ink:#2B2118;--muted:#5E5044;--line:#E3D7C4;--surface:#fff;--bg:#F4EEE4;background:#F4EEE4;border-radius:18px;padding:14px;color:#2B2118}
+.movSub{margin:0;color:var(--muted);font-size:.85rem;font-weight:600}
+.movKpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.movK{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;color:var(--ink)}
+.movK b{display:block;font:800 1.5rem/1.1 var(--display)}.movK span{color:var(--muted);font:700 .74rem var(--body)}
+.movK.rev b{color:#8F4A00}
+.movInp{width:100%;box-sizing:border-box;font:600 .92rem var(--body);padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.movChips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.movChip,.movBtn{font:700 .8rem var(--body);padding:7px 12px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;min-height:34px}
+.movChip[aria-pressed="true"]{background:#4F4439;color:#F5EFE6;border-color:#4F4439}
+.movChip.sup[aria-pressed="true"]{background:#4C2A85;border-color:#4C2A85;color:#fff}
+.movChip.rev[aria-pressed="true"]{background:#8F4A00;border-color:#8F4A00;color:#fff}
+.movBtn{border-radius:12px}.movBtn:disabled{opacity:.6;cursor:default}
+.movBtn.movPrim{background:#4F4439;color:#F5EFE6;border-color:#4F4439}
+.movBack{align-self:flex-start;background:#2A1E17;color:#F5EFE6;border-color:#2A1E17}
+.movMas{align-self:center}
+.movFecha{display:flex;gap:6px;align-items:center;font:700 .8rem var(--body);color:var(--muted)}
+.movFecha input{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:7px 9px;font:600 .88rem var(--body);min-width:0}
+.movDia{margin:10px 0 2px;font:800 .72rem var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.movC{display:block;width:100%;box-sizing:border-box;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-left-width:5px;border-radius:14px;padding:11px 12px;margin-bottom:8px;min-width:0}
+button.movC{cursor:pointer}
+.movC.rev{border-left-color:#B45309}.movC.grave{border-left-color:#B3261E}.movC.sup{border-left-color:#4C2A85}
+.movT{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.movQ{font-weight:800;font-size:.9rem;min-width:0;overflow-wrap:anywhere}
+.movMeta{color:var(--muted);font-size:.76rem;font-weight:600}
+.movDet{margin-top:5px;font-size:.84rem;overflow-wrap:anywhere}
+.movTag{display:inline-block;font-size:.66rem;font-weight:800;padding:3px 8px;border-radius:9px;color:#fff;margin-right:6px;vertical-align:middle;background:#6F625A}
+.movTag.salida{background:#8C4A2F}.movTag.ingreso{background:#2F7D4F}.movTag.conteo{background:#0F766E}.movTag.anulado{background:#6F625A}.movTag.sup{background:#4C2A85}.movTag.evento{background:#6D28D9}.movTag.cambio{background:#8B5E00}.movTag.sincargar{background:#B45309}
+.movFlag{display:inline-block;font-size:.7rem;font-weight:800;padding:3px 8px;border-radius:9px;background:#FBEFD9;color:#8F4A00;margin-top:6px}
+.movFlag.grave{background:#F8DDD9;color:#9B1C14}.movFlag.ok{background:#E3EEDC;color:#24461A}
+.movVacio{background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--muted);font-weight:600;display:flex;flex-direction:column;gap:10px;align-items:center}
+.movPanel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:.88rem;color:var(--ink)}
+.movPanel h3{font:700 1.05rem var(--display);margin:0 0 6px}
+.movPanel dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:8px 0 0}
+.movPanel dt{color:var(--muted);font-size:.78rem;font-weight:700}.movPanel dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.movPor{margin:0;padding-left:16px}.movDesp{margin-top:4px}
+.movAcc{display:flex;gap:8px;flex-wrap:wrap}
+.movNota{background:var(--surface);border-left:4px solid #B8892B;border-radius:10px;padding:10px 12px;font-size:.8rem;color:var(--muted);margin:0;font-weight:600}
+@media(max-width:480px){.movKpis{gap:6px}.movK b{font-size:1.25rem}}
 .audSeg{display:flex;gap:6px;margin-left:auto}
 :root[data-tema="dorado"] .audBar,:root[data-tema="dorado"] .audK,:root[data-tema="dorado"] .audProb,:root[data-tema="dorado"] .audVacio{--ink:#2B2118;--mut:#5E5044;--line:#E3D7C4;--bg:#F4EEE4;--card:#fff;--warn-soft:#F7ECCD;background:#fff !important;background-image:none !important;color:#2B2118}
 :root[data-tema="dorado"] .audBar .chip,:root[data-tema="dorado"] .audProb .chip{background:#F4EEE4 !important;background-image:none !important;color:#2B2118 !important;border-color:#E3D7C4}
@@ -2064,7 +2105,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.271.2";
+const FRONTEND_VERSION = "1.274.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -3735,6 +3776,10 @@ document.addEventListener("change", e=>{
 function reaCam(){ const r=S.reapertura&&S.reapertura.camara; return !!(r&&r.hasta>Date.now()) }
 function reaLoc(){ const r=S.reapertura&&S.reapertura.local; return !!(r&&r.hasta>Date.now()) }
 function conteoReabierto(){ return reaCam() }
+/** (1.272.0) Reapertura de un solo rubro: lista de rubros habilitados en esa parte («camara» o «local»); vacía = todo el local. */
+function reaRubroLista(parte){ const r=S.reapertura&&S.reapertura[parte]; return (r&&r.hasta>Date.now()&&r.rubro)?rubroLista(r.rubro):[] }
+function reaRubroTxt(parte){ return rubroNombreConteo(reaRubroLista(parte).join(",")) }
+function rubrosLocalReabrir(){ return GRUPO_PRODUCTO_ORDEN.filter(g=>RUBROS_CONTEO.includes(g)&&saboresDelLocalBase().some(s=>grupoProductoDe(s)===g)) }
 function reaHora(ts){ return new Date(ts).toLocaleTimeString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",hour:"2-digit",minute:"2-digit",hour12:false}) }
 function iniciarConteo(conBorrador, alcance){
   const st=stockMap();
@@ -3762,7 +3807,7 @@ function conteoParcialActivo(){ return !!S.conteo && !!S.conteoAlcance && S.cont
 const CANDADO_DESDE="2026-11-30"; // igual que CANDADO_DESDE de Code.gs: antes de esa jornada es práctica y «Guardar definitivo» no cierra el rubro
 function candadoRubrosActivo(){ return diaISO(Date.now())>=CANDADO_DESDE }
 function rubroCerradoDe(s){ return !!s && candadoRubrosActivo() && (S.rubrosCerrados||[]).includes(grupoProductoDe(s)) }
-function saboresDelConteo(){ const l=saboresDelLocal(), c=conteoParcialActivo() ? l.filter(s=>grupoProductoDe(s)===S.conteoAlcance) : l; return (candadoRubrosActivo()&&(S.rubrosCerrados||[]).length) ? c.filter(s=>!rubroCerradoDe(s)) : c }
+function saboresDelConteo(){ const l=saboresDelLocal(), rr=(!conteoParcialActivo()&&reaCam())?reaRubroLista("camara"):[], c=conteoParcialActivo() ? l.filter(s=>grupoProductoDe(s)===S.conteoAlcance) : rr.length ? l.filter(s=>rr.includes(grupoProductoDe(s))) : l; return (candadoRubrosActivo()&&(S.rubrosCerrados||[]).length) ? c.filter(s=>!rubroCerradoDe(s)) : c }
 function etiquetaRubroConteo(){ return conteoParcialActivo() ? (GRUPO_PRODUCTO_LABEL[S.conteoAlcance]||S.conteoAlcance) : "todo el local" }
 function claveBorradorConteo(){ return "conteoBorrador:"+S.local }
 function descartarBorradorConteo(){ try{ ls.del(claveBorradorConteo()) }catch(e){} }
@@ -4106,7 +4151,8 @@ const OPERACIONES_RECUERDO = "__operaciones__";
 function irAOperaciones(tabForzada){
   S.local=null;
   S.tab = tabForzada || ls.get("tabOperaciones","") || (S.empleado.rol==="admin" ? "sabores" : "relevar");
-  if((S.tab==="sabores"||S.tab==="locales"||S.tab==="informe") && S.empleado.rol!=="admin") S.tab="relevar";
+  if(S.tab==="informe") S.tab="movs";
+  if((S.tab==="sabores"||S.tab==="locales"||S.tab==="informe"||S.tab==="movs") && S.empleado.rol!=="admin") S.tab="relevar";
   S.verVencimientos=false; S.confirm=false; S.catAbierta=false;
   try{ ls.set("ultimoLocal", OPERACIONES_RECUERDO); }catch(e){}
   renderApp();
@@ -4143,6 +4189,7 @@ function renderHeader(){
 }
 
 const ICONOS_TAB = {
+  movs: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>`,
   informe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>`,
   locales: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l1.5-5h15L21 10"/><path d="M4 10v10h16V10"/><path d="M9 20v-6h6v6"/></svg>`,
   salida: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`,
@@ -4501,10 +4548,10 @@ function ctlAccionesHTML(c,D){
   const fila=(tit,txt,btn)=>`<div class="ctlAcF"><div><b>${tit}</b><span>${txt}</span></div>${btn||""}</div>`;
   const hab=fila(esIni?"Habilitar reconteo del conteo inicial":"Habilitar reconteo del conteo "+(c.tipo==="final"?"de cierre":"parcial"),
     desb?"Habilitado"+(c.desbloqueo_rubro?" solo para "+rubroNombreConteo(c.desbloqueo_rubro):"")+" hasta las "+hh(c.desbloqueado_hasta)+". Después se cierra solo.":esIni?"Permite un ajuste. El inicial original se conserva.":"Permite que el responsable lo vuelva a contar una vez. El original se conserva.",
-    desb?`<button type="button" class="btn" disabled>Ya habilitado</button>`:`<button type="button" class="btn" data-ctl-desb="${esc(c.id)}" data-ctl-local="${esc(local)}">Habilitar (PIN)</button>`);
+    desb?`<button type="button" class="btn" disabled>Ya habilitado</button><button type="button" class="btn ghost" data-ctl-cerrar="${esc(local)}">Cerrar ahora</button>`:`<button type="button" class="btn" data-ctl-desb="${esc(c.id)}" data-ctl-local="${esc(local)}">Habilitar (PIN)</button>`);
   const rea=D&&D.reapertura, reaAb=!!(rea&&((rea.camara&&rea.camara.hasta>Date.now())||(rea.local&&rea.local.hasta>Date.now())));
   const reaHasta=reaAb?Math.max((rea.camara&&rea.camara.hasta)||0,(rea.local&&rea.local.hasta)||0):0;
-  const reab=(c.tipo==="inicial"||c.tipo==="final")?fila("Reabrir el conteo inicial",reaAb?"Reabierto hasta las "+hh(reaHasta)+(rea.camara&&rea.camara.por?" por "+esc(rea.camara.por):"")+(rea.camara&&rea.camara.mot?" · motivo: «"+esc(rea.camara.mot)+"»":"")+". El responsable ajusta la cámara y el local; cada parte se cierra sola al guardar.":"El conteo inicial no se modifica. El responsable ajusta la cámara (sube o baja el stock por la diferencia) y el local, con todos los productos. Dura 24 h y se cierra solo.",reaAb?`<button type="button" class="btn" disabled>Ya reabierto</button>`:`<button type="button" class="btn" data-ctl-reabrir="${esc(local)}" data-ctl-reabrir-inv="${esc(c.id)}">Reabrir (PIN)</button>`):"";
+  const reab=(c.tipo==="inicial"||c.tipo==="final")?fila("Reabrir el conteo inicial",reaAb?"Reabierto"+(((rea.camara&&rea.camara.rubro)||(rea.local&&rea.local.rubro))?" solo para "+esc(rubroNombreConteo((rea.camara&&rea.camara.rubro)||(rea.local&&rea.local.rubro))):"")+" hasta las "+hh(reaHasta)+(rea.camara&&rea.camara.por?" por "+esc(rea.camara.por):"")+(rea.camara&&rea.camara.mot?" · motivo: «"+esc(rea.camara.mot)+"»":"")+". El responsable ajusta la cámara y el local; cada parte se cierra sola al guardar.":"El conteo inicial no se modifica. El responsable ajusta la cámara (sube o baja el stock por la diferencia) y el local, con todos los productos. Dura 24 h y se cierra solo.",reaAb?`<button type="button" class="btn" disabled>Ya reabierto</button><button type="button" class="btn ghost" data-ctl-cerrar="${esc(local)}">Cerrar ahora</button>`:`<button type="button" class="btn" data-ctl-reabrir="${esc(local)}" data-ctl-reabrir-inv="${esc(c.id)}">Reabrir (PIN)</button>`):"";
   const vis=esIni?"":fila("Mostrar el resultado",
     visible?"El responsable lo ve hasta las "+hh(vhasta)+" (quedan "+Math.max(1,Math.round((vhasta-Date.now())/60000))+" min). Después se oculta solo.":auto?"Se muestra solo desde las 12:00.":"Lo ve durante 1 hora para comparar y se oculta solo. No puede copiar ni imprimir.",
     auto?"":`<button type="button" class="btn${visible?" ghost":""}" data-ctl-lib="${esc(c.id)}" data-ctl-libmostrar="${visible?0:1}" data-ctl-local="${esc(local)}">${visible?"Ocultar ahora (PIN)":"Mostrar 1 hora (PIN)"}</button>`);
@@ -4557,30 +4604,51 @@ function ctlLiberar(inventarioId, local, mostrar){
   ov.addEventListener("keydown", e=>{ if(e.key==="Escape") ov.remove(); if(e.key==="Enter"){ const b=ov.querySelector("[data-ctl-si]"); if(b) b.click() } });
   setTimeout(()=>{ const m=ov.querySelector("#ctlPin"); if(m) m.focus() },30);
 }
+/** (1.273.0) Supervisión cierra a mano un conteo abierto (reabierto o con reconteo habilitado), sin PIN. */
+function ctlCerrarAhora(local, despues){
+  if(document.getElementById("ctlOv")) return;
+  const ov=document.createElement("div"); ov.id="ctlOv"; ov.className="mantenerOv";
+  ov.innerHTML=`<div class="mantenerBox" role="dialog" aria-modal="true" aria-labelledby="ctlTit">
+    <p class="mantTit" id="ctlTit" style="margin:0">¿Cerrar el conteo ahora?</p>
+    <p class="mantSub" style="margin:0">${esc(local)} · El responsable ya no podrá ajustarlo. Lo que ya guardó se conserva.</p>
+    <div class="warn" id="ctlErr" style="display:none"></div>
+    <div class="mantAcc"><button type="button" class="btn ghost" data-ctl-no>Cancelar</button><button type="button" class="btn" data-ctl-si>Cerrar</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener("click", async e=>{
+    if(e.target===ov || e.target.closest("[data-ctl-no]")){ ov.remove(); return }
+    if(e.target.closest("[data-ctl-si]")){
+      const b=ov.querySelector("[data-ctl-si]"), t0=b.textContent; b.disabled=true; b.textContent="Cerrando…";
+      const r=await api("cerrarConteoAbierto",{local});
+      if(r && r.ok){ ov.remove(); toast("Conteo cerrado"); if(despues) despues(); else ctlRefrescar() }
+      else { b.disabled=false; b.textContent=t0; const m=ov.querySelector("#ctlErr"); m.textContent=(r&&/desconocida/i.test(r.error||""))?"Falta actualizar el servidor (Code.gs).":(r&&r.error)||"No se pudo cerrar."; m.style.display="block" }
+    }
+  });
+  ov.addEventListener("keydown", e=>{ if(e.key==="Escape") ov.remove() });
+}
 function ctlDesbloquear(inventarioId, local, despues, accion, opts){
   if(document.getElementById("ctlOv")) return;
   opts=opts||{};
   // Reconteo de un solo rubro (no aplica al Conteo cámara). rubroFijo = el conteo es de un solo rubro y solo se puede recontar ese.
-  const rubros=(accion==="camara"||accion==="reabrir")?[]:(opts.rubros||[]).filter(r=>RUBROS_CONTEO.includes(r));
+  const rubros=accion==="camara"?[]:(opts.rubros||[]).filter(r=>RUBROS_CONTEO.includes(r));
   const fijo=(accion==="camara"||accion==="reabrir")?"":(opts.rubroFijo||"");
   let alc=fijo?"rubro":"todo", rub=fijo?rubroLista(fijo):(rubros.length===1?[rubros[0]]:[]);
   const ov=document.createElement("div"); ov.id="ctlOv"; ov.className="mantenerOv";
   const pintar=()=>{
     const motivo=(ov.querySelector("#ctlMotivo")||{}).value||"", pin=(ov.querySelector("#ctlPin")||{}).value||"";
     const eleg=(rubros.length>0||fijo)&&!fijo?`<div class="ctlOps" style="margin:2px 0">
-      <button type="button" class="ctlOp" data-hab="todo" aria-pressed="${alc==="todo"}"><span class="ctlOpL">▦</span><span><b>Todo el local</b><small style="display:block;color:var(--muted)">Se vuelve a contar cámara y local completos.</small></span></button>
-      <button type="button" class="ctlOp" data-hab="rubro" aria-pressed="${alc==="rubro"}"><span class="ctlOpL">▦</span><span><b>Solo un rubro</b><small style="display:block;color:var(--muted)">Podés marcar más de uno. Los demás rubros, sus kilos y vencimientos quedan como están.</small></span></button></div>
+      <button type="button" class="ctlOp" data-hab="todo" aria-pressed="${alc==="todo"}"><span class="ctlOpL">▦</span><span><b>Todo el local</b><small style="display:block;color:var(--muted)">${accion==="reabrir"?"Cámara y Local, con todos los rubros.":"Se vuelve a contar cámara y local completos."}</small></span></button>
+      <button type="button" class="ctlOp" data-hab="rubro" aria-pressed="${alc==="rubro"}"><span class="ctlOpL">▦</span><span><b>Solo un rubro</b><small style="display:block;color:var(--muted)">${accion==="reabrir"?"Los demás rubros, sus kilos y vencimientos quedan como están.":"Podés marcar más de uno. Los demás rubros, sus kilos y vencimientos quedan como están."}</small></span></button></div>
       ${alc==="rubro"?`<div class="ctlRubros">${rubros.map(r=>`<button type="button" class="chip" data-hab-rubro="${r}" aria-pressed="${rub.includes(r)}">${esc(rubroNombreConteo(r))}</button>`).join("")}</div>`:""}`:"";
     const fijoTx=fijo?`<p class="note" style="margin:0">Este conteo es solo de <b>${esc(rubroNombreConteo(fijo))}</b>: se habilita el reconteo de ese rubro.</p>`:"";
     const falta=alc==="rubro"&&!rub.length;
     ov.innerHTML=`<div class="mantenerBox" role="dialog" aria-modal="true" aria-labelledby="ctlTit">
     <p class="mantTit" id="ctlTit" style="margin:0">${accion==="reabrir"?"Reabrir el conteo inicial":accion==="camara"?"Desbloquear conteo":"Habilitar reconteo"}</p>
-    <p class="mantSub" style="margin:0">${esc(local)} · ${accion==="reabrir"?"el conteo inicial no se modifica. El responsable ajusta la cámara (el stock sube o baja por la diferencia) y el local, con todos los productos. Dura 24 h y se cierra solo. Queda tu nombre y el motivo.":"habilita una corrección y después se vuelve a cerrar. Queda registrado con tu nombre y el motivo; el conteo original se conserva."}</p>
+    <p class="mantSub" style="margin:0">${esc(local)} · ${accion==="reabrir"?"el conteo inicial no se modifica. El responsable ajusta la cámara (el stock sube o baja por la diferencia) y el local, con "+(alc==="rubro"&&rub.length?"solo "+esc(rubroNombreConteo(rub.join(","))):"todos los productos")+". Dura 24 h y se cierra solo. Queda tu nombre y el motivo.":"habilita una corrección y después se vuelve a cerrar. Queda registrado con tu nombre y el motivo; el conteo original se conserva."}</p>
     ${eleg}${fijoTx}
     <input id="ctlMotivo" type="text" maxlength="200" placeholder="Motivo (obligatorio)" value="${esc(motivo)}" name="ctl_motivo" autocomplete="off" data-lpignore="true" data-1p-ignore style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line)">
     <input id="ctlPin" type="text" inputmode="numeric" maxlength="4" class="inputMasked" placeholder="4 números" value="${esc(pin)}" name="ctl_n1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line)">
     <div class="warn" id="ctlErr" style="display:none"></div>
-    <div class="mantAcc"><button type="button" class="btn ghost" data-ctl-no>Cancelar</button><button type="button" class="btn" data-ctl-si${falta?" disabled":""}>${accion==="reabrir"?"Reabrir conteo":accion==="camara"?"Desbloquear":(alc==="rubro"&&rub.length?"Habilitar reconteo de "+esc(rubroNombreConteo(rub.join(","))):"Habilitar reconteo")}</button></div></div>`;
+    <div class="mantAcc"><button type="button" class="btn ghost" data-ctl-no>Cancelar</button><button type="button" class="btn" data-ctl-si${falta?" disabled":""}>${accion==="reabrir"?(alc==="rubro"&&rub.length?"Reabrir solo "+esc(rubroNombreConteo(rub.join(","))):"Reabrir conteo"):accion==="camara"?"Desbloquear":(alc==="rubro"&&rub.length?"Habilitar reconteo de "+esc(rubroNombreConteo(rub.join(","))):"Habilitar reconteo")}</button></div></div>`;
   };
   pintar(); document.body.appendChild(ov);
   const err=(m)=>{ const e=ov.querySelector("#ctlErr"); e.textContent=m; e.style.display="block" };
@@ -4595,8 +4663,8 @@ function ctlDesbloquear(inventarioId, local, despues, accion, opts){
       if(!/^\d{4}$/.test(pin)){ err("Escribí tu PIN de 4 números."); return }
       const bSi=ov.querySelector("[data-ctl-si]"), txt0=bSi.textContent; bSi.disabled=true; bSi.textContent="Guardando…"; ov.querySelector("#ctlErr").style.display="none";
       const rubroEnv=alc==="rubro"?rub.join(","):undefined;
-      const r=await (accion==="reabrir"?api("reabrirConteoInicial",{local, pin, motivo, inventarioId}):accion==="camara"?api("desbloquearConteoCamara",{local, pin, motivo}):api("desbloquearInventario",{local, inventarioId, pin, motivo, rubro:rubroEnv}));
-      if(r && r.ok){ ov.remove(); toast(accion==="reabrir"?"Conteo reabierto por 24 h: el responsable ajusta cámara y local":rubroEnv?"Reconteo habilitado: "+rubroNombreConteo(rubroEnv):"Desbloqueado: se puede hacer una corrección"); if(despues) despues(); else ctlRefrescar() }
+      const r=await (accion==="reabrir"?api("reabrirConteoInicial",{local, pin, motivo, inventarioId, rubro:rubroEnv}):accion==="camara"?api("desbloquearConteoCamara",{local, pin, motivo}):api("desbloquearInventario",{local, inventarioId, pin, motivo, rubro:rubroEnv}));
+      if(r && r.ok){ ov.remove(); toast(accion==="reabrir"?"Conteo reabierto por 24 h"+(rubroEnv?" solo para "+rubroNombreConteo(rubroEnv):": el responsable ajusta cámara y local"):rubroEnv?"Reconteo habilitado: "+rubroNombreConteo(rubroEnv):"Desbloqueado: se puede hacer una corrección"); if(despues) despues(); else ctlRefrescar() }
       else { bSi.disabled=false; bSi.textContent=txt0; err((r&&r.error)||"No se pudo desbloquear."); }
     }
   });
@@ -4638,7 +4706,8 @@ function controlClick(t){
   if(t.dataset.ctlPedir1){ ctlPedirUno(t.dataset.ctlPedir1); return true }
   if(t.dataset.ctlMasivo!==undefined){ ctlPedirMasivo(); return true }
   if(t.dataset.ctlCancelmas!==undefined){ ctlCancelarMasivo(); return true }
-  if(t.dataset.ctlReabrir){ ctlDesbloquear(t.dataset.ctlReabrirInv||"", t.dataset.ctlReabrir, null, "reabrir"); return true }
+  if(t.dataset.ctlReabrir){ const D1=controlEstado().detData; ctlDesbloquear(t.dataset.ctlReabrirInv||"", t.dataset.ctlReabrir, null, "reabrir", {rubros:((D1&&D1.grupos)||[]).map(g=>g.g).filter((g,i,a)=>a.indexOf(g)===i)}); return true }
+  if(t.dataset.ctlCerrar){ ctlCerrarAhora(t.dataset.ctlCerrar); return true }
   if(t.dataset.ctlCamdesb){ ctlDesbloquear("", t.dataset.ctlCamdesb, null, "camara"); return true }
   if(t.dataset.ctlLib){ ctlLiberar(t.dataset.ctlLib, t.dataset.ctlLocal, t.dataset.ctlLibmostrar==="1"); return true }
   if(t.dataset.ctlDesb){ const D0=controlEstado().detData, c0=D0&&D0.conteo; ctlDesbloquear(t.dataset.ctlDesb, t.dataset.ctlLocal, null, null, {rubros:((D0&&D0.grupos)||[]).map(g=>g.g).filter((g,i,a)=>a.indexOf(g)===i), rubroFijo:c0&&String(c0.id)===String(t.dataset.ctlDesb)?(c0.rubro||""):""}); return true }
@@ -4887,8 +4956,8 @@ function renderNav(){
   if(!S.local){
     if(!S.empleado || (S.empleado.rol!=="admin" && S.empleado.rol!=="supervisor")) return "";
     const tabsOp=[["inicio","Inicio"],["relevar","Relevar"],["control","Stock"]];
-    if(S.empleado.rol==="admin"){ tabsOp.push(["sabores","Sabores"]); tabsOp.push(["locales","Locales"]); tabsOp.push(["informe","Auditoría"]) }
-    const act = S.tab==="sabores" ? "sabores" : S.tab==="relevar" ? "relevar" : S.tab==="control" ? "control" : (S.tab==="locales"&&S.empleado.rol==="admin") ? "locales" : (S.tab==="informe"&&S.empleado.rol==="admin") ? "informe" : "inicio";
+    if(S.empleado.rol==="admin"){ tabsOp.push(["sabores","Sabores"]); tabsOp.push(["locales","Locales"]); tabsOp.push(["movs","Movimientos"]) }
+    const act = S.tab==="sabores" ? "sabores" : S.tab==="relevar" ? "relevar" : S.tab==="control" ? "control" : (S.tab==="locales"&&S.empleado.rol==="admin") ? "locales" : (S.tab==="movs"&&S.empleado.rol==="admin") ? "movs" : "inicio";
     return `<nav role="tablist" id="tabs" class="bottomNav navCorta">${tabsOp.map(([t,l])=>`<button role="tab" data-t="${t}" aria-selected="${act===t}">${ICONOS_TAB[t]}<span>${l}</span></button>`).join("")}</nav>`;
   }
   // La barra se arma por rol, sin esperar los datos del local (antes aparecía recién cuando llegaban los sabores).
@@ -5406,6 +5475,146 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="ArrowLeft"||e.key==="PageUp"){ e.preventDefault(); I.i=Math.max(0,I.i-1); renderApp() }
 });
 window.addEventListener("resize",()=>{ if(!S.local&&S.tab==="informe") infAjustar() });
+/* ============================================================
+   MOVIMIENTOS (Operaciones, solo admin): historial cronológico único de todos los locales + acciones de supervisión,
+   con lo raro marcado «Revisar». Reemplaza a la pestaña Auditoría (el código viejo queda, sin acceso).
+   ============================================================ */
+const MOV_PASO = 40;
+const MOV_TIPOS = [["todo","Todo"],["salidas","Salidas"],["ingresos","Ingresos"],["conteos","Conteos"],["anul","Anulaciones"],["sup","Supervisión"],["revisar","Para revisar"]];
+function movEstado(){
+  if(!S.mov){ const h=audHoyISO(); S.mov={preset:"7",desde:audRestarDias(h,6),hasta:h,datos:null,cargando:false,error:"",q:"",tipo:"todo",persona:"",pag:MOV_PASO,det:"",revisando:false} }
+  return S.mov;
+}
+async function movCargar(){
+  const M=movEstado(); M.cargando=true; M.error=""; movRepintar();
+  const r=await api("movimientosOperacion",{desde:M.desde,hasta:M.hasta});
+  M.cargando=false;
+  if(r&&r.ok){ M.datos=r; M.error="" }
+  else M.error=(r&&/desconocida/i.test(r.error||""))?"sin-servidor":((r&&r.error)||"No se pudo cargar. Probá de nuevo.");
+  movRepintar();
+}
+function movRepintar(){ if(!S.local&&S.tab==="movs") renderApp() }
+function movPeriodo(p){
+  const M=movEstado(), h=audHoyISO(); M.preset=p; M.pag=MOV_PASO; M.det="";
+  if(p==="hoy"){ M.desde=M.hasta=h } else if(p==="ayer"){ M.desde=M.hasta=audRestarDias(h,1) } else if(p==="7"){ M.desde=audRestarDias(h,6); M.hasta=h }
+  if(p!=="rango"){ M.datos=null; movCargar() } else movRepintar();
+}
+function movHora(ts){ return new Date(ts).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"America/Argentina/Buenos_Aires"}) }
+function movDiaClave(ts){ return isoDeFecha(new Date(jornadaDe(ts))) }
+function movDiaTitulo(iso){
+  const h=audHoyISO(), f=new Date(isoALocal(iso));
+  const dd=String(f.getDate()).padStart(2,"0")+"/"+String(f.getMonth()+1).padStart(2,"0");
+  const sem=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][f.getDay()];
+  return (iso===h?"Hoy":iso===audRestarDias(h,1)?"Ayer":"")+(iso===h||iso===audRestarDias(h,1)?" · ":"")+sem+" "+dd;
+}
+function movFechaLarga(ts){ const d=new Date(ts); return movDiaTitulo(movDiaClave(ts))+" · "+movHora(ts)+" hs" }
+function movPend(it){ return it.flags.filter(f=>!f.revisado) }
+function movNivel(it){ const p=movPend(it); return p.some(f=>f.nivel==="grave")?"grave":p.length?"rev":it.sup?"sup":"" }
+function movFiltrados(){
+  const M=movEstado(), d=M.datos; if(!d) return [];
+  const q=M.q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  return d.items.filter(it=>{
+    if(M.tipo==="salidas"&&!(it.kind==="salida"||it.kind==="evento")) return false;
+    if(M.tipo==="ingresos"&&it.kind!=="ingreso") return false;
+    if(M.tipo==="conteos"&&it.kind!=="conteo") return false;
+    if(M.tipo==="anul"&&it.kind!=="anulado") return false;
+    if(M.tipo==="sup"&&!it.sup) return false;
+    if(M.tipo==="revisar"&&!it.pendiente) return false;
+    if(M.tipo==="sup"&&M.persona&&it.empleado!==M.persona) return false;
+    if(q){ const t=(it.local+" "+it.empleado+" "+it.etiqueta+" "+it.resumen).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); if(t.indexOf(q)===-1) return false }
+    return true;
+  });
+}
+function movTarjetaHTML(it){
+  const niv=movNivel(it), clic=it.flags.length>0;
+  const quien=it.sup?`${esc(it.empleado||"Supervisión")}${it.local?" · "+esc(it.local):""}`:it.kind==="sincargar"?esc(it.local):`${esc(it.local)}${it.empleado?" · "+esc(it.empleado):""}`;
+  const hora=it.kind==="sincargar"?"hasta hoy":movHora(it.ts);
+  const flags=it.flags.map(f=>f.revisado?`<span class="movFlag ok">Revisado · ${esc(f.revisado.q)}</span>`:`<span class="movFlag${f.nivel==="grave"?" grave":""}">Revisar · ${esc(f.motivo)}</span>`).join("");
+  const cuerpo=`<div class="movT"><span class="movQ">${quien}</span><span class="movMeta">${hora}</span></div><div class="movDet"><span class="movTag ${it.kind}">${esc(it.etiqueta)}</span>${it.sup?esc(it.resumen):esc(it.kind==="sincargar"?it.resumen:it.resumen)}</div>${flags}`;
+  return clic?`<button type="button" class="movC ${niv}" data-mov-det="${esc(it.id)}">${cuerpo}</button>`:`<div class="movC ${niv}">${cuerpo}</div>`;
+}
+function movListaHTML(){
+  const M=movEstado(), fil=movFiltrados();
+  if(!fil.length) return `<div class="movVacio">${M.tipo==="revisar"?"No hay nada para revisar en este período. 👍":"No hay movimientos con esos filtros."}</div>`;
+  const ver=fil.slice(0,M.pag); let dia="", h="";
+  ver.forEach(it=>{ const k=movDiaClave(it.ts); if(k!==dia){ dia=k; h+=`<p class="movDia">${esc(movDiaTitulo(k))}</p>` } h+=movTarjetaHTML(it) });
+  if(fil.length>ver.length) h+=`<button type="button" class="movBtn movMas" data-mov-mas>Ver más · quedan ${fil.length-ver.length}</button>`;
+  return h;
+}
+function movPintarLista(){ const el=document.getElementById("movLista"); if(el) el.innerHTML=movListaHTML() }
+function movDetalleHTML(){
+  const M=movEstado(), it=(M.datos&&M.datos.items||[]).find(x=>x.id===M.det);
+  if(!it) return "";
+  const niv=movNivel(it);
+  const despues=(M.datos.items||[]).filter(x=>x.id!==it.id&&!x.sup&&x.kind!=="sincargar"&&x.local===it.local&&x.ts>it.ts&&(!it.ids.length||x.ids.some(i=>it.ids.indexOf(i)!==-1))).sort((a,b)=>a.ts-b.ts).slice(0,5);
+  const pend=movPend(it);
+  const porque=it.flags.map(f=>`<li>${esc(f.motivo)}${f.revisado?` <span class="movMeta">· revisado por ${esc(f.revisado.q)}, ${esc(movFechaLarga(f.revisado.ts))}</span>`:""}</li>`).join("");
+  return `<div class="mov"><button type="button" class="movBtn movBack" data-mov-volver>‹ Volver al listado</button>
+    <div class="movPanel"><h3>${esc(it.kind==="sincargar"?"Local sin cargar":it.etiqueta.charAt(0).toUpperCase()+it.etiqueta.slice(1))}</h3>
+      <span class="movFlag ${niv==="grave"?"grave":niv==="rev"?"":"ok"}">${pend.length?"Revisar":"Revisado"}</span>
+      <dl><dt>Local</dt><dd>${esc(it.local||"—")}</dd>${it.empleado?`<dt>Quién</dt><dd>${esc(it.empleado)}${it.rol?" · "+esc(ROL_LABEL[it.rol]||it.rol):""}</dd>`:""}${it.kind!=="sincargar"?`<dt>Cuándo</dt><dd>${esc(movFechaLarga(it.ts))}</dd>`:""}<dt>Qué pasó</dt><dd>${esc(it.resumen)}</dd><dt>Por qué se marcó</dt><dd><ul class="movPor">${porque}</ul></dd></dl></div>
+    ${despues.length?`<div class="movPanel"><h3>Lo que se movió después</h3>${despues.map(x=>`<div class="movMeta movDesp">${esc(x.etiqueta.charAt(0).toUpperCase()+x.etiqueta.slice(1))} ${esc(movHora(x.ts))} · ${esc(x.resumen)}</div>`).join("")}</div>`:""}
+    <div class="movAcc">${it.local?`<button type="button" class="movBtn" data-mov-hist="${esc(it.local)}">Ver en el Historial del local</button>`:""}${pend.length?`<button type="button" class="movBtn movPrim" data-mov-rev="${esc(it.id)}"${M.revisando?" disabled":""}>${M.revisando?"Guardando…":"Marcar como revisado"}</button>`:""}</div>
+    <p class="movNota">«Marcar como revisado» saca el aviso del listado y deja guardado quién lo revisó y cuándo.</p></div>`;
+}
+function movView(){
+  const M=movEstado();
+  if(M.datos===null&&!M.cargando&&!M.error) movCargar();
+  if(M.det&&M.datos&&(M.datos.items||[]).some(x=>x.id===M.det)) return movDetalleHTML();
+  M.det="";
+  const d=M.datos, items=d?d.items:[];
+  const nMov=items.filter(x=>!x.sup&&x.kind!=="sincargar").length, nRev=d?d.paraRevisar:0, nSin=d?d.sinCargar:0;
+  const chip=(clave,txt,pres,cls,extra)=>`<button type="button" class="movChip ${cls||""}" ${extra} aria-pressed="${pres}">${txt}</button>`;
+  const per=[["hoy","Hoy"],["ayer","Ayer"],["7","7 días"],["rango","Elegir fechas"]].map(([v,l])=>chip(v,l,M.preset===v,"",`data-mov-p="${v}"`)).join("");
+  const tipos=MOV_TIPOS.map(([v,l])=>chip(v,l+(v==="revisar"?" · "+nRev:""),M.tipo===v,v==="sup"?"sup":v==="revisar"?"rev":"",`data-mov-tipo="${v}"`)).join("");
+  let personas="";
+  if(M.tipo==="sup"){ const nombres=[]; items.forEach(x=>{ if(x.sup&&x.empleado&&nombres.indexOf(x.empleado)===-1) nombres.push(x.empleado) }); personas=`<div class="movChips" role="group" aria-label="Quién">${chip("",`Todos`,!M.persona,"",`data-mov-pers=""`)}${nombres.map(n=>chip(n,esc(n),M.persona===n,"",`data-mov-pers="${esc(n)}"`)).join("")}</div>` }
+  const rango=M.preset==="rango"?`<div class="movChips"><label class="movFecha">Desde <input type="date" id="movD1" value="${M.desde}" max="${audHoyISO()}"></label><label class="movFecha">Hasta <input type="date" id="movD2" value="${M.hasta}" max="${audHoyISO()}"></label><button type="button" class="movBtn" data-mov-aplicar>Aplicar</button></div>`:"";
+  let cuerpo;
+  if(M.error==="sin-servidor") cuerpo=`<div class="movVacio">Falta actualizar el servidor (Code.gs).</div>`;
+  else if(M.error) cuerpo=`<div class="movVacio">${esc(M.error)} <button type="button" class="movBtn" data-mov-act>Reintentar</button></div>`;
+  else if(!d) cuerpo=`<div class="movVacio">Cargando movimientos…</div>`;
+  else cuerpo=`${d.truncado?`<div class="movNota">Hay más de ${items.length} movimientos en el período: se muestran los más nuevos. Acortá las fechas para ver el resto.</div>`:""}<div id="movLista">${movListaHTML()}</div>`;
+  return `<div class="mov"><div class="infBar"><h1>Movimientos</h1><button type="button" class="movBtn" data-mov-act>${M.cargando?"Actualizando…":"Actualizar"}</button></div>
+    <p class="movSub">${esc(audTxtFecha(M.desde))}${M.desde!==M.hasta?" a "+esc(audTxtFecha(M.hasta)):""} · todos los locales y la supervisión, con lo raro marcado.</p>
+    <div class="movKpis"><div class="movK"><b>${d?nMov:"–"}</b><span>movimientos</span></div><div class="movK rev"><b>${d?nRev:"–"}</b><span>para revisar</span></div><div class="movK"><b>${d?nSin:"–"}</b><span>locales sin cargar</span></div></div>
+    <input type="text" class="movInp" id="movBuscar" placeholder="Buscar local o persona" aria-label="Buscar local o persona" value="${esc(M.q)}" autocomplete="off">
+    <div class="movChips" role="group" aria-label="Período">${per}</div>${rango}
+    <div class="movChips" role="group" aria-label="Tipo">${tipos}</div>${personas}${cuerpo}</div>`;
+}
+async function movMarcarRevisado(id){
+  const M=movEstado(), it=(M.datos&&M.datos.items||[]).find(x=>x.id===id); if(!it||M.revisando) return;
+  M.revisando=true; renderApp();
+  let fallo="";
+  for(const f of movPend(it)){
+    const r=await api("movimientoRevisado",{clave:f.clave});
+    if(r&&r.ok) f.revisado=r.revisado; else { fallo=(r&&r.error)||"No se pudo guardar."; break }
+  }
+  M.revisando=false;
+  it.pendiente=movPend(it).length>0;
+  M.datos.paraRevisar=M.datos.items.filter(x=>x.pendiente).length;
+  if(fallo) toast(fallo); else { toast("Marcado como revisado."); M.det="" }
+  renderApp();
+}
+function movClick(t){
+  if(S.local||S.tab!=="movs") return false;
+  const M=movEstado();
+  if(t.dataset.movP){ movPeriodo(t.dataset.movP); return true }
+  if(t.dataset.movTipo){ M.tipo=t.dataset.movTipo; M.pag=MOV_PASO; if(M.tipo!=="sup") M.persona=""; renderApp(); return true }
+  if(t.dataset.movPers!==undefined){ M.persona=t.dataset.movPers; M.pag=MOV_PASO; renderApp(); return true }
+  if(t.dataset.movAplicar!==undefined){ const d1=$("#movD1").value, d2=$("#movD2").value; if(!d1||!d2||d1>d2){ toast("Revisá las fechas."); return true } if((isoALocal(d2)-isoALocal(d1))/864e5>59){ toast("Elegí un período de hasta 60 días."); return true } M.desde=d1; M.hasta=d2; M.datos=null; M.pag=MOV_PASO; movCargar(); return true }
+  if(t.dataset.movAct!==undefined){ M.datos=null; M.error=""; movCargar(); return true }
+  if(t.dataset.movMas!==undefined){ M.pag+=MOV_PASO; movPintarLista(); return true }
+  if(t.dataset.movDet){ M.det=t.dataset.movDet; renderApp(); window.scrollTo(0,0); return true }
+  if(t.dataset.movVolver!==undefined){ M.det=""; renderApp(); return true }
+  if(t.dataset.movRev){ movMarcarRevisado(t.dataset.movRev); return true }
+  if(t.dataset.movHist){ const l=t.dataset.movHist; M.det=""; if((S.locales||[]).some(x=>x.nombre===l)){ S.tab="historial"; setLocal(l); window.scrollTo(0,0) } else toast("No se encontró ese local."); return true }
+  return false;
+}
+document.addEventListener("input",e=>{
+  const i=e.target; if(!i||i.id!=="movBuscar"||S.local||S.tab!=="movs") return;
+  const M=movEstado(); M.q=i.value; M.pag=MOV_PASO; movPintarLista();
+});
 /** Aviso de novedad (Conteo inicial). Se muestra a todos hasta tocar «Entendido» o hasta el 15/12/2026. */
 /** Aviso de una sola vez (04/12/2026): la chocolatería ahora suma cámara + local en un solo total. «Entendido» lo cierra para esa persona en ese equipo. */
 function avisoChocoTotalHTML(){
@@ -5429,6 +5638,7 @@ function renderMain(){
   if(!S.local && S.tab==="control" && S.empleado && (S.empleado.rol==="admin"||S.empleado.rol==="supervisor")) return controlView();
   if(!S.local && S.tab==="locales" && S.empleado && S.empleado.rol==="admin") return localesAdmView();
   if(!S.local && S.tab==="informe" && S.empleado && S.empleado.rol==="admin") return informeView();
+  if(!S.local && S.tab==="movs" && S.empleado && S.empleado.rol==="admin") return movView();
   if(!S.local && S.tab!=="sabores") return `
     <div class="portadaLocal"><div class="portadaMarco"><img src="media/bienvenida-lucciano.jpg" alt="Bienvenido a Lucciano's"></div>${S.empleado && S.empleado.rol==="admin" ? `<button type="button" class="btn portadaGestion" data-ir-operaciones="sabores">Gestionar sabores de todos los locales</button>` : ""}</div>`;
   // En Operaciones (sin local) la pestaña Sabores usa su propia lista (S.saboresAdmin): no hay que esperar los datos de ningún local.
@@ -5484,7 +5694,7 @@ function categoriasPresentes(){
 function ventaDiaActiva(){ return !!S.ventaDia && saboresDelLocal().some(s=>grupoProductoDe(s)==="chocolateria") }
 function chocoOcultaEnSalida(){ return ventaDiaActiva() && S.tab==="salida" && !S.modoVenta && !S.modoDesperdicio && !salidaEsEvento() }
 function chipFiltros(){
-  const grupos=conteoParcialActivo()?[S.conteoAlcance]:(S.inv&&S.inv.rubroPedido)?rubroLista(S.inv.rubroPedido):familiasPresentes(), grupoActivo=S.filtroFamilia||"vasquetas";
+  const grupos=conteoParcialActivo()?[S.conteoAlcance]:(S.inv&&S.inv.rubroPedido)?rubroLista(S.inv.rubroPedido):(S.inv&&!S.inv.pedidoId&&reaLoc()&&reaRubroLista("local").length)?reaRubroLista("local"):(S.conteo&&reaCam()&&reaRubroLista("camara").length)?reaRubroLista("camara"):familiasPresentes(), grupoActivo=S.filtroFamilia||"vasquetas";
   const cats=categoriasPresentes();
   const subElegida=S.filtroCategoria!=="todas"?S.filtroCategoria:null;
   const etiqueta=g=>{
@@ -6371,7 +6581,7 @@ function conteoInicialHubHTML(){
   const supM=!!S.empleado&&(S.empleado.rol==="admin"||S.empleado.rol==="supervisor"), solic=!!(S.pedidoConteo&&S.pedidoConteo.tipo==="inicial"), pideSup=INICIAL_SOLO_SOLICITUD&&S.local!=="Local prueba"&&!solic&&!camHecho&&!locHecho;   // vale también para admin y supervisor dentro de un local: lo piden desde Control (Local prueba queda libre para probar)
   const fch=ts=>new Date(ts).toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit"});
   const nota=S.cobertura&&S.conteoBloqueado?`<div class="note" style="margin:0 0 12px"><b>${S.cobertura.tipo==="final"?"Arranca con el cierre del "+fch(S.cobertura.ts):"Este mes ya tiene su conteo inicial ("+fch(S.cobertura.ts)+")"} 🔒</b> Otro conteo: lo pide supervisión.</div>`:(!S.conteoBloqueado?"":"");
-  const rea=S.reapertura&&(rCam||rLoc)?S.reapertura:null, reaTxt=rea?`<div class="note" style="margin:0 0 12px"><b>Reabierto por supervisión hasta las ${reaHora(Math.max((rea.camara&&rea.camara.hasta)||0,(rea.local&&rea.local.hasta)||0))}.</b> Ajustá lo que haga falta: el conteo inicial no cambia, queda como estadística.${(rea.camara&&rea.camara.mot)||(rea.local&&rea.local.mot)?" Motivo: "+esc((rea.camara&&rea.camara.mot)||(rea.local&&rea.local.mot)):""}</div>`:"";
+  const rea=S.reapertura&&(rCam||rLoc)?S.reapertura:null, reaTxt=rea?`<div class="note" style="margin:0 0 12px"><b>Reabierto${(reaRubroLista("camara").length||reaRubroLista("local").length)?" solo para "+esc(rubroNombreConteo((reaRubroLista("camara").length?reaRubroLista("camara"):reaRubroLista("local")).join(","))):" por supervisión"} hasta las ${reaHora(Math.max((rea.camara&&rea.camara.hasta)||0,(rea.local&&rea.local.hasta)||0))}.</b> Ajustá lo que haga falta: el conteo inicial no cambia, queda como estadística.${(rea.camara&&rea.camara.mot)||(rea.local&&rea.local.mot)?" Motivo: "+esc((rea.camara&&rea.camara.mot)||(rea.local&&rea.local.mot)):""}</div>`:"";
   const kg=v=>`<span class="hkg">${v?kgTxt(v):"—"} <small>kg</small></span>`;
   const quien=ts=>ini&&ts&&!(S.camaraBloqueada&&!S.inicialMes)?`<span class="htWho">Contada el ${fch(ts)}${ini.emp?" por "+esc(ini.emp):""}</span>`:"";
   const tile=(hecho,cerrado,id,tit,icono,pend,v,paso,desc,verbo,ts,espera,reabHasta)=>{
@@ -6684,7 +6894,7 @@ function stockViewConteo(){
   const gA=S.filtroFamilia||"vasquetas", rub=(GRUPO_PRODUCTO_LABEL[gA]||gA)+(S.filtroCategoria!=="todas"?" · "+S.filtroCategoria:""), nTodo=saboresDelLocal().length, soloTodo=S.conteoAplicar==="todo"&&!parcial;
   const tEsc=conteoEscVisible()?(()=>{ const E=ceEsc(), n=E.items.length; return accTileHTML("escConteoBtn","Activar escáner",n?`${n} ${n===1?"escaneada":"escaneadas"}`:"Vasquetas o cajas de vasquetas","scan","m") })():"";
   return `<div class="cntTit"><div class="cntKick">CUENTA: ${esc(S.empleado.nombre).toUpperCase()}</div><h1>Conteo cámara</h1><p class="cntAcla">Contá por rubro y tocá «Revisar lo cargado». <b>«Guardar definitivo 🔒»</b> graba y <b>cambia el stock en el momento</b>. Podés volver a contar la cámara hasta que guardes el conteo inicial (cámara + local): ahí queda todo cerrado <b>Si te tenés que ir antes de terminar, salí tranquilo:</b> lo que cargaste queda guardado en este equipo y, cuando vuelvas a entrar, te pregunta si querés seguir donde quedaste. Lo que no toques no se modifica.</p></div>
-  ${parcial?`<div class="cParcial"><b>Contando solo ${esc(etiquetaRubroConteo())}.</b> El resto del local no se toca al guardar.</div>`:""}
+  ${parcial?`<div class="cParcial"><b>Contando solo ${esc(etiquetaRubroConteo())}.</b> El resto del local no se toca al guardar.</div>`:(reaCam()&&reaRubroLista("camara").length)?`<div class="cParcial"><b>Reabierto solo para ${esc(reaRubroTxt("camara"))}.</b> El resto no se toca.</div>`:""}
   ${accGridHTML([tEsc].filter(Boolean))}
   <div class="cProg" id="conteoProg">${conteoProgresoHTML(conteoResumen())}</div>
   ${chipFiltros()}
@@ -6706,7 +6916,7 @@ function invEsPesado(s){ return !!s && ((s.tipo==="v" && grupoProductoDe(s)==="v
 function invEsHeladoG(g){ return g==="vasquetas" || (g==="baldes" && !!S.kilosReales) }
 /** Suma de los grupos de helado en kilos (vasquetas + baldes con kilos reales): {camQ,loc,tot,ap,val} o null. */
 function invHelado(tot){ let r=null; ["vasquetas","baldes"].forEach(g=>{ if(!invEsHeladoG(g)||!tot[g]) return; r=r||{camQ:0,loc:0,tot:0,ap:false,val:0,n:0,sinPrecio:0}; ["camQ","loc","tot","val","n","sinPrecio"].forEach(k=>{ r[k]+=tot[g][k]||0 }); if(tot[g].ap) r.ap=true }); return r }
-function invSabores(){ const l=saboresDelLocalBase(); return (S.inv&&S.inv.rubroPedido)?l.filter(s=>rubroLista(S.inv.rubroPedido).includes(grupoProductoDe(s))):l }
+function invSabores(){ const l=saboresDelLocalBase(), rl=(S.inv&&S.inv.rubroPedido)?rubroLista(S.inv.rubroPedido):(S.inv&&!S.inv.pedidoId&&reaLoc())?reaRubroLista("local"):[]; return rl.length?l.filter(s=>rl.includes(grupoProductoDe(s))):l }
 function invGrupos(){ const sab=invSabores(); return GRUPO_PRODUCTO_ORDEN.filter(g=>sab.some(s=>grupoProductoDe(s)===g)) }
 function invClaveBorrador(){ return (S.inv&&S.inv.pedidoId?"inventarioBorradorPedido:"+S.inv.pedidoId+":":"inventarioBorrador:")+S.local }
 /** Geladot en el conteo del local: se escribe y se ve en gramos; por dentro se guarda en kilos (g/1000, como los conteos ya guardados). */
@@ -6880,7 +7090,7 @@ function invContarHTML(){
     : "Contá solo lo que hay en el local, fuera de la cámara. Se guarda como parte del conteo inicial.";
   const tEsc=parc&&conteoEscVisible()?(()=>{ const E=ceEsc(), n=E.items.length; return accTileHTML("escConteoBtn","Activar escáner",n?`${n} ${n===1?"escaneada":"escaneadas"}`:"Vasquetas o cajas de vasquetas","scan","m") })():"";
   return `<div class="cntTit"><div class="cntKick">CUENTA: ${esc(S.empleado.nombre).toUpperCase()}</div><h1>${titulo}</h1><p class="cntAcla">${acla}${kgR?(I.rubro==="baldes"?" En los baldes pesá cada uno y escribí su peso en una casilla (con «+» sumás otra): el total se calcula solo.":" En las vasquetas pesá cada una y escribí su peso en una casilla (con «+» sumás otra): el total se calcula solo."):" Va por unidad, como en el resto de la app."}</p></div>
-  ${parc&&I.rubroPedido?`<div class="note" style="margin-bottom:10px">Contando solo <b>${esc(rubroNombreConteo(I.rubroPedido))}</b>. El resto del local no se toca.</div>`:""}
+  ${parc&&I.rubroPedido?`<div class="note" style="margin-bottom:10px">Contando solo <b>${esc(rubroNombreConteo(I.rubroPedido))}</b>. El resto del local no se toca.</div>`:(!parc&&reaLoc()&&reaRubroLista("local").length)?`<div class="note" style="margin-bottom:10px">Reabierto solo para <b>${esc(reaRubroTxt("local"))}</b>. El resto no se toca.</div>`:""}
   ${tEsc?accGridHTML([tEsc]):""}
   ${parc&&conteoEscVisible()?`<div class="pcDestino"><span>Escanear en:</span><button type="button" class="chip" data-pc-target="camara" aria-pressed="${I.fase==="camara"}">Cámara</button><button type="button" class="chip" data-pc-target="local" aria-pressed="${I.fase!=="camara"}">Local</button></div>`:""}
   ${I.restaurado?`<div class="note" style="margin-bottom:10px">Retomaste lo que dejaste sin guardar. <button type="button" class="invLnk" data-inv-borrar>Empezar de cero</button></div>`:""}
@@ -6962,7 +7172,7 @@ function invReabrirHTML(x){
   if(!x||x.tipo==="parcial") return "";
   const sup=S.empleado&&(S.empleado.rol==="admin"||S.empleado.rol==="supervisor");
   const r=S.reapertura, hasta=Math.max((r&&r.camara&&r.camara.hasta)||0,(r&&r.local&&r.local.hasta)||0);
-  if(hasta>Date.now()) return `<div class="note noPrint" data-inv-reabierto style="background:var(--ok-soft,#E3F1E8);margin:8px 0"><b>🔓 Reabierto hasta las ${reaHora(hasta)}.</b> Se ajustan la Cámara y el Local por separado desde el Conteo inicial.</div>`;
+  if(hasta>Date.now()) return `<div class="note noPrint" data-inv-reabierto style="background:var(--ok-soft,#E3F1E8);margin:8px 0"><b>🔓 Reabierto${((r.camara&&r.camara.rubro)||(r.local&&r.local.rubro))?" solo para "+esc(rubroNombreConteo((r.camara&&r.camara.rubro)||(r.local&&r.local.rubro))):""} hasta las ${reaHora(hasta)}.</b> Se ajustan la Cámara y el Local por separado desde el Conteo inicial.${sup?` <button type="button" class="btn ghost" data-inv-cerrar style="margin-top:6px">Cerrar ahora</button>`:""}</div>`;
   return sup?`<div class="noPrint" style="margin:8px 0"><button type="button" class="btn" data-inv-reabrir="${esc(x.id)}">🔒 Reabrir (PIN)</button></div>`:"";
 }
 function invHorasHTML(x){
@@ -7072,7 +7282,7 @@ async function invGuardarReconteoLocal(){
   const I=S.inv; if(!I || I.guardando) return;
   I.guardando=true; renderApp();
   const rl=S.reapertura&&S.reapertura.local, base=(S.inicialMes&&S.inicialMes.items)||{}, valores={};
-  saboresDelLocal().forEach(sb=>{ const id=String(sb.id), n=+I.items[id]||0, antes=+base[id]||0; if(Math.abs(n-antes)>=0.005) valores[id]=n });
+  const rrL=reaRubroLista("local"); saboresDelLocal().filter(sb=>!rrL.length||rrL.includes(grupoProductoDe(sb))).forEach(sb=>{ const id=String(sb.id), n=+I.items[id]||0, antes=+base[id]||0; if(Math.abs(n-antes)>=0.005) valores[id]=n });
   const r=await api("corregirInventarioLote",{local:S.local, inventarioId:rl&&rl.inventarioId, valores, motivo:"Reconteo por reapertura"+(rl&&rl.mot?": "+rl.mot:""), cerrar:true});
   if(!S.inv) return;
   if(r && r.ok){
@@ -7205,7 +7415,8 @@ function invClick(t){
   if(t.dataset.invRes){ I.res=t.dataset.invRes; renderApp(); return true }
   if(t.dataset.invDet){ I.det=I.det===t.dataset.invDet?null:t.dataset.invDet; renderApp(); return true }
   if(t.dataset.invEdit){ I.paso="contar"; I.rubro=t.dataset.invEdit; renderApp(); window.scrollTo(0,0); return true }
-  if(t.dataset.invReabrir){ const id=t.dataset.invReabrir; ctlDesbloquear(id, S.local, async()=>{ await cargarConteoBloqueado(); renderApp() }, "reabrir"); return true }
+  if(t.dataset.invCerrar!==undefined){ ctlCerrarAhora(S.local, async()=>{ await cargarConteoBloqueado(); renderApp() }); return true }
+  if(t.dataset.invReabrir){ const id=t.dataset.invReabrir; ctlDesbloquear(id, S.local, async()=>{ await cargarConteoBloqueado(); renderApp() }, "reabrir", {rubros:rubrosLocalReabrir()}); return true }
   if(t.dataset.invCor){ invAbrirCor(t.dataset.invCor); return true }
   if(t.dataset.invAbrir){ const x=(I.lista||[]).find(z=>String(z.id)===t.dataset.invAbrir); if(x){ I.ver=x; I.paso="ver"; I.res="rubro"; I.det=null; I.busca=""; renderApp(); window.scrollTo(0,0) } return true }
   if(t.dataset.invBorrar!==undefined){ if(!confirm("¿Borrar lo que cargaste y empezar de cero?")) return true; I.items={}; I.tocado={}; I.pesos={}; I.restaurado=false; try{ ls.del(invClaveBorrador()) }catch(e){} renderApp(); return true }
@@ -9179,6 +9390,7 @@ document.addEventListener("click", async e=>{
   if(invClick(t)) return;
   if(relevarClick(t)) return;
   if(laClick(t)) return;
+  if(movClick(t)) return;
   if(infClick(t)) return;
   if(t.dataset.supToggle!==undefined){ S.supAbierta=!S.supAbierta; renderApp(); return }
   if(controlClick(t)) return;
@@ -9870,13 +10082,15 @@ async function start(){
         // Estaba en Operaciones: vuelve ahí (misma pestaña que tenía), no al último local.
         S.local = null;
         S.tab = ls.get("tabOperaciones","") || (S.empleado.rol==="admin" ? "sabores" : "relevar");
-        if((S.tab==="sabores"||S.tab==="locales"||S.tab==="informe") && S.empleado.rol!=="admin") S.tab="relevar";
+        if(S.tab==="informe") S.tab="movs";
+        if((S.tab==="sabores"||S.tab==="locales"||S.tab==="informe"||S.tab==="movs") && S.empleado.rol!=="admin") S.tab="relevar";
       } else if(ultimo && S.locales.find(l=>l.nombre===ultimo && !l.esGestion)) S.local = ultimo;
     }
     // Admin/supervisor en la vista general: vuelve a la pestaña de Operaciones donde estaba (Relevar, Sabores), no a la portada.
     if(!S.local && esOperador()){
       const t=ls.get("tabOperaciones","");
-      if(t==="relevar" || ((t==="sabores"||t==="locales"||t==="informe") && S.empleado.rol==="admin")) S.tab=t;
+      if(t==="relevar" || ((t==="sabores"||t==="locales"||t==="informe"||t==="movs") && S.empleado.rol==="admin")) S.tab=t;
+      if(S.tab==="informe") S.tab="movs"; // la Auditoría vieja ya no tiene pestaña: pasa a Movimientos
     }
     // Si la página se recarga sin señal (se cerró sola, se reinició el
     // dispositivo), acá no veníamos de un login con datos frescos ni de
