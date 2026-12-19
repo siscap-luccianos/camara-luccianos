@@ -2119,7 +2119,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.275.0";
+const FRONTEND_VERSION = "1.275.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -8747,10 +8747,13 @@ function confResumenHTML(ent, cartKey, enProduccion, kilosDe){
   const gr=orden.map(g=>({g, es:ent.filter(([id])=>grupoDe(id)===g)})).filter(x=>x.es.length);
   const lab=g=>g==="otros"?"Otros":(GRUPO_PRODUCTO_LABEL[g]||g);
   const totTxt=x=>{ const n=x.es.reduce((a,[,q])=>a+q,0); return x.g==="geladot"?fmtG(n):n+" u." };
-  const chips=gr.map(x=>`<span class="confChip"><b>${esc(lab(x.g))}</b> · ${x.es.length} ${x.es.length===1?"sabor":"sabores"} · ${totTxt(x)}</span>`).join("");
+  const conKg=cartKey==="ingreso"||cartKey==="devolucion"||enProduccion; // los kilos que se cargaron en la grilla también figuran acá
+  const kgTxt=n=>n.toLocaleString("es-AR",{maximumFractionDigits:1})+" kg";
+  const kgGrupo=x=>(conKg&&x.g!=="geladot")?x.es.reduce((a,[id])=>a+(kilosDe(id)||0),0):0;
+  const chips=gr.map(x=>{ const k=kgGrupo(x); return `<span class="confChip"><b>${esc(lab(x.g))}</b> · ${x.es.length} ${x.es.length===1?"sabor":"sabores"} · ${totTxt(x)}${k>0?" · "+kgTxt(k):""}</span>` }).join("");
   const conDetalle=cartKey!=="salida"; // en Salida el detalle ya está en la página («Lo que vas a sacar»)
-  const fila=([id,q])=>`<div class="confFila"><span>${esc(nombre(id))}</span><b>${enProduccion&&kilosDe(id)?`×${q} (${kilosDe(id).toLocaleString("es-AR",{maximumFractionDigits:1})} kg)`:xq(id,q)}</b></div>`;
-  const det=(conDetalle&&S.confirmDetalle)?`<div class="confDet" id="confDet">${gr.map(x=>`<p class="confGrupo">${esc(lab(x.g))} · ${totTxt(x)}</p>`+x.es.map(fila).join("")).join("")}</div>`:"";
+  const fila=([id,q])=>`<div class="confFila"><span>${esc(nombre(id))}</span><b>${conKg&&kilosDe(id)>0?`${xq(id,q)} · ${kgTxt(kilosDe(id))}`:xq(id,q)}</b></div>`;
+  const det=(conDetalle&&S.confirmDetalle)?`<div class="confDet" id="confDet">${gr.map(x=>`<p class="confGrupo">${esc(lab(x.g))} · ${totTxt(x)}${kgGrupo(x)>0?" · "+kgTxt(kgGrupo(x)):""}</p>`+x.es.map(fila).join("")).join("")}</div>`:"";
   return `<div class="confChips">${chips}</div>${conDetalle?`<button type="button" class="confVer" id="confDetBtn" aria-expanded="${S.confirmDetalle?"true":"false"}">${S.confirmDetalle?"Ocultar ▴":"Ver detalle ▾"}</button>`:""}${det}`;
 }
 function renderBar(){
