@@ -1,3 +1,4 @@
+// NOTA 1.274.0: la pestaña «Auditoría» se reemplazó por «Movimientos»; la vista vieja queda sin pestaña y estas pruebas la abren a mano (S.tab="informe").
 // Informe de salud (solo admin): diapositivas 16:9, aviso de etapa de pruebas, sin desbordes, modo lista, teclas y legibilidad.
 const { chromium } = require("playwright");
 (async () => {
@@ -17,8 +18,8 @@ const { chromium } = require("playwright");
   };
   await entrar(page);
 
-  ok(await page.$("#tabs [data-t='informe']") !== null, "el admin ve la pestaña «Auditoría» en Operaciones");
-  await page.click("#tabs [data-t='informe']"); await page.waitForSelector(".audBar"); await page.click("[data-inf-vista='slides']"); await page.waitForSelector("#infBox"); await page.waitForTimeout(500);
+  ok(await page.$("#tabs [data-t='movs']") !== null && await page.$("#tabs [data-t='informe']") === null, "el admin ve la pestaña «Movimientos» (ya no «Auditoría») en Operaciones");
+  await page.evaluate(() => { S.tab = "informe"; renderApp() }); await page.waitForSelector(".audBar"); await page.click("[data-inf-vista='slides']"); await page.waitForSelector("#infBox"); await page.waitForTimeout(500);
   const aviso = await page.innerText(".infPruebas");
   ok(/etapa de pruebas/i.test(aviso) && /conteo fijo/i.test(aviso), "arriba hay un aviso fijo: gestión en etapa de pruebas para detectar inconsistencias antes del conteo fijo");
   const n = await page.$$eval(".infSl", s => s.length);
@@ -62,14 +63,14 @@ const { chromium } = require("playwright");
   const cel = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   cel.on("pageerror", e => err.push(e.message));
   await entrar(cel);
-  await cel.click("#tabs [data-t='informe']"); await cel.waitForSelector(".audBar"); await cel.click("[data-inf-vista='slides']"); await cel.waitForSelector(".infLista"); await cel.waitForTimeout(300);
+  await cel.evaluate(() => { S.tab = "informe"; renderApp() }); await cel.waitForSelector(".audBar"); await cel.click("[data-inf-vista='slides']"); await cel.waitForSelector(".infLista"); await cel.waitForTimeout(300);
   ok((await cel.$$(".infLista .infSl")).length === 11, "en el celular se ve como lista con las 11 secciones");
   ok(await cel.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "el celular no se desborda a los costados");
   await cel.click("[data-inf-modo]"); await cel.waitForSelector("#infBox"); await cel.waitForTimeout(200);
   ok(await cel.$("#infBox") !== null, "en el celular se puede pasar a diapositivas");
 
   await page.evaluate(() => { S.empleado.rol = "supervisor"; renderApp() }); await page.waitForTimeout(200);
-  ok(await page.$("#tabs [data-t='informe']") === null, "el supervisor no ve la pestaña «Auditoría»");
+  ok(await page.$("#tabs [data-t='informe']") === null && await page.$("#tabs [data-t='movs']") === null, "el supervisor no ve ni «Movimientos» ni «Auditoría»");
   console.log("errores:", err.length ? err : "ninguno"); await b.close();
   console.log(fallas || err.length ? "FALLAS " + (fallas + err.length) : "FALLAS 0"); process.exit(fallas || err.length ? 1 : 0);
 })();

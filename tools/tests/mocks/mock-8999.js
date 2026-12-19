@@ -24,6 +24,22 @@ function resp(b){
   if(a==="localesActivos") return {ok:true,locales:locales.map(x=>({nombre:x.nombre,grupo:x.grupo,pais:x.pais,tieneClave:!!x.clave,esGestion:!!x.operaciones,controlEquipos:false}))};
   if(a==="verificarClaveLocal") return {ok:true};
   if(a==="auditoriaDatos"){ db.audLlamadas=(db.audLlamadas||[]).concat([{desde:b.desde,hasta:b.hasta,locales:b.locales}]); const prob=[{clave:"rafaga",nombre:"Conteos en ráfaga",severidad:"n",casos:2,cantLocales:2,locales:[{local:"Obelisco CABA",detalle:["5 conteos el 20/11 en 40 min"]},{local:"Local prueba",detalle:["3 conteos el 21/11 en 12 min"]}]},{clave:"unidades",nombre:"Unidades equivocadas",severidad:"r",casos:1,cantLocales:1,locales:[{local:"Local prueba",detalle:["Alfajor: 799 (ingreso; lo normal es ~60)"]}]}]; const sel=b.locales||[]; return {ok:true,desde:b.desde,hasta:b.hasta,locales:sel,problemas:sel.length?prob.map(x=>Object.assign({},x,{locales:x.locales.filter(l=>sel.indexOf(l.local)!==-1)})).filter(x=>x.locales.length).map(x=>Object.assign(x,{cantLocales:x.locales.length})):prob}; }
+  if(a==="movimientosOperacion"){ db.movLlamadas=(db.movLlamadas||[]).concat([{desde:b.desde,hasta:b.hasta}]); db.movRev=db.movRev||{}; const n=Date.now(), H=3600000;
+    const fl=(it)=>{ it.flags=it.flags.map(f=>db.movRev[f.clave]?Object.assign({},f,{revisado:db.movRev[f.clave]}):f); it.pendiente=it.flags.some(f=>!f.revisado); return it; };
+    const mk=(id,local,ts,empleado,kind,etiqueta,resumen,flags,extra)=>fl(Object.assign({id,local,ts,empleado,rol:"encargado",kind,etiqueta,resumen,ids:["4"],flags:flags||[],sup:false},extra||{}));
+    const items=[
+      mk("m1","Local prueba",n-3*H,"Briam Alvarenga","conteo","conteo","Banana Split 8 → 0",[{nivel:"grave",motivo:"Un conteo dejó en 0 un sabor que tenía stock: Banana Split 8 → 0",clave:"m1|cero"}]),
+      mk("m2","Obelisco CABA",n-4*H,"Valentina Ayos","anulado","anulado","Frutilla 12 · anulado por Valentina Ayos",[{nivel:"revisar",motivo:"3 anulaciones el mismo día de la misma persona",clave:"m2|anulaciones"}]),
+      mk("m3","Obelisco CABA",n-5*H,"Román Bellmann","ingreso","ingreso","Remito 00079-00031200 · Frutilla 36 · 122,4 kg"),
+      mk("m4","",n-6*H,"Gabi Busquets","sup","Reabrió un conteo","Local prueba: solo Vasquetas. Motivo: retiros sin cargar",[],{sup:true,rol:"admin"}),
+      mk("m5","Gallegos Mar del Plata",n-7*H,"Fabricio Mirabelli","sup","Reseteó un PIN","PIN de Luciana en Gallegos",[],{sup:true,rol:"supervisor"}),
+      mk("m6","Unicenter",n-8*H,"Manuel Di Stasio","salida","salida","Frutilla 14"),
+      mk("sin-Terrazas GBA","Terrazas GBA",n-1000,"","sincargar","sin cargar","Sin salidas cargadas en las últimas 3 jornadas",[{nivel:"revisar",motivo:"Local sin cargar: 3 jornadas seguidas sin ninguna salida",clave:"sin-cargar|Terrazas GBA|x"}],{rol:""})
+    ];
+    for(let i=0;i<60;i++) items.push(mk("p"+i,"Local prueba",n-(10+i)*60000*30,"Lucía Benítez","salida","salida","Frutilla "+(i+1)));
+    items.sort((x,y)=>y.ts-x.ts);
+    return {ok:true,desde:b.desde,hasta:b.hasta,items,paraRevisar:items.filter(x=>x.pendiente).length,sinCargar:1,truncado:false}; }
+  if(a==="movimientoRevisado"){ db.movRev=db.movRev||{}; db.movRev[b.clave]={q:"Gabi Busquets",ts:Date.now()}; db.movRevCalls=(db.movRevCalls||[]).concat([b.clave]); return {ok:true,revisado:db.movRev[b.clave]}; }
   if(a==="auditoriaDecisiones") return {ok:true,decisiones:db.audDec||[]};
   if(a==="auditoriaDecidir"){ db.audDec=(db.audDec||[]).filter(x=>x.clave!==b.clave).concat([{clave:b.clave,problema:b.problema,opcion:b.opcion,titulo:b.titulo,por:"Gabi Busquets",ts:Date.now()}]); return {ok:true}; }
   if(a==="anular"){ const x=db.regs.find(r=>String(r.id)===String(b.registroId)); if(!x) return {ok:false,error:"No existe ese movimiento."}; x.anulado=true; x.anulado_por="Gabi Busquets"; x.anulado_ts=Date.now(); x.motivo=b.motivo||""; return {ok:true}; }

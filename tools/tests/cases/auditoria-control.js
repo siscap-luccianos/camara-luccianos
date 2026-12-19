@@ -1,3 +1,4 @@
+// NOTA 1.274.0: la pestaña «Auditoría» se reemplazó por «Movimientos»; la vista vieja queda sin pestaña y estas pruebas la abren a mano (S.tab="informe").
 // Auditoría › Control: fechas, locales, problemas con 3 propuestas, decisión que queda guardada, contraste y celular.
 const { chromium } = require("playwright");
 (async () => {
@@ -15,7 +16,7 @@ const { chromium } = require("playwright");
     await pg.waitForSelector("header"); await pg.waitForTimeout(400);
   };
   await entrar(page);
-  await page.click("#tabs [data-t='informe']"); await page.waitForSelector(".audProb"); await page.waitForTimeout(300);
+  await page.evaluate(() => { S.tab = "informe"; renderApp() }); await page.waitForSelector(".audProb"); await page.waitForTimeout(300);
   ok(/etapa de pruebas/i.test(await page.innerText(".infPruebas")) && /recuentan/i.test(await page.innerText(".infPruebas")), "aviso fijo: etapa de pruebas, cuentan y recuentan");
   ok((await page.$$(".audProb")).length === 2, "se ven los 2 problemas del período");
   ok((await page.$$(".audProb .audOp")).length === 6, "cada problema trae 3 propuestas (6 en total)");
@@ -35,7 +36,7 @@ const { chromium } = require("playwright");
   await page.click(".audProb .audOp"); await page.waitForTimeout(500);
   ok((await page.$$(".audOp[aria-pressed='true']")).length === 1 && /Decisiones tomadas/.test(await page.innerText("main")) && /1 \/ 2/.test(await page.innerText(".audRes")), "elegir una propuesta la marca y suma «con decisión»");
   await page.reload(); await page.waitForSelector("#tabs"); await page.waitForTimeout(600);
-  if (await page.$("#tabs [data-t='informe']")) { await page.click("#tabs [data-t='informe']"); await page.waitForSelector(".audProb"); await page.waitForTimeout(500) }
+  if (await page.$("#tabs")) { await page.evaluate(() => { S.tab = "informe"; renderApp() }); await page.waitForSelector(".audProb"); await page.waitForTimeout(500) }
   ok((await page.$$(".audOp[aria-pressed='true']")).length === 1, "la decisión sigue después de recargar");
   await page.fill("#audIdea-unidades", "Que el supervisor revise cada lunes"); await page.click("[data-aud-idea='unidades']"); await page.waitForTimeout(500);
   ok(/Que el supervisor revise cada lunes/.test(await page.innerText("main")), "se puede guardar otra idea propia");
@@ -58,7 +59,7 @@ const { chromium } = require("playwright");
   await page.evaluate(() => document.documentElement.setAttribute("data-tema", "dorado")); await page.waitForTimeout(200); await contraste("dorado");
   await page.evaluate(() => document.documentElement.removeAttribute("data-tema"));
   const cel = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); cel.on("pageerror", e => err.push(e.message));
-  await entrar(cel); await cel.click("#tabs [data-t='informe']"); await cel.waitForSelector(".audProb"); await cel.waitForTimeout(300);
+  await entrar(cel); await cel.evaluate(() => { S.tab = "informe"; renderApp() }); await cel.waitForSelector(".audProb"); await cel.waitForTimeout(300);
   ok(await cel.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "en el celular no se desborda a los costados");
   ok(await cel.evaluate(() => { const o = document.querySelector(".audProps"); return o && getComputedStyle(o).gridTemplateColumns.split(" ").length === 1 }), "en el celular las 3 propuestas van una debajo de la otra");
   await cel.click("[data-inf-vista='slides']"); await cel.waitForTimeout(200);

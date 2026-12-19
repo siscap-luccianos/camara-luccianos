@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.147.0";
+const BACKEND_VERSION = "1.148.0";
 
 function doPost(e) {
   let resultado;
@@ -168,6 +168,8 @@ function _despacharConSesion(accion, body, empleado) {
     case "localesAdmin": return localesAdmin(empleado);
     case "informeAlertas": return informeAlertas(empleado);
     case "auditoriaDatos": return auditoriaDatos(body, empleado);
+    case "movimientosOperacion": return movimientosOperacion(body, empleado);
+    case "movimientoRevisado": return movimientoRevisado(body.clave, empleado);
     case "auditoriaDecisiones": return auditoriaDecisiones(empleado);
     case "auditoriaDecidir": return auditoriaDecidir(body.clave, body.problema, body.opcion, body.titulo, body.nota, body.desde, body.hasta, empleado);
     case "guardarLocalAdmin": return guardarLocalAdmin(body.local, body.opciones, body.grupo, body.region, body.pais, empleado, body.maxEquipos);
@@ -4897,12 +4899,7 @@ function auditoriaDatos(p, empleado) {
   });
 
   // 2) Unidades equivocadas: cantidad muy por encima de lo habitual de ese producto (mediana de todos los locales).
-  const hist = {};
-  regs.forEach((r) => {
-    if (r.tipo !== "ingreso" && r.tipo !== "salida") return;
-    Object.keys(r.items).forEach((id) => { const q = Number(r.items[id]) || 0; if (q > 0) (hist[id] = hist[id] || []).push(q); });
-  });
-  const med = {}; Object.keys(hist).forEach((id) => { med[id] = _audMediana(hist[id]); });
+  const med = _audMedianasUnidades(regs);
   regs.forEach((r) => {
     if (r.tipo !== "ingreso" && r.tipo !== "salida" && r.tipo !== "conteo") return;
     if (r.ts < t0 || r.ts >= t1 || !enSel(r.local)) return;
@@ -4991,6 +4988,243 @@ function auditoriaDecidir(clave, problema, opcion, titulo, nota, desde, hasta, e
     _auditar("auditoria_decision", empleado.id, empleado.nombre, clave + " → " + opcion);
   } finally { lock.releaseLock(); }
   return { ok: true };
+}
+
+/* ============================================================
+   MOVIMIENTOS (solo admin, Operaciones): historial cronológico único de todos los locales + acciones de supervisión,
+   con lo raro marcado «revisar»/«grave». Solo LEE (Registros, Sabores, Locales, Empleados, Auditoria); lo único que
+   escribe es la hoja «MovRevisados» (quién marcó cada aviso como revisado).
+   ============================================================ */
+const MOV_MAX_ITEMS = 5000;
+const MOV_AUDITORIA_TEXTOS = {
+  reabrir_conteo_inicial: "Reabrió un conteo", cerrar_conteo_abierto: "Cerró un conteo abierto", cerrar_reapertura: "Cerró una reapertura",
+  desbloquear_inventario: "Habilitó un reconteo", desbloquear_conteo_camara: "Desbloqueó el conteo de cámara", corregir_inventario: "Corrigió un conteo",
+  conteo_parcial: "Conteo parcial", cancelar_pedido_conteo: "Canceló una solicitud de conteo", cerrar_conteo_rubro: "Cerró un rubro del conteo",
+  reset_pin: "Reseteó un PIN", alta_empleado: "Alta de empleado", baja_empleado: "Baja de empleado", eliminar_empleado: "Eliminó un empleado",
+  cambiar_rol_empleado: "Cambió un rol", editar_nombre_empleado: "Editó un nombre", admin_sabor: "Editó un sabor", eliminar_sabor: "Eliminó un sabor",
+  admin_local: "Editó un local", admin_local_opciones: "Cambió opciones de un local", admin_local_masivo: "Cambió opciones de varios locales", crear_local: "Creó un local",
+  toggle_sabor_local: "Prendió o apagó un sabor", sabor_pais_masivo: "Cambió sabores por país", minimo_masivo: "Cambió mínimos", produccion_sabores: "Cambió lo que produce un local",
+  equipo_aprobado: "Aprobó un dispositivo", equipo_rechazado: "Rechazó un dispositivo", equipo_quitado: "Quitó un dispositivo", equipo_codigo_generado: "Generó un código de dispositivo",
+  equipo_vinculado_admin: "Vinculó un dispositivo", eliminar_registro: "Borró un movimiento", anular_antes_de_conteo: "Anuló un movimiento anterior al conteo",
+  cambio_sabor: "Cambio de sabor", cambiar_vencimiento: "Cambió un vencimiento", merma: "Merma", traslado_enviado: "Traslado enviado", traslado_recibido: "Traslado recibido",
+  traslado_cancelado: "Canceló un traslado", devolucion_por_companero: "Devolución por un compañero"
+};
+const MOV_AUDITORIA_OMITIR = ["anular", "etiquetar", "pin_bloqueado", "pin_creado", "login_gestion_sin_pin", "login_admin_codigo", "gestion_bloqueada", "cambio_pin_propio", "auditoria_decision", "modo_libre_movimiento"];
+function _movAudTexto(accion) {
+  if (MOV_AUDITORIA_TEXTOS[accion]) return MOV_AUDITORIA_TEXTOS[accion];
+  if (accion.indexOf("pedir_conteo_") === 0) return "Pidió un conteo (" + accion.slice(13) + ")";
+  if (accion.indexOf("traslado_diferencia_") === 0) return "Resolvió una diferencia de traslado";
+  return accion;
+}
+function _movNum(n) { return String(Math.round(n * 100) / 100).replace(".", ","); }
+
+/** Mediana de lo habitual por sabor (ingresos y salidas de todos los locales): la comparten Auditoría y Movimientos. */
+function _audMedianasUnidades(regs) {
+  const hist = {}, med = {};
+  regs.forEach((r) => {
+    if (r.tipo !== "ingreso" && r.tipo !== "salida") return;
+    Object.keys(r.items).forEach((id) => { const q = Number(r.items[id]) || 0; if (q > 0) (hist[id] = hist[id] || []).push(q); });
+  });
+  Object.keys(hist).forEach((id) => { med[id] = _audMediana(hist[id]); });
+  return med;
+}
+
+function _hojaMovRevisados(crear) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName("MovRevisados");
+  if (!sh && crear) {
+    sh = ss.insertSheet("MovRevisados");
+    sh.getRange(1, 1, 1, 3).setValues([["clave", "quien", "ts"]]).setFontWeight("bold").setBackground("#2A1E17").setFontColor("#FFFFFF");
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function _movRevisadosMapa() {
+  const sh = _hojaMovRevisados(false), m = {};
+  if (!sh) return m;
+  _filasComoObjetos(sh).forEach((f) => { if (f.clave) m[String(f.clave)] = { q: String(f.quien || ""), ts: Number(f.ts) || 0 }; });
+  return m;
+}
+
+function movimientosOperacion(p, empleado) {
+  const e = _soloAdminLocales(empleado); if (e) return e;
+  p = p || {};
+  const hoy = _jornadaClave(Date.now());
+  const hasta = /^\d{4}-\d{2}-\d{2}$/.test(String(p.hasta || "")) ? String(p.hasta) : hoy;
+  let desde = /^\d{4}-\d{2}-\d{2}$/.test(String(p.desde || "")) ? String(p.desde) : "";
+  if (!desde) desde = _jornadaClave(_audTsDeJornada(hasta, false) - 6 * 86400000 + 3600000);
+  const t0 = _audTsDeJornada(desde, false), t1 = _audTsDeJornada(hasta, true);
+  if (!t0 || !t1 || t1 <= t0) return { ok: false, error: "Revisá las fechas." };
+  if (t1 - t0 > 62 * 86400000) return { ok: false, error: "Elegí un período de hasta 60 días." };
+
+  const sabores = {}, listaSab = [];
+  _leerCrudo("Sabores").forEach((s) => { sabores[String(s.id)] = s; listaSab.push(s); });
+  const nombreSab = (id) => { const s = sabores[String(id)]; return s ? String(s.nombre || id) : "Sabor " + id; };
+  const rubroDe = (id) => { const s = sabores[String(id)]; return s ? _rubroDeSabor(s) : ""; };
+  const esGramos = (id) => { const s = sabores[String(id)]; return !!s && String(s.tipo || "") === "g"; };
+  const roles = {}; try { _leerCrudo("Empleados").forEach((x) => { roles[String(x.id)] = String(x.rol || ""); }); } catch (err) { /* sin hoja */ }
+  const fmtHM = (ts) => Utilities.formatDate(new Date(ts), "America/Argentina/Buenos_Aires", "dd/MM HH:mm");
+
+  const crudos = [];
+  _leerCrudo("Registros").forEach((r) => {
+    const ts = Number(r.ts) || 0; if (!ts) return;
+    const tipo = String(r.tipo || ""); if (tipo === "etiquetado") return;
+    crudos.push({ id: String(r.id), ts: ts, tipo: tipo, sub: String(r.subtipo || ""), local: String(r.local || "").trim(), items: _jsonObj(r.items, {}), kilos: _jsonObj(r.kilos, {}), pesos: _jsonObj(r.pesos, {}),
+      emp: String(r.empleado || ""), empId: String(r.empleadoId || ""), remito: String(r.remito || ""), motivo: String(r.motivo || ""),
+      anPor: String(r.anulado_por || "").trim(), anTs: Number(r.anulado_ts) || 0, cargadoPor: String(r.cargado_por || "") });
+  });
+  crudos.sort((a, b) => a.ts - b.ts);
+  const med = _audMedianasUnidades(crudos.filter((r) => !r.anPor));
+  const revisados = _movRevisadosMapa();
+
+  const salida = [];
+  const jor = (ts) => _jornadaClave(ts);
+  // Stock corrido por local (solo movimientos vigentes) para saber qué había antes de cada conteo.
+  const stock = {}, ultConteoItems = {}, rafagaCuenta = {};
+  const anulPorDia = {}; // persona|jornada → [items]
+  crudos.forEach((r) => {
+    const st = stock[r.local] = stock[r.local] || {};
+    const enPeriodo = r.ts >= t0 && r.ts < t1 && !AUD_NO_LOCALES.some((n) => n === r.local);
+    const vigente = !r.anPor;
+    const ids = Object.keys(r.items);
+    const flags = [];
+    if (vigente && enPeriodo && r.tipo === "conteo") {
+      // (2) conteo que deja en 0 un sabor con 5 o más
+      const rubrosContados = {}; ids.forEach((id) => { rubrosContados[rubroDe(id)] = true; });
+      const ceros = [];
+      Object.keys(st).forEach((id) => {
+        const antes = Number(st[id]) || 0; if (antes < 5 || esGramos(id)) return;
+        const cuenta = Object.prototype.hasOwnProperty.call(r.items, id) || rubrosContados[rubroDe(id)];
+        if (cuenta && !(Number(r.items[id]) > 0)) ceros.push(nombreSab(id) + " " + antes + " → 0");
+      });
+      if (ceros.length) flags.push({ nivel: "grave", motivo: "Un conteo dejó en 0 " + (ceros.length === 1 ? "un sabor que tenía stock" : ceros.length + " sabores con stock") + ": " + ceros.slice(0, 3).join(", ") + (ceros.length > 3 ? "…" : ""), clave: r.id + "|cero" });
+      // (3) ráfaga
+      const k = r.local + "|" + jor(r.ts); rafagaCuenta[k] = (rafagaCuenta[k] || 0) + 1;
+      // (4) números imposibles
+      const imp = _conteoImposible(r.items, r.kilos, r.pesos, listaSab);
+      if (imp) flags.push({ nivel: "grave", motivo: imp.replace(/^Revisá estos números, parecen un error de tipeo: /, "Números imposibles: "), clave: r.id + "|imposible" });
+    }
+    if (vigente && enPeriodo && r.tipo === "ingreso") {
+      const imp = _kgVasqImposible(r.sub, r.items, r.kilos, listaSab.filter((s) => r.items[String(s.id)] !== undefined));
+      if (imp) flags.push({ nivel: "grave", motivo: String(imp).replace(/^Revisá los kilos[^:]*: /, "Números imposibles: "), clave: r.id + "|imposible" });
+    }
+    if (vigente && enPeriodo && (r.tipo === "ingreso" || r.tipo === "salida" || r.tipo === "conteo")) {
+      // (5) unidades equivocadas
+      ids.forEach((id) => {
+        const s = sabores[String(id)]; if (!s) return;
+        const t = String(s.tipo || "v"); if (t === "g" || t === "k") return;
+        const q = Number(r.items[id]) || 0, m = med[id] || 0;
+        if (q >= 300 && q > 5 * Math.max(m, 10)) flags.push({ nivel: "revisar", motivo: "Unidades equivocadas: " + nombreSab(id) + " " + q + " (lo normal es ~" + Math.round(m) + ")", clave: r.id + "|unidades|" + id });
+      });
+    }
+    // Actualiza el stock corrido (solo lo vigente)
+    if (vigente) {
+      if (r.tipo === "conteo") {
+        const rc = {}; ids.forEach((id) => { rc[rubroDe(id)] = true; });
+        Object.keys(st).forEach((id) => { if (!Object.prototype.hasOwnProperty.call(r.items, id) && rc[rubroDe(id)]) st[id] = 0; });
+        ids.forEach((id) => { st[id] = Number(r.items[id]) || 0; });
+      } else if (r.tipo === "ingreso" || r.tipo === "cambio") ids.forEach((id) => { st[id] = (Number(st[id]) || 0) + (Number(r.items[id]) || 0); });
+      else if (r.tipo === "salida") ids.forEach((id) => { st[id] = (Number(st[id]) || 0) - (Number(r.items[id]) || 0); });
+    }
+    if (!enPeriodo) return;
+    // Armado del ítem
+    let kind = r.tipo, etiqueta = r.tipo;
+    if (r.anPor) { kind = "anulado"; etiqueta = "anulado"; }
+    else if (r.tipo === "conteo") { kind = "conteo"; etiqueta = "conteo"; }
+    else if (r.tipo === "cambio") { kind = r.sub === "conteo_parcial" ? "conteo" : "cambio"; etiqueta = r.sub === "conteo_parcial" ? "conteo parcial" : "cambio de sabor"; }
+    else if (r.tipo === "ingreso") {
+      if (r.sub === "devolucion") { kind = "ingreso"; etiqueta = "devolución"; } else if (r.sub === "produccion") { kind = "ingreso"; etiqueta = "producción"; }
+      else if (r.sub === "transferencia") { kind = "ingreso"; etiqueta = "transferencia recibida"; } else { kind = "ingreso"; etiqueta = "ingreso"; }
+    } else if (r.tipo === "salida") {
+      if (r.sub === "desperdicio") { kind = "salida"; etiqueta = "desperdicio"; }
+      else if (r.sub === "venta" || r.sub === "giftcard" || r.sub === "sincargo" || r.sub === "baja") { kind = "evento"; etiqueta = ({ venta: "venta del día", giftcard: "gift card", sincargo: "sin cargo", baja: "baja" })[r.sub]; }
+      else if (r.sub === "transferencia") { kind = "salida"; etiqueta = "transferencia enviada"; } else { kind = "salida"; etiqueta = "salida"; }
+    }
+    const partes = ids.filter((id) => Number(r.items[id]) !== 0).slice(0, 3).map((id) => {
+      const q = Number(r.items[id]) || 0;
+      return nombreSab(id) + " " + (esGramos(id) ? _movNum(q / 1000) + " kg" : (r.tipo === "cambio" && q > 0 ? "+" : "") + q);
+    });
+    let resumen = partes.join(" · ") + (ids.length > 3 ? " · +" + (ids.length - 3) + " más" : "");
+    if (!resumen) resumen = "Sin detalle";
+    let kg = 0; Object.keys(r.kilos).forEach((id) => { kg += Number(r.kilos[id]) || 0; });
+    if (kg > 0 && r.tipo !== "cambio") resumen += " · " + _movNum(kg) + " kg";
+    if (r.remito && r.tipo === "ingreso" && r.sub !== "devolucion") resumen = "Remito " + r.remito + " · " + resumen;
+    if (r.anPor) resumen += " · anulado por " + r.anPor + (r.motivo ? " (" + r.motivo + ")" : "");
+    const item = { id: r.id, local: r.local, ts: r.ts, empleado: r.emp, rol: roles[r.empId] || "", kind: kind, etiqueta: etiqueta, resumen: resumen, ids: ids.slice(0, 40), flags: flags, sup: false };
+    if (r.cargadoPor) item.cargadoPor = r.cargadoPor;
+    if (r.anPor) { item.anuladoPor = r.anPor; item.anuladoTs = r.anTs; const d = r.anPor + "|" + jor(r.anTs || r.ts); (anulPorDia[d] = anulPorDia[d] || []).push(item); }
+    item._rafaga = r.tipo === "conteo" && vigente ? r.local + "|" + jor(r.ts) : "";
+    salida.push(item);
+  });
+  // (1) 3 o más anulaciones de la misma persona el mismo día
+  Object.keys(anulPorDia).forEach((d) => {
+    const L = anulPorDia[d]; if (L.length < 3) return;
+    L.forEach((it) => it.flags.push({ nivel: "revisar", motivo: L.length + " anulaciones el mismo día de la misma persona", clave: it.id + "|anulaciones" }));
+  });
+  // (3) conteos en ráfaga
+  salida.forEach((it) => {
+    if (it._rafaga && rafagaCuenta[it._rafaga] >= 3) it.flags.push({ nivel: "revisar", motivo: rafagaCuenta[it._rafaga] + " conteos el mismo día en este local", clave: it.id + "|rafaga" });
+    delete it._rafaga;
+  });
+
+  // Locales sin cargar: movimientos en los últimos 30 días hasta el final del período y ninguna salida en las últimas 3 jornadas.
+  const locales = {}; try { _leerCrudo("Locales").forEach((l) => { locales[String(l.nombre || "").trim()] = l; }); } catch (err) { /* sin hoja */ }
+  const corte3 = t1 - 3 * 86400000, hace30 = t1 - 30 * 86400000, activos = {}, conSalida = {};
+  crudos.forEach((r) => {
+    if (r.anPor || r.ts >= t1 || r.ts < hace30 || AUD_NO_LOCALES.some((n) => n === r.local)) return;
+    activos[r.local] = true;
+    if (r.ts >= corte3 && r.tipo === "salida" && r.sub !== "transferencia") conSalida[r.local] = true;
+  });
+  let sinCargar = 0;
+  Object.keys(activos).forEach((loc) => {
+    const l = locales[loc];
+    if (l && (_esVerdadero(l.activo) === false || _esVerdadero(l.deposito) === true || _esVerdadero(l.operaciones) === true)) return;
+    if (conSalida[loc]) return;
+    sinCargar++;
+    salida.push({ id: "sin-" + loc, local: loc, ts: t1 - 1, empleado: "", rol: "", kind: "sincargar", etiqueta: "sin cargar", resumen: "Sin salidas cargadas en las últimas 3 jornadas", ids: [], sup: false,
+      flags: [{ nivel: "revisar", motivo: "Local sin cargar: 3 jornadas seguidas sin ninguna salida", clave: "sin-cargar|" + loc + "|" + hasta }] });
+  });
+
+  // Acciones de supervisión (bitácora)
+  try {
+    const nombresLocal = Object.keys(locales).sort((a, b) => b.length - a.length);
+    _leerCrudo("Auditoria").forEach((a, i) => {
+      const ts = Number(a.ts) || 0; if (ts < t0 || ts >= t1) return;
+      const accion = String(a.accion || ""); if (!accion || MOV_AUDITORIA_OMITIR.indexOf(accion) !== -1) return;
+      const rol = roles[String(a.actorId || "")] || "";
+      if (rol && rol !== "admin" && rol !== "supervisor") return;
+      const detalle = String(a.detalle || "");
+      const loc = nombresLocal.filter((n) => n && detalle.indexOf(n) !== -1)[0] || "";
+      salida.push({ id: "aud-" + ts + "-" + i, local: loc, ts: ts, empleado: String(a.actor || ""), rol: rol, kind: "sup", etiqueta: _movAudTexto(accion), resumen: detalle.slice(0, 240), ids: [], flags: [], sup: true, accion: accion });
+    });
+  } catch (err) { /* sin bitácora */ }
+
+  salida.sort((a, b) => b.ts - a.ts);
+  let truncado = false;
+  if (salida.length > MOV_MAX_ITEMS) { salida.length = MOV_MAX_ITEMS; truncado = true; }
+  let paraRevisar = 0;
+  salida.forEach((it) => {
+    it.flags.forEach((f) => { const rv = revisados[f.clave]; if (rv) f.revisado = rv; });
+    const pend = it.flags.filter((f) => !f.revisado).length;
+    it.pendiente = pend > 0;
+    if (it.pendiente) paraRevisar++;
+  });
+  return { ok: true, desde: desde, hasta: hasta, items: salida, paraRevisar: paraRevisar, sinCargar: sinCargar, truncado: truncado, backend: BACKEND_VERSION };
+}
+
+function movimientoRevisado(clave, empleado) {
+  const e = _soloAdminLocales(empleado); if (e) return e;
+  clave = String(clave || "").trim();
+  if (!clave || clave.length > 160) return { ok: false, error: "Falta el aviso." };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (_movRevisadosMapa()[clave]) return { ok: true, revisado: _movRevisadosMapa()[clave] };
+    const sh = _hojaMovRevisados(true), ts = Date.now();
+    sh.appendRow([clave, empleado.nombre || "", ts]);
+    _auditar("movimiento_revisado", empleado.id, empleado.nombre, clave);
+    return { ok: true, revisado: { q: empleado.nombre || "", ts: ts } };
+  } finally { lock.releaseLock(); }
 }
 
 /** El Resp. de local prende/apaga qué sabores del catálogo tiene SU
