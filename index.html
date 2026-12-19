@@ -2064,7 +2064,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.272.0";
+const FRONTEND_VERSION = "1.273.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -4505,10 +4505,10 @@ function ctlAccionesHTML(c,D){
   const fila=(tit,txt,btn)=>`<div class="ctlAcF"><div><b>${tit}</b><span>${txt}</span></div>${btn||""}</div>`;
   const hab=fila(esIni?"Habilitar reconteo del conteo inicial":"Habilitar reconteo del conteo "+(c.tipo==="final"?"de cierre":"parcial"),
     desb?"Habilitado"+(c.desbloqueo_rubro?" solo para "+rubroNombreConteo(c.desbloqueo_rubro):"")+" hasta las "+hh(c.desbloqueado_hasta)+". Después se cierra solo.":esIni?"Permite un ajuste. El inicial original se conserva.":"Permite que el responsable lo vuelva a contar una vez. El original se conserva.",
-    desb?`<button type="button" class="btn" disabled>Ya habilitado</button>`:`<button type="button" class="btn" data-ctl-desb="${esc(c.id)}" data-ctl-local="${esc(local)}">Habilitar (PIN)</button>`);
+    desb?`<button type="button" class="btn" disabled>Ya habilitado</button><button type="button" class="btn ghost" data-ctl-cerrar="${esc(local)}">Cerrar ahora</button>`:`<button type="button" class="btn" data-ctl-desb="${esc(c.id)}" data-ctl-local="${esc(local)}">Habilitar (PIN)</button>`);
   const rea=D&&D.reapertura, reaAb=!!(rea&&((rea.camara&&rea.camara.hasta>Date.now())||(rea.local&&rea.local.hasta>Date.now())));
   const reaHasta=reaAb?Math.max((rea.camara&&rea.camara.hasta)||0,(rea.local&&rea.local.hasta)||0):0;
-  const reab=(c.tipo==="inicial"||c.tipo==="final")?fila("Reabrir el conteo inicial",reaAb?"Reabierto"+(((rea.camara&&rea.camara.rubro)||(rea.local&&rea.local.rubro))?" solo para "+esc(rubroNombreConteo((rea.camara&&rea.camara.rubro)||(rea.local&&rea.local.rubro))):"")+" hasta las "+hh(reaHasta)+(rea.camara&&rea.camara.por?" por "+esc(rea.camara.por):"")+(rea.camara&&rea.camara.mot?" · motivo: «"+esc(rea.camara.mot)+"»":"")+". El responsable ajusta la cámara y el local; cada parte se cierra sola al guardar.":"El conteo inicial no se modifica. El responsable ajusta la cámara (sube o baja el stock por la diferencia) y el local, con todos los productos. Dura 24 h y se cierra solo.",reaAb?`<button type="button" class="btn" disabled>Ya reabierto</button>`:`<button type="button" class="btn" data-ctl-reabrir="${esc(local)}" data-ctl-reabrir-inv="${esc(c.id)}">Reabrir (PIN)</button>`):"";
+  const reab=(c.tipo==="inicial"||c.tipo==="final")?fila("Reabrir el conteo inicial",reaAb?"Reabierto"+(((rea.camara&&rea.camara.rubro)||(rea.local&&rea.local.rubro))?" solo para "+esc(rubroNombreConteo((rea.camara&&rea.camara.rubro)||(rea.local&&rea.local.rubro))):"")+" hasta las "+hh(reaHasta)+(rea.camara&&rea.camara.por?" por "+esc(rea.camara.por):"")+(rea.camara&&rea.camara.mot?" · motivo: «"+esc(rea.camara.mot)+"»":"")+". El responsable ajusta la cámara y el local; cada parte se cierra sola al guardar.":"El conteo inicial no se modifica. El responsable ajusta la cámara (sube o baja el stock por la diferencia) y el local, con todos los productos. Dura 24 h y se cierra solo.",reaAb?`<button type="button" class="btn" disabled>Ya reabierto</button><button type="button" class="btn ghost" data-ctl-cerrar="${esc(local)}">Cerrar ahora</button>`:`<button type="button" class="btn" data-ctl-reabrir="${esc(local)}" data-ctl-reabrir-inv="${esc(c.id)}">Reabrir (PIN)</button>`):"";
   const vis=esIni?"":fila("Mostrar el resultado",
     visible?"El responsable lo ve hasta las "+hh(vhasta)+" (quedan "+Math.max(1,Math.round((vhasta-Date.now())/60000))+" min). Después se oculta solo.":auto?"Se muestra solo desde las 12:00.":"Lo ve durante 1 hora para comparar y se oculta solo. No puede copiar ni imprimir.",
     auto?"":`<button type="button" class="btn${visible?" ghost":""}" data-ctl-lib="${esc(c.id)}" data-ctl-libmostrar="${visible?0:1}" data-ctl-local="${esc(local)}">${visible?"Ocultar ahora (PIN)":"Mostrar 1 hora (PIN)"}</button>`);
@@ -4560,6 +4560,27 @@ function ctlLiberar(inventarioId, local, mostrar){
   });
   ov.addEventListener("keydown", e=>{ if(e.key==="Escape") ov.remove(); if(e.key==="Enter"){ const b=ov.querySelector("[data-ctl-si]"); if(b) b.click() } });
   setTimeout(()=>{ const m=ov.querySelector("#ctlPin"); if(m) m.focus() },30);
+}
+/** (1.273.0) Supervisión cierra a mano un conteo abierto (reabierto o con reconteo habilitado), sin PIN. */
+function ctlCerrarAhora(local, despues){
+  if(document.getElementById("ctlOv")) return;
+  const ov=document.createElement("div"); ov.id="ctlOv"; ov.className="mantenerOv";
+  ov.innerHTML=`<div class="mantenerBox" role="dialog" aria-modal="true" aria-labelledby="ctlTit">
+    <p class="mantTit" id="ctlTit" style="margin:0">¿Cerrar el conteo ahora?</p>
+    <p class="mantSub" style="margin:0">${esc(local)} · El responsable ya no podrá ajustarlo. Lo que ya guardó se conserva.</p>
+    <div class="warn" id="ctlErr" style="display:none"></div>
+    <div class="mantAcc"><button type="button" class="btn ghost" data-ctl-no>Cancelar</button><button type="button" class="btn" data-ctl-si>Cerrar</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener("click", async e=>{
+    if(e.target===ov || e.target.closest("[data-ctl-no]")){ ov.remove(); return }
+    if(e.target.closest("[data-ctl-si]")){
+      const b=ov.querySelector("[data-ctl-si]"), t0=b.textContent; b.disabled=true; b.textContent="Cerrando…";
+      const r=await api("cerrarConteoAbierto",{local});
+      if(r && r.ok){ ov.remove(); toast("Conteo cerrado"); if(despues) despues(); else ctlRefrescar() }
+      else { b.disabled=false; b.textContent=t0; const m=ov.querySelector("#ctlErr"); m.textContent=(r&&/desconocida/i.test(r.error||""))?"Falta actualizar el servidor (Code.gs).":(r&&r.error)||"No se pudo cerrar."; m.style.display="block" }
+    }
+  });
+  ov.addEventListener("keydown", e=>{ if(e.key==="Escape") ov.remove() });
 }
 function ctlDesbloquear(inventarioId, local, despues, accion, opts){
   if(document.getElementById("ctlOv")) return;
@@ -4643,6 +4664,7 @@ function controlClick(t){
   if(t.dataset.ctlMasivo!==undefined){ ctlPedirMasivo(); return true }
   if(t.dataset.ctlCancelmas!==undefined){ ctlCancelarMasivo(); return true }
   if(t.dataset.ctlReabrir){ const D1=controlEstado().detData; ctlDesbloquear(t.dataset.ctlReabrirInv||"", t.dataset.ctlReabrir, null, "reabrir", {rubros:((D1&&D1.grupos)||[]).map(g=>g.g).filter((g,i,a)=>a.indexOf(g)===i)}); return true }
+  if(t.dataset.ctlCerrar){ ctlCerrarAhora(t.dataset.ctlCerrar); return true }
   if(t.dataset.ctlCamdesb){ ctlDesbloquear("", t.dataset.ctlCamdesb, null, "camara"); return true }
   if(t.dataset.ctlLib){ ctlLiberar(t.dataset.ctlLib, t.dataset.ctlLocal, t.dataset.ctlLibmostrar==="1"); return true }
   if(t.dataset.ctlDesb){ const D0=controlEstado().detData, c0=D0&&D0.conteo; ctlDesbloquear(t.dataset.ctlDesb, t.dataset.ctlLocal, null, null, {rubros:((D0&&D0.grupos)||[]).map(g=>g.g).filter((g,i,a)=>a.indexOf(g)===i), rubroFijo:c0&&String(c0.id)===String(t.dataset.ctlDesb)?(c0.rubro||""):""}); return true }
@@ -6966,7 +6988,7 @@ function invReabrirHTML(x){
   if(!x||x.tipo==="parcial") return "";
   const sup=S.empleado&&(S.empleado.rol==="admin"||S.empleado.rol==="supervisor");
   const r=S.reapertura, hasta=Math.max((r&&r.camara&&r.camara.hasta)||0,(r&&r.local&&r.local.hasta)||0);
-  if(hasta>Date.now()) return `<div class="note noPrint" data-inv-reabierto style="background:var(--ok-soft,#E3F1E8);margin:8px 0"><b>🔓 Reabierto${((r.camara&&r.camara.rubro)||(r.local&&r.local.rubro))?" solo para "+esc(rubroNombreConteo((r.camara&&r.camara.rubro)||(r.local&&r.local.rubro))):""} hasta las ${reaHora(hasta)}.</b> Se ajustan la Cámara y el Local por separado desde el Conteo inicial.</div>`;
+  if(hasta>Date.now()) return `<div class="note noPrint" data-inv-reabierto style="background:var(--ok-soft,#E3F1E8);margin:8px 0"><b>🔓 Reabierto${((r.camara&&r.camara.rubro)||(r.local&&r.local.rubro))?" solo para "+esc(rubroNombreConteo((r.camara&&r.camara.rubro)||(r.local&&r.local.rubro))):""} hasta las ${reaHora(hasta)}.</b> Se ajustan la Cámara y el Local por separado desde el Conteo inicial.${sup?` <button type="button" class="btn ghost" data-inv-cerrar style="margin-top:6px">Cerrar ahora</button>`:""}</div>`;
   return sup?`<div class="noPrint" style="margin:8px 0"><button type="button" class="btn" data-inv-reabrir="${esc(x.id)}">🔒 Reabrir (PIN)</button></div>`:"";
 }
 function invHorasHTML(x){
@@ -7209,6 +7231,7 @@ function invClick(t){
   if(t.dataset.invRes){ I.res=t.dataset.invRes; renderApp(); return true }
   if(t.dataset.invDet){ I.det=I.det===t.dataset.invDet?null:t.dataset.invDet; renderApp(); return true }
   if(t.dataset.invEdit){ I.paso="contar"; I.rubro=t.dataset.invEdit; renderApp(); window.scrollTo(0,0); return true }
+  if(t.dataset.invCerrar!==undefined){ ctlCerrarAhora(S.local, async()=>{ await cargarConteoBloqueado(); renderApp() }); return true }
   if(t.dataset.invReabrir){ const id=t.dataset.invReabrir; ctlDesbloquear(id, S.local, async()=>{ await cargarConteoBloqueado(); renderApp() }, "reabrir", {rubros:rubrosLocalReabrir()}); return true }
   if(t.dataset.invCor){ invAbrirCor(t.dataset.invCor); return true }
   if(t.dataset.invAbrir){ const x=(I.lista||[]).find(z=>String(z.id)===t.dataset.invAbrir); if(x){ I.ver=x; I.paso="ver"; I.res="rubro"; I.det=null; I.busca=""; renderApp(); window.scrollTo(0,0) } return true }

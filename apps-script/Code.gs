@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.146.0";
+const BACKEND_VERSION = "1.147.0";
 
 function doPost(e) {
   let resultado;
@@ -132,6 +132,7 @@ function _despacharConSesion(accion, body, empleado) {
     case "reabrirConteoInicial": return reabrirConteoInicial(body.local, body.pin, body.motivo, empleado, body.inventarioId, body.rubro);
     case "corregirInventarioLote": return corregirInventarioLote(body.local, body.inventarioId, body.valores, body.motivo, body.cerrar, empleado);
     case "cerrarReapertura": return cerrarReapertura(body.local, body.parte, empleado);
+    case "cerrarConteoAbierto": return cerrarConteoAbierto(body.local, body.inventarioId, empleado);
     case "cancelarPedidoConteo": return cancelarPedidoConteo(body.local, empleado);
     case "pedidoConteo": return pedidoConteo(body.local, empleado);
     case "liberarInventario": return liberarInventario(body.local, body.inventarioId, body.pin, body.mostrar !== false, empleado);
@@ -3375,6 +3376,31 @@ function cerrarReapertura(local, parte, empleado) {
       });
     }
     _auditar("cerrar_reapertura", empleado.id, empleado.nombre, local + ": terminó el ajuste (" + parte + "); el candado se cerró");
+    _invalidarCacheDatos(local);
+    return { ok: true, reapertura: _reaperturaEstado(local) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** (1.147.0) Supervisión/admin cierra a mano un conteo abierto (reapertura o reconteo habilitado), sin PIN: cerrar es seguro. Lo ya guardado se conserva. */
+function cerrarConteoAbierto(local, inventarioId, empleado) {
+  if (!_soloSupervision(empleado)) return { ok: false, error: "Solo supervisión puede cerrar un conteo abierto." };
+  if (!local) return { ok: false, error: "Falta el local." };
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    _hojaInventarios();
+    const ahora = Date.now();
+    let cerro = 0;
+    if (_camaraDesbloqueadaHasta(local) > ahora) { _camaraRecerrar(local); cerro++; }
+    _leerCrudo("Inventarios").forEach((r) => {
+      if (String(r.local || "").trim() !== String(local).trim() || (Number(r.desbloqueado_hasta) || 0) <= ahora) return;
+      _actualizarCrudo("Inventarios", r.id, { desbloqueado_hasta: 0 });
+      cerro++;
+    });
+    if (!cerro) return { ok: false, error: "No hay nada abierto para cerrar." };
+    _auditar("cerrar_conteo_abierto", empleado.id, empleado.nombre, local + ": cerró a mano el conteo abierto" + (inventarioId ? " (" + inventarioId + ")" : ""));
     _invalidarCacheDatos(local);
     return { ok: true, reapertura: _reaperturaEstado(local) };
   } finally {

@@ -47,4 +47,15 @@ run(`cerrarReapertura("Obelisco CABA","todo",emp)`);
 r=run(`reabrirConteoInicial("Obelisco CABA","1234","todo",sup)`); ok(r.ok&&!r.reapertura.camara.rubro&&!r.reapertura.local.rubro,"sin rubro: todo el local como antes");
 r=run(`conteoParcial("c5","Obelisco CABA","icepops",{"49":14},emp,undefined,undefined,undefined,undefined,true)`); ok(r.ok,"sin rubro cualquier rubro entra");
 r=run(`corregirInventarioLote("Obelisco CABA","4",{"117":2},"",true,emp)`); ok(r.ok,"sin rubro el local acepta cualquier producto");
+// (1.147.0) cerrarConteoAbierto: supervisión cierra a mano, sin PIN
+run(`cerrarReapertura("Obelisco CABA","todo",emp)`);
+r=run(`cerrarConteoAbierto("Obelisco CABA","4",sup)`); ok(!r.ok&&/nada abierto/.test(r.error),"sin nada abierto rechaza: "+JSON.stringify(r));
+run(`reabrirConteoInicial("Obelisco CABA","1234","abrir",sup,undefined,"vasquetas")`);
+r=run(`cerrarConteoAbierto("Obelisco CABA","4",emp)`); ok(!r.ok&&/supervisi/i.test(r.error),"el responsable no puede cerrar");
+ok(!!run(`_reaperturaEstado("Obelisco CABA")`),"sigue abierto tras el intento rechazado");
+r=run(`cerrarConteoAbierto("Obelisco CABA","4",sup)`); ok(r.ok&&!r.reapertura,"supervisión cierra: queda cerrado "+JSON.stringify(r));
+ok(inv[0].desbloqueado_hasta===0&&!props["camaraDesb:Obelisco CABA"],"cámara y local cerrados");
+ok(audit.some(a=>a[0]==="cerrar_conteo_abierto"),"audita el cierre");
+inv[0].desbloqueado_hasta=NOW+3600e3; inv[0].desbloqueo_rubro="vasquetas"; // habilitar reconteo (sin reapertura)
+r=run(`cerrarConteoAbierto("Obelisco CABA","4",sup)`); ok(r.ok&&inv[0].desbloqueado_hasta===0,"cierra también un reconteo habilitado");
 console.log(f?"FALLAS: "+f:"TODO OK"); process.exit(f?1:0);
