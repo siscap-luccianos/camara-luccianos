@@ -156,7 +156,7 @@ html.android .bottomNav{background:rgba(var(--header-bg-rgb),.96)!important}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:980px;margin:0 auto;padding-inline:16px;padding-block:0 140px}
+.wrap{max-width:980px;margin:0 auto;padding-inline:16px;padding-block:0 max(140px,calc(var(--barAlto,0px) + 32px + env(safe-area-inset-bottom,0px)))}
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:linear-gradient(165deg,rgba(255,255,255,.14),rgba(255,255,255,.02) 40%),rgba(var(--header-bg-rgb),.62);backdrop-filter:blur(26px) saturate(200%);-webkit-backdrop-filter:blur(26px) saturate(200%);color:var(--header-ink);padding-block:14px 0;border-bottom:1px solid rgba(255,255,255,.16);box-shadow:0 8px 32px rgba(0,0,0,.35)}
 header .btn.ghost{color:var(--header-ink);border-color:rgba(245,240,232,.4);background:transparent}
 .brand{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-inline:16px;max-width:980px;margin:0 auto}
@@ -2119,7 +2119,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.275.1";
+const FRONTEND_VERSION = "1.275.2";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -8821,6 +8821,15 @@ function renderBar(){
   }
   bar.hidden=!visible;
   const nav=$("#tabs"); if(nav) nav.hidden=visible;
+  barMedirAlto();
+}
+/** (1.275.2) El espacio de abajo de la página acompaña la altura real de la barra: así lo último de la lista nunca queda tapado ni intocable. */
+function barMedirAlto(){
+  const bar=$("#bar"); if(!bar) return;
+  const poner=()=>document.documentElement.style.setProperty("--barAlto",(bar.hidden?0:Math.ceil(bar.getBoundingClientRect().height))+"px");
+  poner();
+  if(!window._barRO&&typeof ResizeObserver!=="undefined"){ window._barRO=new ResizeObserver(poner); window._barRO.observe(bar) }
+  window.addEventListener("resize",poner,{passive:true});
 }
 
 /* ============================================================

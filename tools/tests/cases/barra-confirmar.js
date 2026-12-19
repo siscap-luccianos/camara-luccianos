@@ -44,6 +44,11 @@ const { chromium } = require("playwright");
     ok(await page.$("#confDetBtn")===null, tag+" Salida: sin «Ver detalle» en la barra");
     bar = await rect("#bar"); ok(bar.h < h*0.40, tag+" Salida: barra baja ("+Math.round(bar.h)+")");
     const r2=await rect("#volver"); ok(r2.t>=0 && r2.b<=h, tag+" Salida: botones visibles");
+    // Lo último de la página no queda tapado por la barra: al llegar al final se puede tocar
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight)); await page.waitForTimeout(250);
+    const tapado = await page.evaluate(()=>{ const bar=document.getElementById("bar").getBoundingClientRect(); const els=[...document.querySelectorAll(".revProd,.revGrupo")]; const u=els[els.length-1]; if(!u) return null; return Math.round(u.getBoundingClientRect().bottom-bar.top) });
+    ok(tapado!==null && tapado<=1, tag+" Salida: lo último de la lista queda arriba de la barra (solape "+tapado+" px)");
+    // Igual en Ingreso con el detalle abierto
     await page.screenshot({path:"barra-confirmar-"+w+".png"});
     await page.close();
   }
