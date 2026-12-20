@@ -33,12 +33,12 @@ function resp(b){
       mk("m3","Obelisco CABA",n-5*H,"Román Bellmann","ingreso","ingreso","Remito 00079-00031200 · Frutilla 36 · 122,4 kg"),
       mk("m4","",n-6*H,"Gabi Busquets","sup","Reabrió un conteo","Local prueba: solo Vasquetas. Motivo: retiros sin cargar",[],{sup:true,rol:"admin"}),
       mk("m5","Gallegos Mar del Plata",n-7*H,"Fabricio Mirabelli","sup","Reseteó un PIN","PIN de Luciana en Gallegos",[],{sup:true,rol:"supervisor"}),
-      mk("m6","Unicenter",n-8*H,"Manuel Di Stasio","salida","salida","Frutilla 14"),
+      mk("m6","Unicenter",n-8*H,"Manuel Di Stasio","evento","venta del día","Frutilla 14",[],{choco:true}),
       mk("sin-Terrazas GBA","Terrazas GBA",n-1000,"","sincargar","sin cargar","Sin salidas cargadas en las últimas 3 jornadas",[{nivel:"revisar",motivo:"Local sin cargar: 3 jornadas seguidas sin ninguna salida",clave:"sin-cargar|Terrazas GBA|x"}],{rol:""})
     ];
-    for(let i=0;i<60;i++) items.push(mk("p"+i,"Local prueba",n-(10+i)*60000*30,"Lucía Benítez","salida","salida","Frutilla "+(i+1)));
+    for(let i=0;i<60;i++) items.push(i<2?mk("p"+i,"Local prueba",n-(10+i)*60000*30,"Lucía Benítez","evento","gift card","Frutilla "+(i+1),[],{choco:true}):mk("p"+i,"Local prueba",n-(10+i)*60000*30,"Lucía Benítez","salida","salida","Frutilla "+(i+1)));
     items.sort((x,y)=>y.ts-x.ts);
-    return {ok:true,desde:b.desde,hasta:b.hasta,items,paraRevisar:items.filter(x=>x.pendiente).length,sinCargar:1,truncado:false}; }
+    return {ok:true,desde:b.desde,hasta:b.hasta,items,paraRevisar:items.filter(x=>x.pendiente).length,sinCargar:1,choco:{cargas:[{empleado:"Lucía Benítez",local:"Local prueba",n:2,ultimoTs:n-10*60000*30},{empleado:"Manuel Di Stasio",local:"Unicenter",n:1,ultimoTs:n-8*H}],sinCargar:["Gallegos Mar del Plata","Obelisco CABA"]},truncado:false}; }
   if(a==="movimientoRevisado"){ db.movRev=db.movRev||{}; db.movRev[b.clave]={q:"Gabi Busquets",ts:Date.now()}; db.movRevCalls=(db.movRevCalls||[]).concat([b.clave]); return {ok:true,revisado:db.movRev[b.clave]}; }
   if(a==="auditoriaDecisiones") return {ok:true,decisiones:db.audDec||[]};
   if(a==="auditoriaDecidir"){ db.audDec=(db.audDec||[]).filter(x=>x.clave!==b.clave).concat([{clave:b.clave,problema:b.problema,opcion:b.opcion,titulo:b.titulo,por:"Gabi Busquets",ts:Date.now()}]); return {ok:true}; }

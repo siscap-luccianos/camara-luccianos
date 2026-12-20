@@ -17,10 +17,17 @@ const reg=[
  R(13,"ingreso","Local G",ts(20,12),{2:12},{kilos:'{"2":144}'}),       // 12 vasquetas con 144 kg: 12 kg c/u = límite
  R(14,"ingreso","Local G",ts(20,13),{2:2},{kilos:'{"2":40}'}),         // 20 kg por vasqueta: imposible
  R(15,"salida","Local A",ts(21,11),{1:1},{subtipo:"desperdicio"}),
- R(16,"ingreso","Local H",ts(20,12),{2:700})                            // 700 vasquetas, lo normal 12
+ R(16,"ingreso","Local H",ts(20,12),{2:700}),                           // 700 vasquetas, lo normal 12
+ R(17,"salida","Local E",ts(21,13),{1:1},{subtipo:"venta",empleado:"Beto",empleadoId:"11"}),
+ R(18,"salida","Local E",ts(20,13),{1:1},{subtipo:"giftcard",empleado:"Beto",empleadoId:"11"}),
+ R(19,"salida","Local A",ts(21,14),{1:1},{subtipo:"sincargo",empleado:"Ana"}),
+ R(20,"salida","Local A",ts(21,15),{1:1},{subtipo:"baja",empleado:"Ana"}),
+ R(21,"salida","Local A",ts(21,16),{1:1},{subtipo:"transferencia",empleado:"Ana"}),  // no es salida de chocolatería
+ R(22,"salida","Local E",ts(21,17),{1:1},{subtipo:"evento",empleado:"Beto",empleadoId:"11"}),
+ R(23,"salida","Local E",ts(21,18),{1:1},{subtipo:"venta",empleado:"Beto",empleadoId:"11",anulado_por:"Vale",anulado_ts:String(ts(21,18,5))}) // anulada: no cuenta
 ];
 const sab=[{id:"1",nombre:"Frutilla",tipo:"v",familia:"vasquetas"},{id:"2",nombre:"Dulce",tipo:"v",familia:"vasquetas"},{id:"3",nombre:"Geladot Frutilla",tipo:"g",familia:"icepops"}];
-const locs=["Local A","Local B","Local C","Local D","Local E","Local F","Local G","Local H","Operaciones","Local Z"].map(n=>({nombre:n,activo:"SI",deposito:"",operaciones:n==="Operaciones"?"SI":""}));
+const locs=["Local A","Local B","Local C","Local D","Local E","Local F","Local G","Local H","Operaciones","Local Z"].map(n=>({nombre:n,activo:"SI",deposito:"",operaciones:n==="Operaciones"?"SI":"",venta_dia:["Local A","Local B","Local E","Local F"].indexOf(n)!==-1?"SI":"",lleva_chocolateria:n==="Local F"?"NO":""}));
 const emp=[{id:"10",nombre:"Ana",rol:"encargado"},{id:"1",nombre:"Gabi",rol:"admin"},{id:"2",nombre:"Fabri",rol:"supervisor"}];
 const aud=[
  {ts:String(ts(21,18)),accion:"reabrir_conteo_inicial",actorId:"1",actor:"Gabi",detalle:"Local A: reabrió el conteo. Motivo: retiros sin cargar"},
@@ -75,6 +82,19 @@ ok(sup.length===3&&sup.every(x=>x.kind==="sup"),"supervisión: 3 acciones (sin e
 ok(sup.some(x=>x.etiqueta==="Reabrió un conteo"&&x.empleado==="Gabi"&&x.local==="Local A"),"reabrir conteo con quién y local");
 ok(sup.some(x=>x.etiqueta==="inventado_raro"),"una acción desconocida va con la clave tal cual");
 ok(r.paraRevisar>=7,"cuenta los ítems para revisar ("+r.paraRevisar+")");
+// chocolatería
+ok(por(17).choco===true&&por(17).etiqueta==="venta del día"&&por(17).kind==="evento","venta del día lleva choco:true (kind sin cambios)");
+ok([18,19,20].every(i=>por(i).choco===true),"gift card, sin cargo y baja llevan choco:true");
+ok(!por(21).choco&&por(21).etiqueta==="transferencia enviada"&&!por(15).choco,"transferencia y desperdicio no son chocolatería");
+ok(por(22).kind==="salida"&&por(22).etiqueta==="evento / food truck"&&!por(22).choco,"evento / food truck: etiqueta nueva, kind salida");
+ok(!por(23).choco,"una carga anulada no es choco");
+const ch=r.choco;
+ok(ch&&Array.isArray(ch.cargas),"la respuesta trae el bloque choco");
+const cb=ch.cargas.find(c=>c.empleado==="Beto"&&c.local==="Local E"), ca=ch.cargas.find(c=>c.empleado==="Ana"&&c.local==="Local A");
+ok(cb&&cb.n===2&&cb.ultimoTs===ts(21,13),"Beto en Local E: 2 cargas, última 21/11 13:00");
+ok(ca&&ca.n===2&&ch.cargas.length===2,"Ana en Local A: 2 cargas (sin transferencia) y solo 2 filas");
+ok(ch.cargas[0].n>=ch.cargas[1].n,"ordenado por cantidad de cargas");
+ok(JSON.stringify(ch.sinCargar)==='["Local B"]',"sin cargar choco: solo Local B (F no lleva chocolatería, Z sin venta del día) "+JSON.stringify(ch.sinCargar));
 // revisado
 ok(!run('movimientoRevisado("2|cero",sup)').ok,"el supervisor no puede marcar revisado");
 const rv=run('movimientoRevisado("2|cero",admin)');

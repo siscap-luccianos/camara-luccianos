@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.148.0";
+const BACKEND_VERSION = "1.149.0";
 
 function doPost(e) {
   let resultado;
@@ -5082,6 +5082,7 @@ function movimientosOperacion(p, empleado) {
   const jor = (ts) => _jornadaClave(ts);
   // Stock corrido por local (solo movimientos vigentes) para saber qué había antes de cada conteo.
   const stock = {}, ultConteoItems = {}, rafagaCuenta = {};
+  const chocoPers = {}, chocoLocales = {};
   const anulPorDia = {}; // persona|jornada → [items]
   crudos.forEach((r) => {
     const st = stock[r.local] = stock[r.local] || {};
@@ -5139,7 +5140,8 @@ function movimientosOperacion(p, empleado) {
     } else if (r.tipo === "salida") {
       if (r.sub === "desperdicio") { kind = "salida"; etiqueta = "desperdicio"; }
       else if (r.sub === "venta" || r.sub === "giftcard" || r.sub === "sincargo" || r.sub === "baja") { kind = "evento"; etiqueta = ({ venta: "venta del día", giftcard: "gift card", sincargo: "sin cargo", baja: "baja" })[r.sub]; }
-      else if (r.sub === "transferencia") { kind = "salida"; etiqueta = "transferencia enviada"; } else { kind = "salida"; etiqueta = "salida"; }
+      else if (r.sub === "transferencia") { kind = "salida"; etiqueta = "transferencia enviada"; }
+      else if (r.sub === "evento") { kind = "salida"; etiqueta = "evento / food truck"; } else { kind = "salida"; etiqueta = "salida"; }
     }
     const partes = ids.filter((id) => Number(r.items[id]) !== 0).slice(0, 3).map((id) => {
       const q = Number(r.items[id]) || 0;
@@ -5153,6 +5155,14 @@ function movimientosOperacion(p, empleado) {
     if (r.anPor) resumen += " · anulado por " + r.anPor + (r.motivo ? " (" + r.motivo + ")" : "");
     const item = { id: r.id, local: r.local, ts: r.ts, empleado: r.emp, rol: roles[r.empId] || "", kind: kind, etiqueta: etiqueta, resumen: resumen, ids: ids.slice(0, 40), flags: flags, sup: false };
     if (r.cargadoPor) item.cargadoPor = r.cargadoPor;
+    if (!r.anPor && r.tipo === "salida" && (r.sub === "venta" || r.sub === "giftcard" || r.sub === "sincargo" || r.sub === "baja")) {
+      item.choco = true;
+      if (!AUD_NO_LOCALES.some((n) => n === r.local)) {
+        const k = r.emp + "|" + r.local, c = chocoPers[k] || (chocoPers[k] = { empleado: r.emp, local: r.local, n: 0, ultimoTs: 0 });
+        c.n++; if (r.ts > c.ultimoTs) c.ultimoTs = r.ts;
+        chocoLocales[r.local] = true;
+      }
+    }
     if (r.anPor) { item.anuladoPor = r.anPor; item.anuladoTs = r.anTs; const d = r.anPor + "|" + jor(r.anTs || r.ts); (anulPorDia[d] = anulPorDia[d] || []).push(item); }
     item._rafaga = r.tipo === "conteo" && vigente ? r.local + "|" + jor(r.ts) : "";
     salida.push(item);
@@ -5186,6 +5196,16 @@ function movimientosOperacion(p, empleado) {
       flags: [{ nivel: "revisar", motivo: "Local sin cargar: 3 jornadas seguidas sin ninguna salida", clave: "sin-cargar|" + loc + "|" + hasta }] });
   });
 
+  // Chocolatería: quién carga y qué locales con venta del día no cargaron nada en el período.
+  const chocoCargas = Object.keys(chocoPers).map((k) => chocoPers[k]).sort((a, b) => b.n - a.n || b.ultimoTs - a.ultimoTs);
+  const chocoSinCargar = Object.keys(locales).filter((nom) => {
+    const l = locales[nom];
+    if (!nom || AUD_NO_LOCALES.some((n) => n === nom)) return false;
+    if (_esVerdadero(l.activo) === false || _esVerdadero(l.deposito) === true || _esVerdadero(l.operaciones) === true) return false;
+    if (_esVerdadero(l.venta_dia) !== true || _esVerdadero(l.lleva_chocolateria) === false) return false;
+    return !chocoLocales[nom];
+  }).sort();
+
   // Acciones de supervisión (bitácora)
   try {
     const nombresLocal = Object.keys(locales).sort((a, b) => b.length - a.length);
@@ -5210,7 +5230,7 @@ function movimientosOperacion(p, empleado) {
     it.pendiente = pend > 0;
     if (it.pendiente) paraRevisar++;
   });
-  return { ok: true, desde: desde, hasta: hasta, items: salida, paraRevisar: paraRevisar, sinCargar: sinCargar, truncado: truncado, backend: BACKEND_VERSION };
+  return { ok: true, desde: desde, hasta: hasta, items: salida, paraRevisar: paraRevisar, sinCargar: sinCargar, choco: { cargas: chocoCargas, sinCargar: chocoSinCargar }, truncado: truncado, backend: BACKEND_VERSION };
 }
 
 function movimientoRevisado(clave, empleado) {

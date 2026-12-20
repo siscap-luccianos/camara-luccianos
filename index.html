@@ -2119,7 +2119,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.275.2";
+const FRONTEND_VERSION = "1.276.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -5494,7 +5494,7 @@ window.addEventListener("resize",()=>{ if(!S.local&&S.tab==="informe") infAjusta
    con lo raro marcado «Revisar». Reemplaza a la pestaña Auditoría (el código viejo queda, sin acceso).
    ============================================================ */
 const MOV_PASO = 40;
-const MOV_TIPOS = [["todo","Todo"],["salidas","Salidas"],["ingresos","Ingresos"],["conteos","Conteos"],["anul","Anulaciones"],["sup","Supervisión"],["revisar","Para revisar"]];
+const MOV_TIPOS = [["todo","Todo"],["salidas","Salidas"],["ingresos","Ingresos"],["conteos","Conteos"],["choco","Chocolatería"],["anul","Anulaciones"],["sup","Supervisión"],["revisar","Para revisar"]];
 function movEstado(){
   if(!S.mov){ const h=audHoyISO(); S.mov={preset:"7",desde:audRestarDias(h,6),hasta:h,datos:null,cargando:false,error:"",q:"",tipo:"todo",persona:"",pag:MOV_PASO,det:"",revisando:false} }
   return S.mov;
@@ -5531,6 +5531,7 @@ function movFiltrados(){
     if(M.tipo==="salidas"&&!(it.kind==="salida"||it.kind==="evento")) return false;
     if(M.tipo==="ingresos"&&it.kind!=="ingreso") return false;
     if(M.tipo==="conteos"&&it.kind!=="conteo") return false;
+    if(M.tipo==="choco"&&!it.choco) return false;
     if(M.tipo==="anul"&&it.kind!=="anulado") return false;
     if(M.tipo==="sup"&&!it.sup) return false;
     if(M.tipo==="revisar"&&!it.pendiente) return false;
@@ -5546,6 +5547,16 @@ function movTarjetaHTML(it){
   const flags=it.flags.map(f=>f.revisado?`<span class="movFlag ok">Revisado · ${esc(f.revisado.q)}</span>`:`<span class="movFlag${f.nivel==="grave"?" grave":""}">Revisar · ${esc(f.motivo)}</span>`).join("");
   const cuerpo=`<div class="movT"><span class="movQ">${quien}</span><span class="movMeta">${hora}</span></div><div class="movDet"><span class="movTag ${it.kind}">${esc(it.etiqueta)}</span>${it.sup?esc(it.resumen):esc(it.kind==="sincargar"?it.resumen:it.resumen)}</div>${flags}`;
   return clic?`<button type="button" class="movC ${niv}" data-mov-det="${esc(it.id)}">${cuerpo}</button>`:`<div class="movC ${niv}">${cuerpo}</div>`;
+}
+function movChocoPanelHTML(){
+  const M=movEstado(), d=M.datos;
+  if(M.tipo!=="choco"||!d) return "";
+  if(!d.choco) return `<div class="movPanel"><h3>Quién carga la chocolatería</h3><div class="movMeta">Falta actualizar el servidor (Code.gs).</div></div>`;
+  const cargas=d.choco.cargas||[], sin=d.choco.sinCargar||[];
+  const filas=cargas.length?cargas.map(c=>`<div class="movDesp"><b>${esc(c.empleado||"—")}</b> · ${esc(c.local)} · ${c.n} ${c.n===1?"carga":"cargas"} · última ${esc(movFechaLarga(c.ultimoTs))}</div>`).join(""):`<div class="movMeta">Nadie cargó chocolatería en este período.</div>`;
+  const pie=sin.length?`<div class="movDesp"><b>Locales sin cargar en este período:</b> ${sin.map(esc).join(", ")}</div>`:`<div class="movDesp"><b>Todos cargaron.</b></div>`;
+  const hoy=M.preset==="hoy"?`<div class="movMeta">Es «Hoy»: puede ser temprano para que ya hayan cargado.</div>`:"";
+  return `<div class="movPanel"><h3>Quién carga la chocolatería</h3>${filas}${pie}${hoy}</div>`;
 }
 function movListaHTML(){
   const M=movEstado(), fil=movFiltrados();
@@ -5588,7 +5599,7 @@ function movView(){
   if(M.error==="sin-servidor") cuerpo=`<div class="movVacio">Falta actualizar el servidor (Code.gs).</div>`;
   else if(M.error) cuerpo=`<div class="movVacio">${esc(M.error)} <button type="button" class="movBtn" data-mov-act>Reintentar</button></div>`;
   else if(!d) cuerpo=`<div class="movVacio">Cargando movimientos…</div>`;
-  else cuerpo=`${d.truncado?`<div class="movNota">Hay más de ${items.length} movimientos en el período: se muestran los más nuevos. Acortá las fechas para ver el resto.</div>`:""}<div id="movLista">${movListaHTML()}</div>`;
+  else cuerpo=`${d.truncado?`<div class="movNota">Hay más de ${items.length} movimientos en el período: se muestran los más nuevos. Acortá las fechas para ver el resto.</div>`:""}<div id="movChoco">${movChocoPanelHTML()}</div><div id="movLista">${movListaHTML()}</div>`;
   return `<div class="mov"><div class="infBar"><h1>Movimientos</h1><button type="button" class="movBtn" data-mov-act>${M.cargando?"Actualizando…":"Actualizar"}</button></div>
     <p class="movSub">${esc(audTxtFecha(M.desde))}${M.desde!==M.hasta?" a "+esc(audTxtFecha(M.hasta)):""} · todos los locales y la supervisión, con lo raro marcado.</p>
     <div class="movKpis"><div class="movK"><b>${d?nMov:"–"}</b><span>movimientos</span></div><div class="movK rev"><b>${d?nRev:"–"}</b><span>para revisar</span></div><div class="movK"><b>${d?nSin:"–"}</b><span>locales sin cargar</span></div></div>
