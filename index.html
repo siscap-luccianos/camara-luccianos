@@ -1987,6 +1987,10 @@ body.invBlur .invProt>*:not(.invMarca){filter:blur(16px)}
 @media print{.ctl .noPrint{display:none!important}.ctlPrint{display:block}.ctlTabla{display:none}.ctlFranja{background:#fff!important;color:#000!important;border:1px solid #000}.ctlKpi{background:#fff!important;border:1px solid #999;color:#000!important}.ctlTot,.ctlTot small,.ctlTot span,.ctlKpi small{color:#000!important}.ctlEq .t{background:#fff!important;color:#000!important;border:1px solid #000}}
 .localSel{position:relative}
 .lugarSel{position:relative}
+.ajPedirCard{display:flex;align-items:center;gap:14px;width:100%;margin-top:14px;padding:14px 16px;border-radius:18px;border:1.5px solid #C9A961;background:linear-gradient(135deg,#FFFDF8,#F6EAD6);box-shadow:0 0 0 3px rgba(201,169,97,.16),0 8px 20px rgba(110,70,30,.12);font:inherit;color:#2A201A;text-align:left;cursor:pointer}
+.ajPedirCard .ajIco{flex:none;width:42px;height:42px;border-radius:13px;background:#6B4226;color:#F7E7C4;display:grid;place-items:center}
+.ajPedirCard b{flex:1;font-family:Fraunces,serif;font-size:1.15rem;font-weight:600}
+.ajPedirCard .ajFlecha{font-weight:800;color:#6B4226}
 .lugarBtn{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:200px;padding:11px 14px;border-radius:12px;border:1px solid var(--line,#d9cfc2);background:#fff;color:#2A201A;font:inherit;font-weight:600;cursor:pointer}
 .lugarMenu{position:absolute;left:0;top:calc(100% + 6px);z-index:60;min-width:100%;background:#fff;color:#2A201A;border:1px solid #d9cfc2;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;gap:2px}
 .lugarOp{text-align:left;padding:11px 12px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}
@@ -2119,7 +2123,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.278.0";
+const FRONTEND_VERSION = "1.278.1";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -11641,9 +11645,8 @@ function ajusteTarjetaHTML(){
     <p class="trSub">«${esc(a.motivo)}»</p><p class="trItems">Lo pidió ${esc(a.pedidoPor)} · ${esc(trFecha(a.pedidoTs))}</p>${ajEsSup()?ajBotonesSup(a):""}</div>`;
   if(ajHabilitado()) return `<div class="trCard" id="ajTarjeta"><div class="trTop"><b>Ajuste de stock</b><span class="trChip">Habilitado hasta ${esc(trFecha(a.hasta))}</span></div>
     <p class="trSub">«${esc(a.motivo)}»</p><p class="trItems">Lo habilitó ${esc(a.resueltoPor)}</p><button type="button" class="btn" id="ajCargar" style="width:100%">Corregir el stock</button></div>`;
-  return `<div class="trCard" id="ajTarjeta"><div class="trTop"><b>¿El stock no coincide?</b></div>
-    ${a&&a.estado==="rechazado"?`<div class="trAviso rojo">Tu pedido «${esc(a.motivo)}» no se aprobó: ${esc(a.respuesta)}</div>`:""}
-    <button type="button" class="btn sec" id="ajPedir" style="width:100%;margin-top:8px">Solicitar ajuste</button></div>`;
+  return `${a&&a.estado==="rechazado"?`<div class="trAviso rojo">Tu pedido «${esc(a.motivo)}» no se aprobó: ${esc(a.respuesta)}</div>`:""}
+    <button type="button" class="ajPedirCard" id="ajPedir"><span class="ajIco" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></span><b>Solicitar ajuste</b><span class="ajFlecha" aria-hidden="true">›</span></button>`;
 }
 
 /* ----- Pantalla para corregir ----- */
