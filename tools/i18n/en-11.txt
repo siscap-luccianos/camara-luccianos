@@ -1,0 +1,17 @@
+¿El stock no coincide? ⇒ Stock doesn't match?
+Solicitar ajuste ⇒ Request adjustment
+Ajuste de stock ⇒ Stock adjustment
+ajuste de stock ⇒ stock adjustment
+Ajustes de stock ⇒ Stock adjustments
+Esperando permiso ⇒ Waiting for approval
+Corregir el stock ⇒ Correct the stock
+¿Cuánto hay de verdad? ⇒ How much is there really?
+Solo los sabores que estén mal ⇒ Only the flavors that are wrong
+Todavía no cambiaste nada ⇒ You haven't changed anything yet
+Revisá antes de guardar ⇒ Check before saving
+Guardar ajuste ⇒ Save adjustment
+Supervisión lo aprueba y tenés 24 horas para corregir. ⇒ Supervision approves it and you have 24 hours to correct.
+¿Qué no coincide? ⇒ What doesn't match?
+Enviar pedido ⇒ Send request
+Pedido enviado ✓ ⇒ Request sent ✓
+Stock ajustado ✓ ⇒ Stock adjusted ✓

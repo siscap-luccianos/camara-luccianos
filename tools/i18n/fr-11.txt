@@ -1,0 +1,17 @@
+¿El stock no coincide? ⇒ Le stock ne correspond pas ?
+Solicitar ajuste ⇒ Demander un ajustement
+Ajuste de stock ⇒ Ajustement de stock
+ajuste de stock ⇒ ajustement de stock
+Ajustes de stock ⇒ Ajustements de stock
+Esperando permiso ⇒ En attente d'autorisation
+Corregir el stock ⇒ Corriger le stock
+¿Cuánto hay de verdad? ⇒ Combien y en a-t-il vraiment ?
+Solo los sabores que estén mal ⇒ Seulement les parfums incorrects
+Todavía no cambiaste nada ⇒ Vous n'avez encore rien modifié
+Revisá antes de guardar ⇒ Vérifiez avant d'enregistrer
+Guardar ajuste ⇒ Enregistrer l'ajustement
+Supervisión lo aprueba y tenés 24 horas para corregir. ⇒ La supervision approuve et vous avez 24 heures pour corriger.
+¿Qué no coincide? ⇒ Qu'est-ce qui ne correspond pas ?
+Enviar pedido ⇒ Envoyer la demande
+Pedido enviado ✓ ⇒ Demande envoyée ✓
+Stock ajustado ✓ ⇒ Stock ajusté ✓
