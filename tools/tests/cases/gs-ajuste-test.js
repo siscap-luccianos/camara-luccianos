@@ -53,4 +53,14 @@ ok(audit.map(a=>a[0]).join().includes("ajuste_pedido,ajuste_habilitado,ajuste_st
 H.Registros.push({id:"90",local:"Las condes",tipo:"ingreso",ts:1,items:'{"5":2}',kilos:'{"5":10}'});
 ok(sb._kgPromRetiro("Las condes",{"5":1},ahora)["5"]===4.2,"el retiro guarda el peso promedio de la lista");
 ok(Object.keys(sb._kgPromRetiro("Obelisco",{"5":1},ahora)).length===0,"los demás locales no cambian");
+// (1.151.0) Opción por local: Marruecos con ajuste_stock=SI
+H.Locales.push({nombre:"Marruecos",pais:"Marruecos",activo:"SI",ajuste_stock:"SI",kilos_conteo:"SI"},{nombre:"Con kilos",activo:"SI",ajuste_stock:"SI",kilos_reales:"SI"});
+sb._stockActualLocal=()=>({"5":6000});
+const mar={id:"9",nombre:"Resp Mar",rol:"encargado",local:"Marruecos"}, kil={id:"10",nombre:"Resp K",rol:"encargado",local:"Con kilos"};
+ok(!sb.pedirAjuste("k","Con kilos","no coincide",kil).ok,"con kilos reales la opción no corre");
+r=sb.pedirAjuste("m","Marruecos","Icepops de más",mar); ok(r.ok,"un local con la opción prendida pide el ajuste");
+ok(sb.decidirAjuste(r.ajuste.id,"habilitar","","1234",sup).ok&&sb.guardarAjuste("mg",r.ajuste.id,"Marruecos",{"5":350},mar).ok&&H.Registros[H.Registros.length-1].items==='{"5":-5650}',"y corrige de miles a lo que hay de verdad");
+ok(sb._kgPromRetiro("Marruecos",{"5":1},ahora)["5"]===4.2,"sin conteo ni remitos, el promedio es el de la lista");
+H.Registros.push({id:"91",local:"Marruecos",tipo:"ingreso",ts:2,items:'{"5":2}',kilos:'{"5":10}'});
+ok(sb._kgPromRetiro("Marruecos",{"5":1},ahora)["5"]===5,"con ingresos con kilos usa ese promedio (no es solo lista como Chile)");
 console.log("FALLAS "+f); process.exit(f?1:0);

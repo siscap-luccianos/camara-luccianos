@@ -12,8 +12,8 @@ const T=[H.slice(),
  ["Obelisco","Propios","SI","","","CABA","","SI","SI","","NO"],
  ["Bllis","Franquicias","NO","","","GBA","Argentina"]];
 T.slice(1).forEach(r=>{while(r.length<H.length)r.push("")});
-const sheet={getDataRange:()=>({getValues:()=>T.map(r=>r.slice())}),getLastRow:()=>T.length,
- getRange:(r,c)=>({setNumberFormat(){},setValue(v){while(T.length<r)T.push(H.map(()=>""));T[r-1][c-1]=v}})};
+const sheet={getDataRange:()=>({getValues:()=>T.map(r=>r.slice())}),getLastRow:()=>T.length,getMaxColumns:()=>H.length,insertColumnAfter(){},
+ getRange:(r,c)=>({setNumberFormat(){},setValue(v){if(r===1&&c>H.length)H.push(v);while(T.length<r)T.push(H.map(()=>""));T[r-1][c-1]=v}})};
 sb._sheet=h=>sheet;
 sb._leerCrudo=h=>{ if(h!=="Locales") return []; return T.slice(1).map(r=>{const o={};H.forEach((k,i)=>o[k]=r[i]);return o}) };
 const aud=[]; sb._auditar=(a,i,n,d)=>aud.push({a,d}); sb._invalidarHojaCache=()=>{};
@@ -76,4 +76,14 @@ r=run(`guardarLocalAdmin("Torreon",{produce_vasquetas:false,produce_baldes:false
 ok(!r.ok&&/al menos un rubro/.test(r.error)&&T[2][H.indexOf("produccion_rubros")]==="vasquetas,baldes,icepops,glutenfree","no deja un local sin ningún rubro que produce");
 r=run(`localesAdminMasivo(["Torreon","Obelisco"],undefined,undefined,admin,{produce_baldes:false})`);
 ok(r.ok&&r.cambiados===2&&T[2][H.indexOf("produccion_rubros")]==="vasquetas,icepops,glutenfree"&&T[3][H.indexOf("produccion_rubros")]==="vasquetas,icepops,glutenfree,chocolateria","apagar un rubro en varios locales respeta lo que tenía cada uno");
+// (1.151.0) «Ajuste de stock» por local: la columna se crea sola la primera vez
+ok(H.indexOf("ajuste_stock")<0&&run(`localesAdmin(admin)`).locales.every(l=>l.opciones.ajuste_stock===false),"sin la columna, «Ajuste de stock» figura apagado");
+r=run(`guardarLocalAdmin("Obelisco",{ajuste_stock:true},undefined,undefined,undefined,admin)`);
+ok(r.ok&&r.local.opciones.ajuste_stock===true&&H[H.length-1]==="ajuste_stock"&&T[3][H.length-1]==="SI","al prenderla crea la columna y guarda SI en ese local");
+run(`guardarLocalAdmin("Obelisco",{kilos_reales:false},undefined,undefined,undefined,admin)`);
+ok(run(`_localUsaAjustes("Obelisco")`)&&!run(`_localUsaAjustes("Torreon")`),"solo ese local usa ajustes a pedido");
+r=run(`localesAdminMasivo(["Obelisco","Torreon"],undefined,undefined,admin,{ajuste_stock:true})`);
+ok(r.ok&&r.cambiados===1&&H.filter(h=>h==="ajuste_stock").length===1&&!run(`_localUsaAjustes("Torreon")`),"en varios locales no duplica la columna; con kilos reales no corre");
+r=run(`guardarLocalAdmin("Obelisco",{ajuste_stock:false},undefined,undefined,undefined,admin)`);
+ok(r.ok&&!run(`_localUsaAjustes("Obelisco")`),"al apagarla vuelve al conteo inicial");
 console.log(f?"FALLAS "+f:"FALLAS 0"); process.exit(f?1:0);

@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.150.0";
+const BACKEND_VERSION = "1.151.0";
 
 function doPost(e) {
   let resultado;
@@ -1102,7 +1102,7 @@ function datos(local, empleado) {
     try { _cachePonerGrande(cache, key, JSON.stringify(base), DATOS_CACHE_SEGUNDOS); } catch (err) { /* no crítico */ }
   }
 
-  return { ok: true, ajuste: _ajusteDatos(local), traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), verStockDe: _verStockDe(local), registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
+  return { ok: true, ajustesPedido: _localUsaAjustes(local), ajuste: _ajusteDatos(local), traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), verStockDe: _verStockDe(local), registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
 }
 
 /** Quién ve la solapa Gestión (stock valorizado): admin, supervisor y responsable de local. */
@@ -3856,10 +3856,13 @@ function _kgPromRetiro(local, items, tsHasta) {
   const ids = Object.keys(items || {}).filter((id) => (Number(items[id]) || 0) > 0);
   if (!ids.length) return {};
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sinConteo = _localUsaAjustes(local); // Chile: sin conteo inicial, el promedio es el de la lista
-  if (!sinConteo && !ss.getSheetByName("Inventarios")) return {};
-  const base = sinConteo ? { camara: "{}", ts: 0 } : _leerCrudo("Inventarios").filter((r) => String(r.local || "").trim() === String(local).trim() && String(r.tipo) !== "parcial" && (Number(r.ts) || 0) <= tsHasta)
-    .sort((a, b) => Number(a.ts) - Number(b.ts)).pop();
+  const filaLoc = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
+  const sinConteo = _filaUsaAjustes(filaLoc); // sin conteo inicial: si hay uno viejo sirve de base; si no, se arranca de cero (remitos y lista de sabores)
+  const soloLista = !!filaLoc && _paisDeLocal(filaLoc) === "Chile"; // Chile: siempre el promedio de la lista
+  const hayInv = !!ss.getSheetByName("Inventarios");
+  if (!sinConteo && !hayInv) return {};
+  const base = (soloLista || !hayInv ? null : _leerCrudo("Inventarios").filter((r) => String(r.local || "").trim() === String(local).trim() && String(r.tipo) !== "parcial" && (Number(r.ts) || 0) <= tsHasta)
+    .sort((a, b) => Number(a.ts) - Number(b.ts)).pop()) || (sinConteo ? { camara: "{}", ts: 0 } : null);
   if (!base) return {};
   const catalogo = {};
   _leerCrudo("Sabores").forEach((sb) => { catalogo[String(sb.id)] = sb; });
@@ -4654,7 +4657,7 @@ function _kilosSoloConteo(fila) {
 }
 
 /** (1.118.0) Panel de locales (solo admin): opciones que se prenden y apagan por local, en vez de editar la hoja a mano. */
-const LOCAL_OPCIONES = ["activo", "venta_dia", "control_equipos", "stock_valorizado", "ver_diferencias", "kilos_reales", "kilos_conteo", "escaner_salida", "escaner_conteo", "sin_escaner", "produccion", "ingreso_solo_produccion"]
+const LOCAL_OPCIONES = ["activo", "venta_dia", "control_equipos", "stock_valorizado", "ver_diferencias", "kilos_reales", "kilos_conteo", "escaner_salida", "escaner_conteo", "sin_escaner", "produccion", "ingreso_solo_produccion", "ajuste_stock"]
   .concat(RUBROS_PEDIDO.map((r) => "lleva_" + r))
   .concat(["vasquetas", "baldes", "icepops", "glutenfree", "chocolateria"].map((r) => "produce_" + r));
 /** (1.120.0) Rubros que fabrica un local: la columna Locales.produccion_rubros es una lista («vasquetas,icepops»; vacía = todos). En el panel se ven como un interruptor por rubro (produce_<rubro>). */
@@ -4703,6 +4706,11 @@ function _escribirEnLocal(nombre, valores) {
   let idx = -1;
   for (let i = 1; i < filas.length; i++) if (String(filas[i][colNombre]).trim() === String(nombre).trim()) { idx = i; break; }
   if (idx < 0) return { ok: false, error: "No se encontró el local " + nombre + "." };
+  if (valores.ajuste_stock !== undefined && headers.indexOf("ajuste_stock") < 0) { // (1.151.0) esta columna se crea sola la primera vez que se prende la opción
+    if (sheet.getMaxColumns() <= headers.length) sheet.insertColumnAfter(sheet.getMaxColumns());
+    sheet.getRange(1, headers.length + 1).setValue("ajuste_stock");
+    headers.push("ajuste_stock");
+  }
   const faltan = Object.keys(valores).filter((k) => headers.indexOf(k) < 0);
   if (faltan.length) return { ok: false, error: "Falta la columna «" + faltan.join("», «") + "» en la hoja Locales." };
   Object.keys(valores).forEach((k) => _escribirCeldaSinAdivinar(sheet.getRange(idx + 1, headers.indexOf(k) + 1), valores[k]));
@@ -5644,9 +5652,14 @@ function _ajustePublico(a) {
 
 function _ajusteAbierto(a) { return a.estado === "pendiente" || (a.estado === "habilitado" && Number(a.hasta) > Date.now()); }
 
+/** (1.151.0) Sin conteo inicial y con ajuste a pedido: siempre en Chile y en los locales con Locales.ajuste_stock=SI (salvo con kilos reales, donde el stock se corrige con un conteo). */
+function _filaUsaAjustes(f) {
+  if (!f) return false;
+  return _paisDeLocal(f) === "Chile" || (_esVerdadero(f.ajuste_stock) === true && _esVerdadero(f.kilos_reales) !== true);
+}
 function _localUsaAjustes(local) {
   const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
-  return !!f && _paisDeLocal(f) === "Chile";
+  return _filaUsaAjustes(f);
 }
 
 /** Lo que el local necesita ver: el pedido abierto o, durante 48 h, la respuesta si se lo rechazaron. */
