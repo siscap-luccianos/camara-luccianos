@@ -2053,6 +2053,10 @@ body.invBlur .invProt>*:not(.invMarca){filter:blur(16px)}
 @media print{.ctl .noPrint{display:none!important}.ctlPrint{display:block}.ctlTabla{display:none}.ctlFranja{background:#fff!important;color:#000!important;border:1px solid #000}.ctlKpi{background:#fff!important;border:1px solid #999;color:#000!important}.ctlTot,.ctlTot small,.ctlTot span,.ctlKpi small{color:#000!important}.ctlEq .t{background:#fff!important;color:#000!important;border:1px solid #000}}
 .localSel{position:relative}
 .lugarSel{position:relative}
+.ajPedirCard{display:flex;align-items:center;gap:14px;width:100%;margin-top:14px;padding:14px 16px;border-radius:18px;border:1.5px solid #C9A961;background:linear-gradient(135deg,#FFFDF8,#F6EAD6);box-shadow:0 0 0 3px rgba(201,169,97,.16),0 8px 20px rgba(110,70,30,.12);font:inherit;color:#2A201A;text-align:left;cursor:pointer}
+.ajPedirCard .ajIco{flex:none;width:42px;height:42px;border-radius:13px;background:#6B4226;color:#F7E7C4;display:grid;place-items:center}
+.ajPedirCard b{flex:1;font-family:Fraunces,serif;font-size:1.15rem;font-weight:600}
+.ajPedirCard .ajFlecha{font-weight:800;color:#6B4226}
 .lugarBtn{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:200px;padding:11px 14px;border-radius:12px;border:1px solid var(--line,#d9cfc2);background:#fff;color:#2A201A;font:inherit;font-weight:600;cursor:pointer}
 .lugarMenu{position:absolute;left:0;top:calc(100% + 6px);z-index:60;min-width:100%;background:#fff;color:#2A201A;border:1px solid #d9cfc2;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;gap:2px}
 .lugarOp{text-align:left;padding:11px 12px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}
@@ -2186,7 +2190,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.278.0";
+const FRONTEND_VERSION = "1.280.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -2517,7 +2521,8 @@ function esBalde(id){ const s=S.saboresPorId[String(id)]; return !!(s && s.tipo=
  *  por vasqueta, sin pesar ni escáner; los kilos se cargan solo en los conteos y, como dato, en el Ingreso con remito). */
 function kgOn(){ return !!(S.kilosReales || S.kilosSoloConteo) }
 /** Campo de kilos en Ingreso/Devolución: con kilos reales siempre; con «Kilos solo en conteos» solo en el Ingreso (dato opcional del remito), no en la Devolución. */
-function kgCampoOk(){ return S.kilosReales || (S.kilosSoloConteo && cartKeyActual()!=="devolucion") }
+/** Chile no carga kilos en el Ingreso: el promedio sale de la lista de sabores (Gabi, 21/12/2026). */
+function kgCampoOk(){ return S.kilosReales || (S.kilosSoloConteo && S.paisLocal!=="Chile" && cartKeyActual()!=="devolucion") }
 /** (1.252.0) «Kilos solo en conteos»: los kilos del último conteo de cada vasqueta (conteo completo o parcial, que en este modo guardan los kilos contados). {sabor: {k, u}} */
 function _kilosContadosRaw(){
   const out={}; if(!S.kilosSoloConteo) return out;
@@ -3247,7 +3252,7 @@ function aplicarLogin(r){
   if(r.datos && r.datos.ok){
     // Vino en la misma respuesta del login — nos ahorramos una ida y vuelta más a Apps Script.
     S.sabores = r.datos.sabores; S.saboresPorId = {}; S.sabores.forEach(s=>S.saboresPorId[s.id]=s); insAplicar(r.datos.insumos);
-    S.saboresExcluidos = r.datos.excluidos || []; S.saboresFuera = r.datos.fueraDePais || []; S.paisLocal = r.datos.pais || "";
+    S.saboresExcluidos = r.datos.excluidos || []; S.saboresFuera = r.datos.fueraDePais || []; S.paisLocal = r.datos.pais || ""; S.ajustesPedido = r.datos.ajustesPedido;
     S.controlEquipos = !!r.datos.controlEquipos; S.escanerPeso = !!r.datos.escanerPeso; S.escanerSalida = !!(r.datos.escanerSalida||r.datos.escanerPeso); S.escanerConteo = !!(r.datos.escanerConteo||r.datos.escanerPeso); S.sinEscaner = !!r.datos.sinEscaner; S.kilosReales = !!r.datos.kilosReales; S.kilosSoloConteo = !!r.datos.kilosSoloConteo; S.stockValorizado = !!r.datos.stockValorizado; S.ventaDia = !!r.datos.ventaDia; S.produccionLocal = !!r.datos.produccion; S.produccionRubros = r.datos.produccionRubros || []; S.produccionSabores = (r.datos.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.datos.ingresoSoloProduccion;
     S.regs = r.datos.registros; S.stock = r.datos.stock; S.chocoLocal = r.datos.chocoLocal || null;
     // Lo guardamos ya mismo (no solo cuando corra el próximo cargarDatos()) —
@@ -4411,7 +4416,7 @@ function controlEstado(){ if(!S.control) S.control={datos:undefined, error:null,
 async function cargarControl(){
   const C=controlEstado(); C.error=null; if(C.datos===undefined) C.datos=null;
   const r=await api("controlStock",{});
-  if(r && r.ok){ C.datos=r.locales||[]; if(!C.grupos) ctlGruposCargar(); }
+  if(r && r.ok){ C.datos=r.locales||[]; C.ajustes=r.ajustes||[]; if(!C.grupos) ctlGruposCargar(); }
   else { C.datos=undefined; C.error=(r&&/desconocida/i.test(r.error||""))?"Falta actualizar el servidor (Code.gs) para ver el control de stock.":(r&&r.error)||"No se pudo conectar. Probá de nuevo."; }
   if(!S.local && S.tab==="control") renderApp();
 }
@@ -4601,6 +4606,7 @@ function controlView(){
   const barra=marcados.length?`<div class="cgBarra noPrint"><button type="button" class="ctlCerrar" data-ctl-nada aria-label="Cancelar la selección" title="Cancelar la selección">✕</button><b>${marcados.length} seleccionado${marcados.length>1?"s":""}${ocultos>0?`<span class="cgMini">${ocultos} fuera del filtro: no se incluyen</span>`:""}</b><button type="button" class="cgLink" data-ctl-masivo>Solicitar conteo</button><button type="button" class="cgLink" data-cg-mover>Mover a…</button>${grupo&&grupo.propio?`<button type="button" class="cgLink rojo" data-cg-quitar>Quitar</button>`:""}<button type="button" class="cgLink" data-ctl-cancelmas>Anular solicitudes</button></div>`:"";
   return `<div class="rlv ctl cgApp">
     <div class="noPrint"><h1 class="cgH1">Control de stock</h1><p class="cgNota">Solicitá un conteo a un local, o armá grupos de locales y solicitalo a todo el grupo.</p></div>
+    ${ajustesOperacionesHTML(C.ajustes)}
     <div class="cgLay">
      <aside class="cgSide noPrint">
       <div class="cgTiles">${tile("todos","Todos","t-todos")}${tile("sin","Sin solicitud","t-sin")}${tile("pend","Con solicitud","t-con")}${tile("viejo","Sin conteo 30+ días","t-viejo")}${tile("propios","Propios","t-prop")}${tile("fran","Franquicias","t-fran")}</div>
@@ -5057,7 +5063,7 @@ function renderNav(){
 
 /* ---------- Panel de locales (solo admin) ---------- */
 const LA_OPCIONES=[
- ["Operación",[["activo","Local activo","Si se apaga, el local deja de poder entrar."],["control_equipos","Control de dispositivos","Los dispositivos nuevos se vinculan con un código de 6 números."],["stock_valorizado","Gestión con valores (responsable)","El responsable de local ve la solapa Gestión."],["ver_diferencias","Ver diferencias de conteo","El responsable ve el resultado de los conteos que pide supervisión."]]],
+ ["Operación",[["activo","Local activo","Si se apaga, el local deja de poder entrar."],["control_equipos","Control de dispositivos","Los dispositivos nuevos se vinculan con un código de 6 números."],["stock_valorizado","Gestión con valores (responsable)","El responsable de local ve la solapa Gestión."],["ver_diferencias","Ver diferencias de conteo","El responsable ve el resultado de los conteos que pide supervisión."],["ajuste_stock","Ajuste de stock (sin conteo inicial)","Corrige el stock con un pedido que habilita supervisión."]]],
  ["Rubros que lleva",[["lleva_vasquetas","Vasquetas"],["lleva_baldes","Baldes"],["lleva_icepops","Icepops"],["lleva_glutenfree","Gluten Free"],["lleva_chocolateria","Chocolatería"],["lleva_pasteleria","Pastelería"],["lleva_bolleria","Bollería"],["lleva_insumos","Insumos secos","Servilletas, cucuruchos, bolsas: se cuentan por caja."],["venta_dia","Venta del día","Chocolatería se saca con «Salida de chocolatería» al cierre."]]],
  ["Escáner y kilos",[["kilos_reales","Kilos reales","Las vasquetas se cuentan en kilos en vez de unidades."],["kilos_conteo","Kilos solo en conteos","El día a día va por vasqueta; los kilos se cargan solo en los conteos."],["escaner","Escáner","Leer el rótulo de la vasqueta con el lector o la cámara."]]],
  ["Producción",[["produccion","Produce helado","Aparece la pantalla de Producción."],["ingreso_solo_produccion","Ingreso = Producción","Solo fabrica: no recibe remito."],["produce_vasquetas","Produce vasquetas","Se habilitan al prender «Produce helado»."],["produce_baldes","Produce baldes"],["produce_icepops","Produce icepops"],["produce_glutenfree","Produce gluten free"],["produce_chocolateria","Produce chocolatería"]]]
@@ -5069,6 +5075,7 @@ const LA_DET={
  control_equipos:"<b>Qué hace:</b> un dispositivo nuevo no ve la nómina hasta vincularse con un código de 6 números que genera el responsable (vale 15 minutos y se usa una sola vez). <b>Cupo:</b> 3 dispositivos por local, salvo que se indique otro número.",
  stock_valorizado:"<b>Qué hace:</b> el responsable de local ve la solapa Gestión con el stock valorizado a precio de lista (solo locales de Argentina). <b>Aclaración:</b> admin y supervisor siempre la ven, tenga o no esta opción.",
  ver_diferencias:"<b>Qué hace:</b> en los conteos que pide supervisión (parcial y de cierre), el responsable ve el resultado contra lo esperado. <b>Apagada:</b> solo supervisión ve las diferencias.",
+ ajuste_stock:"<b>Qué hace:</b> el local no ve el Conteo inicial. Si el stock no coincide, el responsable toca «Solicitar ajuste» y escribe el motivo. Vos lo habilitás con tu PIN en Operaciones › Stock y tiene 24 horas para corregir solo los sabores que estén mal. <b>Queda en Historial:</b> quién lo pidió, quién lo aprobó y cuánto cambió. <b>Si le pedís un conteo:</b> lo ve igual. <b>No va con «Kilos reales»:</b> ahí el stock se corrige con un conteo.",
  kilos_conteo:"<b>Qué hace:</b> el día a día queda por vasqueta, como antes de los kilos: Salida y Desperdicio suman de a una, sin pesar ni escáner. El Ingreso guarda también los kilos del remito (los trae la foto), como dato. Los kilos se cargan solo en los conteos: inicial, parcial y cierre. <b>Control:</b> la diferencia oficial es en vasquetas; los kilos se estiman con el peso promedio de cada sabor (kilos del inicial + kilos de los remitos ÷ sus vasquetas). <b>Corregir el stock:</b> el responsable lo pide y supervisión lo habilita con «Habilitar reconteo». <b>Si también está «Kilos reales»:</b> manda «Kilos reales».",
  kilos_reales:"<b>Qué hace:</b> las vasquetas se manejan en kilos reales. El Ingreso y la Devolución piden los kilos, el Conteo pide unidades y kilos, y cada vasqueta que sale se pesa. Stock muestra «Kilos de helado en cámara». <b>No prende el escáner:</b> los kilos se pueden cargar con el teclado de la pantalla. <b>Recomendación:</b> hacer primero un Conteo con kilos, para que las vasquetas actuales no queden «sin kilos cargados».",
  escaner:"<b>Qué hace:</b> prende el escáner en todos los puntos donde se puede leer un rótulo: Salida, Desperdicio, Conteo físico y la transferencia recibida. Cada lectura suma la vasqueta con su peso y guarda el lote (LC) y el operario. <b>Si el rótulo no se lee:</b> se toca el sabor y se pesa a mano. <b>No incluye</b> el Ingreso con remito, que se carga leyendo el remito con foto. <b>Apagado:</b> el local pesa con el teclado de la pantalla, como Unicenter.",
@@ -5091,6 +5098,8 @@ function laReqs(k){
   if(k==="cupo") return [["control_equipos","Primero prendé el control de dispositivos."]];
   return [];
 }
+/** «Ajuste de stock»: en Chile viene siempre prendido y con «Kilos reales» no corre. Devuelve el aviso, o "" si se puede tocar. */
+const laAjusteBloqueo=(pais,kilosReales)=>pais==="Chile"?"En Chile ya está siempre prendido.":kilosReales?"No va con «Kilos reales»: primero apagalo.":"";
 const laDetalle=k=>LA_DET[k]||(k.indexOf("lleva_")===0?LA_RUBRO_DET:k.indexOf("produce_")===0?LA_PROD_DET:"");
 function laEstado(){ return S.locAdm||(S.locAdm={datos:null,cargando:false,error:"",f:"act",q:"",pais:"",of:"",g:""}) }
 async function cargarLocalesAdm(){
@@ -5113,6 +5122,7 @@ function laTagsHTML(l){
   if(!laOn(l,"activo")) t.push('<span class="laTag x">De baja</span>');
   if(laOn(l,"kilos_reales")) t.push('<span class="laTag k">Kilos reales</span>');
   else if(laOn(l,"kilos_conteo")) t.push('<span class="laTag k">Kilos solo en conteos</span>');
+  if(l.pais==="Chile"||(laOn(l,"ajuste_stock")&&!laOn(l,"kilos_reales"))) t.push('<span class="laTag">Ajuste de stock</span>');
   if(laOn(l,"escaner")) t.push('<span class="laTag k">Escáner</span>');
   else if(l.opciones&&l.opciones.escanerParcial) t.push('<span class="laTag x">Escáner solo en '+l.opciones.escanerParcial+'</span>');
   if(laOn(l,"produccion")){ const pr=Object.keys(LA_PROD_TXT).filter(r=>laOn(l,"produce_"+r)), definido=Object.keys(LA_PROD_TXT).some(r=>l.opciones&&("produce_"+r) in l.opciones); t.push('<span class="laTag v">'+(definido&&pr.length&&pr.length<5?"Produce "+pr.map(r=>LA_PROD_TXT[r]).join(", "):"Produce")+'</span>') }
@@ -5170,7 +5180,7 @@ function localesAdmView(){
   </div>`;
 }
 function laInterruptor(l,k,tit,desc,extra){
-  const dt=laDetalle(k), pideAlgo=laReqs(k).length||k==="stock_valorizado";
+  const dt=laDetalle(k), pideAlgo=laReqs(k).length||k==="stock_valorizado"||k==="ajuste_stock";
   return `<div class="laOpt"><div class="d"><b>${tit}</b>${desc?`<span class="sub">${desc}</span>`:""}${pideAlgo?`<span class="laHint" data-hint="${k}" hidden></span>`:""}${dt?`<button class="laMas" type="button" data-la-mas="${k}" aria-expanded="false" aria-controls="ladt-${k}">Qué hace</button><div class="laDt" id="ladt-${k}" hidden>${dt}</div>`:""}${extra||""}</div><input class="laSw" type="checkbox" role="switch" data-la-k="${k}"${l.opciones[k]?" checked":""} aria-label="${tit}"></div>`;
 }
 /** Hoja de un local (o de uno nuevo). Estado propio, sin tocar la pantalla de atrás hasta guardar. */
@@ -5204,7 +5214,7 @@ function laAbrir(nombre){
   const aplicaDeps=()=>{
     for(let pasada=0;pasada<3;pasada++) ov.querySelectorAll("[data-la-k]").forEach(sw=>{
       const k=sw.dataset.laK, falta=laReqs(k).find(([r])=>!prendido(r));
-      let msg=falta?falta[1]:""; if(!msg&&k==="stock_valorizado"&&paisFinal()!=="Argentina") msg="Solo locales de Argentina.";
+      let msg=falta?falta[1]:""; if(!msg&&k==="stock_valorizado"&&paisFinal()!=="Argentina") msg="Solo locales de Argentina."; if(k==="ajuste_stock") msg=laAjusteBloqueo(paisFinal(),prendido("kilos_reales"));
       sw.disabled=!!msg; const fila=sw.closest(".laOpt"); if(fila) fila.classList.toggle("laOff",!!msg);
       const h=ov.querySelector("[data-hint='"+k+"']"); if(h){ h.textContent=msg?"↳ "+msg:""; h.hidden=!msg } });
     const fc=laReqs("cupo").find(([r])=>!prendido(r)), cp=q("#laCupo");
@@ -5272,7 +5282,7 @@ function laMasivo(){
   const datosSel=()=>ls.map(n=>L.datos.find(x=>x.nombre===n)).filter(Boolean);
   const efectivo=(l,k)=>sel[k]!==undefined?sel[k]:laOn(l,k);
   /** Aviso de lo que falta prender antes de poder elegir k (en TODOS los locales marcados, contando lo que se esté eligiendo en este mismo cambio). */
-  const falta=k=>{ const d=datosSel(); for(const [r,m] of laReqs(k)) if(!d.every(l=>efectivo(l,r))) return m.replace(/\.$/," en todos los locales marcados."); if(k==="stock_valorizado"&&!d.every(l=>l.pais==="Argentina")) return "Solo locales de Argentina."; return "" };
+  const falta=k=>{ const d=datosSel(); for(const [r,m] of laReqs(k)) if(!d.every(l=>efectivo(l,r))) return m.replace(/\.$/," en todos los locales marcados."); if(k==="stock_valorizado"&&!d.every(l=>l.pais==="Argentina")) return "Solo locales de Argentina."; if(k==="ajuste_stock") return d.some(l=>l.pais==="Chile")?"Sacá los locales de Chile: ahí ya está siempre prendido.":d.some(l=>efectivo(l,"kilos_reales"))?"No va con «Kilos reales»: hay locales marcados que lo tienen.":""; return "" };
   const filaM=(k,tit)=>{ const m=falta(k), dt=laDetalle(k);
     return `<div class="laOpt${m?" laOff":""}"><div class="d"><b>${tit}</b>${m?`<span class="laHint">↳ ${m}</span>`:""}${dt?`<button class="laMas" type="button" data-la-mas="${k}" aria-expanded="${!!dets[k]}">Qué hace</button><div class="laDt"${dets[k]?"":" hidden"}>${dt}</div>`:""}</div><div class="laTri" role="group" aria-label="${tit}"><button type="button" data-la-m="${k}" data-v="" aria-pressed="${sel[k]===undefined}"${m?" disabled":""}>No cambiar</button><button type="button" class="si" data-la-m="${k}" data-v="1" aria-pressed="${sel[k]===true}"${m?" disabled":""}>Sí</button><button type="button" class="no" data-la-m="${k}" data-v="0" aria-pressed="${sel[k]===false}"${m?" disabled":""}>No</button></div></div>` };
   const pintar=()=>{
@@ -7077,6 +7087,7 @@ document.addEventListener("focusin",e=>{ const i=e.target; if(i&&i.matches&&i.ma
 
 function stockView(st){
   if(S.verVecino) return vecinoStockView();
+  if(S.ajAbierto && ajHabilitado()) return ajusteView(st);
   if(S.insView&&insumosOn()) return insumosView();
   if(S.inv) return inventarioView();
   if(insRubroActivo()&&!S.conteo&&!S.hubInicial&&!S.verPedido&&!S.verVencimientos) return insumosStockHTML();
@@ -7132,7 +7143,8 @@ function stockViewGeneral(st){
   ${puedeGestionar?riesgoAvisoHTML():""}
   ${bannerBorradorConteoHTML_si(puedeGestionar)}
   ${stockAccionesHTML(puedePedido,puedeGestionar,al,pedidoTotal,{consumoSemanal,sem3})}
-  <p style="margin:20px 0 0;color:var(--muted);font-size:.85rem">${last?`Último conteo: ${last}${S.stock.empleado?" · "+esc(S.stock.empleado):""}`:"Sin conteo todavía"}</p>
+  ${ajusteTarjetaHTML()}
+  ${sinConteoInicial()?"":`<p style="margin:20px 0 0;color:var(--muted);font-size:.85rem">${last?`Último conteo: ${last}${S.stock.empleado?" · "+esc(S.stock.empleado):""}`:"Sin conteo todavía"}</p>`}
   ${chipFiltros({insumos:true})}
   <div class="rows stkCols" style="margin-top:14px">${filas.filter(f=>listaVisible.includes(f.s)).map(row).join("")}</div>`;
 }
@@ -7140,6 +7152,11 @@ function bannerBorradorConteoHTML_si(ok){ return ok?bannerBorradorConteoHTML():"
 /** Tarjetas de arriba de Stock, tal cual el mock aprobado por Gabi (13/11/2026): «Pedido sugerido» aparte, en verde suave, y «Stock físico · en orden»
  *  con tres pasos numerados (1 Conteo físico → 2 Stock de local → 3 Conteo inicial, este último oscuro y dorado). Desde acá no se hace ningún movimiento.
  *  Paso 2 abre el conteo del local (ex «Conteo inicial»); paso 3 abre los conteos iniciales guardados. */
+/** Chile carga todo desde Ingreso y no hace conteo inicial (Gabi, 21/12/2026): sin tarjeta, sin «Último conteo» y sin los temas de conteo en la ayuda.
+ *  Si supervisión solicita un conteo, o hay uno en curso, vuelve a mostrarse para que lo puedan hacer. */
+/** Local sin conteo inicial y con «Solicitar ajuste»: Chile siempre, y los que tengan la opción «Ajuste de stock» en Operaciones › Locales. Lo decide el servidor; uno viejo no lo manda y vale solo el país. */
+function ajusteActivo(){ return S.ajustesPedido===undefined ? S.paisLocal==="Chile" : !!S.ajustesPedido }
+function sinConteoInicial(){ return ajusteActivo() && !S.pedidoConteo && !S.conteo }
 function stockAccionesHTML(puedePedido,puedeGestionar,al,pedidoTotal,x){
   x=x||{consumoSemanal:0,sem3:[0,0,0]};
   const ic=d=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -7160,7 +7177,7 @@ function stockAccionesHTML(puedePedido,puedeGestionar,al,pedidoTotal,x){
   const fch=ts=>new Date(ts).toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit"});
   const esCierreSol=!!(S.pedidoConteo&&S.pedidoConteo.tipo==="final");
   const chip=esCierreSol?"Solicitado":hecho?`Hecho ${fch(S.cobertura.ts)} · 🔒`:"Pendiente";
-  const fisico=(puedeGestionar&&!esDeposito())?`<button type="button" class="stkCI" id="conteoInicialBtn" aria-label="${esCierreSol?"Conteo de cierre: cámara más local":"Conteo inicial: cámara más local"}">
+  const fisico=(puedeGestionar&&!esDeposito()&&!sinConteoInicial())?`<button type="button" class="stkCI" id="conteoInicialBtn" aria-label="${esCierreSol?"Conteo de cierre: cámara más local":"Conteo inicial: cámara más local"}">
       <span class="ciTop"><span class="ciIco">${ic('<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9L12 3z"/>')}</span><span class="ciChip">${chip}</span></span>
       <span class="ciTx"><b>${esCierreSol?"Conteo de cierre":"Conteo inicial"}</b><span>Cámara + Local</span><small>${esc(mesActualTxt())}</small></span>
       <span class="ciKg">${ini?kgTxt(ini.tot):"—"} <small>kg</small></span></button>`:"";
@@ -8045,11 +8062,11 @@ function filaMovimiento(r){
   const parcialH=r.tipo==="cambio" && r.subtipo==="conteo_parcial";
   const itParcial=()=>Object.entries(r.items||{}).filter(([,q])=>+q).map(([id,q])=>`${esc(nombre(id))} <b>${+q>0?"+":"−"}${esGel(id)?fmtG(Math.abs(+q)):Math.abs(+q)}</b>`).join(" · ")||"Sin diferencias";
   const claseTipo=parcialH?"conteo":r.tipo==="cambio"?"cambio":r.subtipo==="devolucion"?"devolucion":r.subtipo==="desperdicio"?"desperdicio":r.subtipo==="produccion"?"produccion":CLASES_CHOCO.includes(r.subtipo)?"venta":r.tipo;
-  const labelTipo=parcialH?(/^Reconteo por reapertura/.test(r.motivo||"")?"reconteo":"conteo parcial"):r.tipo==="cambio"?"cambio de sabor":r.subtipo==="devolucion"?"devolución":r.subtipo==="desperdicio"?"desperdicio":r.subtipo==="produccion"?"producción":CLASES_CHOCO.includes(r.subtipo)?etiquetaSubtipoChoco(r):r.tipo;
+  const labelTipo=esAjusteReg(r)?"ajuste de stock":parcialH?(/^Reconteo por reapertura/.test(r.motivo||"")?"reconteo":"conteo parcial"):r.tipo==="cambio"?"cambio de sabor":r.subtipo==="devolucion"?"devolución":r.subtipo==="desperdicio"?"desperdicio":r.subtipo==="produccion"?"producción":CLASES_CHOCO.includes(r.subtipo)?etiquetaSubtipoChoco(r):r.tipo;
   return `<div class="h${r.anulado?" anulado":""}"><div class="top"><span class="pill ${claseTipo}">${labelTipo}</span>
     <span class="who">${esc(r.empleado||"Sin nombre")}${r.cargado_por?` <small class="cgPor">cargada por ${esc(r.cargado_por)}</small>`:""}</span><span>${total||""} ${r.subtipo==="insumos"?(total===1?"caja":"cajas"):"u."}${r.remito?(r.subtipo==="insumos"?" · ":" · Remito ")+esc(r.remito):""}${(r.subtipo==="desperdicio"||(r.tipo==="cambio"&&!parcialH)||CLASES_CHOCO.includes(r.subtipo))&&r.motivo&&!r.anulado?" · "+esc(r.motivo):""}</span>
     <time>${textoJornada(r.ts)}</time></div>
-    ${r.tipo==="conteo"?`<div class="items">Conteo físico de ${Object.keys(r.items||{}).length} sabores</div><div class="meta" style="color:var(--muted);font-size:.72rem;margin-top:2px">Un Conteo fija el stock directo — anularlo NO lo revierte. Para corregir números mal cargados, hacé un Conteo físico nuevo.</div>`:`<div class="items">${parcialH?itParcial():r.tipo==="cambio"?itCambio():it}</div>${parcialH?`<div class="meta" style="color:var(--muted);font-size:.72rem;margin-top:2px">${esc((r.motivo||"Conteo parcial").replace(/^Conteo parcial: ?/,"Conteo parcial de ").replace(/de (\w+)/,(m,g)=>"de "+(GRUPO_PRODUCTO_LABEL[g]||g)))}: dejó cada sabor en lo contado. Las diferencias son contra el stock de ese momento.</div>`:""}`}
+    ${r.tipo==="conteo"?`<div class="items">Conteo físico de ${Object.keys(r.items||{}).length} sabores</div><div class="meta" style="color:var(--muted);font-size:.72rem;margin-top:2px">Un Conteo fija el stock directo — anularlo NO lo revierte. Para corregir números mal cargados, hacé un Conteo físico nuevo.</div>`:`<div class="items">${parcialH?itParcial():r.tipo==="cambio"?itCambio():it}</div>${esAjusteReg(r)?`<div class="meta" style="color:var(--muted);font-size:.72rem;margin-top:2px">${esc(r.motivo)}</div>`:parcialH?`<div class="meta" style="color:var(--muted);font-size:.72rem;margin-top:2px">${esc((r.motivo||"Conteo parcial").replace(/^Conteo parcial: ?/,"Conteo parcial de ").replace(/de (\w+)/,(m,g)=>"de "+(GRUPO_PRODUCTO_LABEL[g]||g)))}: dejó cada sabor en lo contado. Las diferencias son contra el stock de ese momento.</div>`:""}`}
     ${esPendienteSync(r)?`<div class="pendienteTag">Pendiente de enviar — sin conexión. Se va a mandar solo apenas vuelva la señal.</div>`:r.anulado?`<div class="anulTag">Anulado por ${esc(r.anulado_por)}${r.motivo?": "+esc(r.motivo):""}</div>`:puedeAnular(r)?`<button type="button" class="anularBtn" data-anular="${r.id}">Anular</button>`:""}
     ${!esPendienteSync(r)&&S.empleado.rol==="admin"?`<button type="button" class="anularBtn" style="color:var(--alert);border-color:var(--alert)" data-eliminar-reg="${r.id}" data-tipo-reg="${r.tipo}">Eliminar</button>`:""}
     </div>`;
@@ -8066,6 +8083,7 @@ function destinoDeTransf(r){ return String(r.motivo||"").replace(/^Transferencia
 /** Clase de color y texto de la etiqueta de un movimiento (salida, ingreso, transferencia, conteo, venta, desperdicio…). */
 function etiquetaMov(r){
   const parcial=r.tipo==="cambio" && r.subtipo==="conteo_parcial";
+  if(esAjusteReg(r)) return {clase:"cambio", label:"ajuste de stock"};
   if(parcial) return {clase:"conteo", label:"conteo parcial"};
   if(r.tipo==="conteo") return {clase:"conteo", label:"conteo"};
   if(r.tipo==="cambio") return {clase:"cambio", label:"cambio de sabor"};
@@ -8090,6 +8108,7 @@ function entradasMov(r){
 /** Kilos de un sabor en un movimiento: suma de las pesadas individuales o, si no las hay, los kilos del remito/conteo. */
 function kgSabor(r,id){ const P=pesosEntradas(r,id); return P.lista.length?P.kg:((r.kilos&&+r.kilos[id])||0) }
 function resumenMov(r){
+  if(esAjusteReg(r)) return ajusteDifs(r).map(x=>`${nombre(x.id)} ${ajSigno(x.id,x.d)}`).join(", ");
   const parcial=r.tipo==="cambio" && r.subtipo==="conteo_parcial";
   if(r.tipo==="conteo"||parcial){ const c=contadosDe(r); return Object.entries(c.items).sort((x,y)=>claveNombre(nombre(x[0])).localeCompare(claveNombre(nombre(y[0])))).map(([id,q])=>{ const k=kgSabor(c.pesos&&Object.keys(c.pesos).length?{pesos:c.pesos,kilos:c.kilos}:{kilos:c.kilos},id); return `${nombre(id)} ${xq(id,q)}${k>0?" · "+fmtKg(k)+" kg":""}` }).join(", ")||"Sin sabores con stock" }
   if(esMermaReg(r)){ const m=mermaInfo(r); return `${nombre(m.id)} −${fmtKg(m.kg)} kg · del ${m.lugar}${r.motivo&&!r.anulado?" · "+r.motivo:""}` }
@@ -8100,6 +8119,7 @@ function resumenMov(r){
 }
 /** Total de un movimiento: lo que no es Geladot como siempre, y el Geladot sumado aparte en gramos. */
 function totalMov(r){
+  if(esAjusteReg(r)){ const n=ajusteDifs(r).length; return n+(n===1?" sabor":" sabores") }
   const base=totalMovBase(r), gel=esGelTotalMov(r);
   return gel>0?(base?base+" + ":"")+fmtG(gel):base;
 }
@@ -8189,7 +8209,9 @@ function cuerpoPorSabor(r){
 function detalleMovHTML(r){
   const parcial=r.tipo==="cambio" && r.subtipo==="conteo_parcial";
   let cuerpo="";
-  if(r.tipo==="conteo" || parcial){
+  if(esAjusteReg(r)){
+    cuerpo=ajusteDifs(r).map(x=>`<div class="hLin"><span class="n">${esc(nombre(x.id))}</span><span class="q">${ajSigno(x.id,x.d)}</span><span class="d">${x.antes===null?"":`${ajCant(x.id,x.antes)} → ${ajCant(x.id,x.antes+x.d)}`}</span><span class="v"></span></div>`).join("")+`<div class="hNota">${esc(r.motivo)}</div>`;
+  } else if(r.tipo==="conteo" || parcial){
     const c=contadosDe(r), rr={...r,items:c.items,kilos:c.kilos,pesos:c.pesos,tipo:"conteo",subtipo:"conteo_vista"};
     const rub=parcial?esc((r.motivo||"").replace(/^Conteo parcial: ?/,"").replace(/^(\w+)$/,(m,g)=>GRUPO_PRODUCTO_LABEL[g]||g)):"";
     cuerpo=(Object.keys(c.items).length?cuerpoPorSabor(rr):`<div class="hNota">Sin sabores con stock.</div>`)
@@ -8448,12 +8470,13 @@ function histView(){
  *  (sin desperdicio) con algún sabor de ese grupo; si una salida mezcla
  *  los dos, aparece entera en ambos filtros. Chocolatería suma ingresos. */
 /** Tipo de movimiento para el filtro de la lista de Historial (pedido de Gabi 08/11/2026, para encontrar un conteo, un ingreso, etc. sin depender del día). */
-const TIPOS_HIST=[["salida","Salidas"],["evento","Evento / Food truck"],["venta","Venta del día"],["giftcard","Gift card"],["sincargo","Sin cargo"],["baja","Bajas"],["transferencia","Transferencia enviada"],["ingreso","Ingresos"],["transf_in","Transferencia recibida"],["conteo","Conteos"],["devolucion","Devoluciones"],["desperdicio","Desperdicio"],["merma","Merma"],["produccion","Producción"],["cambio","Cambios de sabor"]];
+const TIPOS_HIST=[["salida","Salidas"],["evento","Evento / Food truck"],["venta","Venta del día"],["giftcard","Gift card"],["sincargo","Sin cargo"],["baja","Bajas"],["transferencia","Transferencia enviada"],["ingreso","Ingresos"],["transf_in","Transferencia recibida"],["conteo","Conteos"],["devolucion","Devoluciones"],["desperdicio","Desperdicio"],["merma","Merma"],["produccion","Producción"],["cambio","Cambios de sabor"],["ajuste","Ajustes de stock"]];
 /** Merma en kilos (Desperdicio › Merma): una salida sin sabores, solo con kilos, de la cámara o del local. */
 function esMermaReg(r){ return r.tipo==="salida" && (r.subtipo==="merma_camara"||r.subtipo==="merma_local") }
 function mermaInfo(r){ const e=Object.entries(r.kilos||{})[0]||[]; return {id:e[0], kg:+e[1]||0, lugar:r.subtipo==="merma_local"?"local":"cámara"} }
 function tipoMovHist(r){
   if(esMermaReg(r)) return "merma";
+  if(esAjusteReg(r)) return "ajuste";
   if(r.tipo==="conteo" || (r.tipo==="cambio" && r.subtipo==="conteo_parcial")) return "conteo";
   if(r.tipo==="cambio") return "cambio";
   // La salida de chocolatería (venta del día, gift card, sin cargo, baja, transferencia) es una salida, pero se filtra aparte para que quede bien ubicada.
@@ -9301,6 +9324,8 @@ function barMedirAlto(){
 ============================================================ */
 function _datosCacheKey(local){ return "datosCache_"+local }
 function guardarDatosCache(local, d){
+  if(d.pais===undefined) d.pais=S.paisLocal||""; // sin el país, al recargar Chile se dibujaba un instante como Argentina
+  if(d.ajustesPedido===undefined) d.ajustesPedido=S.ajustesPedido; // si no, al recargar aparecía un instante el Conteo inicial
   if(d.chocoLocal===undefined) d.chocoLocal=S.chocoLocal||null; // chocolatería: el local suma al stock
   if(d.insumos===undefined) d.insumos=S.insumos||null; // insumos secos (Chile)
   const txt=JSON.stringify(d);
@@ -9321,7 +9346,7 @@ function precargarDatosCache(local){
     if(!cache) return false;
     const d = JSON.parse(cache);
     S.sabores = d.sabores; S.saboresPorId={}; S.sabores.forEach(s=>S.saboresPorId[s.id]=s); insAplicar(d.insumos);
-    S.saboresExcluidos = d.excluidos || []; S.saboresFuera = d.fueraDePais || []; S.paisLocal = d.pais || "";
+    S.saboresExcluidos = d.excluidos || []; S.saboresFuera = d.fueraDePais || []; S.paisLocal = d.pais || ""; S.ajustesPedido = d.ajustesPedido;
     S.escanerPeso = !!d.escanerPeso; S.escanerSalida = !!(d.escanerSalida||d.escanerPeso); S.escanerConteo = !!(d.escanerConteo||d.escanerPeso); S.sinEscaner = !!d.sinEscaner; S.kilosReales = !!d.kilosReales; S.kilosSoloConteo = !!d.kilosSoloConteo; S.ventaDia = !!d.ventaDia; S.produccionLocal = !!d.produccion; S.produccionRubros = d.produccionRubros || []; S.produccionSabores = (d.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!d.ingresoSoloProduccion;
     S.stockValorizado = !!d.stockValorizado; S.controlEquipos = !!d.controlEquipos; // para que la solapa Gestión salga desde el primer dibujo
     S.regs = d.registros; S.stock = d.stock; S.chocoLocal = d.chocoLocal || null;
@@ -9343,10 +9368,10 @@ async function cargarDatos(){
   S.errorCarga = null;
   S.sabores = r.sabores;
   S.saboresPorId = {}; S.sabores.forEach(s=>S.saboresPorId[s.id]=s); insAplicar(r.insumos);
-  S.saboresExcluidos = r.excluidos || []; S.saboresFuera = r.fueraDePais || []; S.paisLocal = r.pais || "";
+  S.saboresExcluidos = r.excluidos || []; S.saboresFuera = r.fueraDePais || []; S.paisLocal = r.pais || ""; S.ajustesPedido = r.ajustesPedido;
   S.controlEquipos = !!r.controlEquipos; S.escanerPeso = !!r.escanerPeso; S.escanerSalida = !!(r.escanerSalida||r.escanerPeso); S.escanerConteo = !!(r.escanerConteo||r.escanerPeso); S.sinEscaner = !!r.sinEscaner; S.kilosReales = !!r.kilosReales; S.kilosSoloConteo = !!r.kilosSoloConteo; S.stockValorizado = !!r.stockValorizado; S.ventaDia = !!r.ventaDia; S.produccionLocal = !!r.produccion; S.produccionRubros = r.produccionRubros || []; S.produccionSabores = (r.produccionSabores||[]).map(String); S.ingresoSoloProduccion = !!r.ingresoSoloProduccion;
   S.regs = r.registros;
-  S.deposito = !!r.deposito; S.traslados = r.traslados || []; S.trasladoCon = r.trasladoCon || []; S.eventoSalida = !!r.eventoSalida; S.verStockDe = r.verStockDe || [];
+  S.deposito = !!r.deposito; S.traslados = r.traslados || []; S.trasladoCon = r.trasladoCon || []; S.eventoSalida = !!r.eventoSalida; S.verStockDe = r.verStockDe || []; S.ajuste = r.ajuste || null;
   S.stock = r.stock; S.chocoLocal = r.chocoLocal || null;
   if(S.stockValorizado && S.preciosLocal!==local && !S.errorPrecios) cargarPrecios(); // se piden de fondo, antes de que se abra Gestión
   guardarDatosCache(local, {sabores:r.sabores, excluidos:r.excluidos||[], produccion:!!r.produccion, escanerPeso:!!r.escanerPeso, escanerSalida:!!(r.escanerSalida||r.escanerPeso), escanerConteo:!!(r.escanerConteo||r.escanerPeso), sinEscaner:!!r.sinEscaner, kilosReales:!!r.kilosReales, kilosSoloConteo:!!r.kilosSoloConteo, ventaDia:!!r.ventaDia, produccionRubros:r.produccionRubros||[], produccionSabores:r.produccionSabores||[], ingresoSoloProduccion:!!r.ingresoSoloProduccion, registros:r.registros, stock:r.stock});
@@ -9364,7 +9389,7 @@ function iniciarPolling(){
   S.pollTimer = setInterval(()=>{ cargarDatos(); colaFlush(); }, POLL_MS);
 }
 function setLocal(local){
-  S.local = local; S.chocoLocal = null; S.hubInicial=false; S.deposito=false; S.traslados=[]; S.trasladoCon=[]; S.eventoSalida=false; S.verStockDe=[]; S.verVecino=null; S.vecinoData=null; resetTraslados(); resetIngresoMenu(); resetSalidaMenu(); S.stockValorizado=false; S.precios=null; S.preciosLocal=""; S.errorPrecios=null; S.invGestion=null; S.invGestionLocal=""; S.gvDef=null; S.filtroValor="todos"; S.catValor="todas"; S.catValorAbierta=false; S.controlEquipos=false; S.equipos=undefined; S.subEquipo="empleados"; S.sabores=[]; S.saboresPorId={}; S.saboresExcluidos=[]; S.saboresFuera=[]; S.paisLocal=""; S.produccionLocal=false; S.escanerPeso=false; S.ventaDia=false; S.produccionRubros=[]; S.produccionSabores=[]; S.ingresoSoloProduccion=false; S.regs=[]; limpiarPesos(); S.stock=undefined; S.errorCarga=null;
+  S.local = local; S.chocoLocal = null; S.ajustesPedido=undefined; S.ajuste=null; S.ajAbierto=false; S.hubInicial=false; S.deposito=false; S.traslados=[]; S.trasladoCon=[]; S.eventoSalida=false; S.verStockDe=[]; S.verVecino=null; S.vecinoData=null; resetTraslados(); resetIngresoMenu(); resetSalidaMenu(); S.stockValorizado=false; S.precios=null; S.preciosLocal=""; S.errorPrecios=null; S.invGestion=null; S.invGestionLocal=""; S.gvDef=null; S.filtroValor="todos"; S.catValor="todas"; S.catValorAbierta=false; S.controlEquipos=false; S.equipos=undefined; S.subEquipo="empleados"; S.sabores=[]; S.saboresPorId={}; S.saboresExcluidos=[]; S.saboresFuera=[]; S.paisLocal=""; S.produccionLocal=false; S.escanerPeso=false; S.ventaDia=false; S.produccionRubros=[]; S.produccionSabores=[]; S.ingresoSoloProduccion=false; S.regs=[]; limpiarPesos(); S.stock=undefined; S.errorCarga=null;
   try{ ls.set("ultimoLocal", local); }catch(e){}
   S.cart={salida:{},ingreso:{},devolucion:{},desperdicio:{},produccion:{},venta:{}}; S.kilosProduccion={}; S.vencimientos={}; S.vencOmit={}; S.lotePick={}; limpiarLotesExtra("ing:"); S.modoDevolucion=false; S.modoDesperdicio=false; S.modoVenta=false; S.fechaVenta=""; resetTipoChoco(); S.modoProduccion=false; S.motivoDesperdicio=""; S.inv=null; S.conteo=null; resetConteoEsc(); S.conteoAlcance="todo"; S.conteoRevisar=false; S.conteoTocado={}; S.conteoAck={}; S.conteoInicio=0; S.verPedido=false; S.verResumenPedido=false; S.confirm=false; S.equipo=undefined; S.errorEquipo=null; S.pedidoAdj={}; S.categoriaHist="todas"; S.tipoHist="todos"; S.rangoHist="s0"; S.calHist=null; S.rangoMenu=false;
   // Pintamos al toque con lo último que vimos de este local (si lo vimos antes)
@@ -11688,12 +11713,12 @@ function ayudaTemas(){
     "Elegí el sabor que figura en la caja y el que era en realidad.",
     "Poné cuántas vasquetas eran"+(S.kilosReales?" y sus kilos":"")+", y el motivo.",
     "Revisá «Cómo queda» y tocá <b>Registrar cambio de sabor</b>."])+nota("No suma ni resta el total: solo mueve unidades de un sabor al otro. No cuenta como venta ni cambia el pedido sugerido. Queda en Historial y se puede anular."+(S.kilosReales?"":""))});
-  if(!colab) T.push({id:"inventario", titulo:"Conteo inicial", sub:"Una vez al mes: cámara + local", html:li([
+  if(!colab && !sinConteoInicial()) T.push({id:"inventario", titulo:"Conteo inicial", sub:"Una vez al mes: cámara + local", html:li([
     "Se hace <b>una sola vez por mes</b>. Si el mes arranca con el conteo de cierre del anterior, no hace falta.",
     "En <b>Stock</b> tocá <b>Conteo inicial</b>. Primero el <b>Conteo cámara</b> y después el <b>Conteo local</b> (lo que hay afuera de la cámara).",
     "Contá de cero. Las vasquetas del local van en <b>kilos</b>; el resto, por unidad.",
     "Tocá <b>Ver resultado</b> y después <b>Guardar conteo inicial</b>."])});
-  if(!colab) T.push({id:"parcial", titulo:"Conteo parcial y de cierre", sub:"Cuando supervisión lo pide", html:li([
+  if(!colab && !sinConteoInicial()) T.push({id:"parcial", titulo:"Conteo parcial y de cierre", sub:"Cuando supervisión lo pide", html:li([
     "Supervisión pide el conteo y te aparece un aviso en Stock. Entrá por la tarjeta <b>Conteo inicial</b>.",
     "Contá la <b>cámara</b> y después el <b>local</b>.",
     "Guardá. Ves «enviado ✓»: no se muestran totales ni diferencias.",
@@ -11742,7 +11767,7 @@ function ayudaTemas(){
     "<b>En riesgo:</b> unidades que probablemente no se vendan antes de vencer. Avisa desde 30 días antes del vencimiento y se calcula con lo que se vendió en los últimos 30 días. Conviene rotarlas primero o transferirlas a otro local. Es una estimación y no distingue temporada. Con menos de 14 días de ventas no se calcula.",
     colab?"Si ves un lote en rojo, avisale a tu responsable.":"En un lote <b>rojo</b>, <b>Pasar a desperdicio</b> lo saca del stock.",
     colab?"Los lotes sin fecha los completa tu responsable.":"En un lote <b>sin fecha</b>, <b>Poner fecha</b>; en uno con fecha, <b>Cambiar fecha</b> (fecha y unidades)."])+nota("Las latas no tienen vencimiento.")});
-  if(!colab) T.push({id:"conteo", titulo:"Conteo cámara", sub:"Cómo contar sin errores", html:li([
+  if(!colab && !sinConteoInicial()) T.push({id:"conteo", titulo:"Conteo cámara", sub:"Cómo contar sin errores", html:li([
     "Entrá a Stock › <b>Conteo inicial › Conteo cámara</b>.",
     "Escribí cuántas hay de cada sabor. Con Enter o las flechas pasás al siguiente. Las cajas se suman con <b>+1 caja</b>."+(S.kilosReales?" En las vasquetas cargá el peso de cada una.":""),
     escanerConteoDisponible()?"En <b>Vasquetas</b> podés <b>Contar escaneando</b> (opcional): caja cerrada suma 2; caja abierta, escaneá cada vasqueta.":null,
@@ -11762,6 +11787,10 @@ function ayudaTemas(){
     "Tocá <b>Ver detalle</b> para ver lo que salió en la última semana, día por día.",
     "Escribí cuánto pedir o usá <b>−</b> y <b>+</b> (de a 2 en vasquetas; de a caja si el producto tiene). La app no calcula el pedido por vos: lo decidís mirando el stock y la tendencia.",
     "Tocá <b>Copiar o mandar por WhatsApp</b>: ahí copiás el pedido por rubro, lo mandás por WhatsApp o copiás todo junto."])+nota("El pedido no se guarda en ningún lado: copialo o mandalo antes de salir.")});
+  if(usaAjustes() && ajPuedePedir()) T.push({id:"ajuste", titulo:"Solicitar un ajuste", sub:"Cuando el stock no coincide", html:li([
+    "En Stock tocá <b>Solicitar ajuste</b> y escribí el motivo.",
+    "Supervisión lo aprueba y tenés <b>24 horas</b> para corregir.",
+    "Escribí cuánto hay de verdad, solo en los sabores que estén mal. Lo demás queda como está."])});
   return SUP.concat(T);
 }
 function renderAyuda(){
@@ -12036,6 +12065,156 @@ document.addEventListener("click",async e=>{
     const r=await api("trasladoDiferencia",{trasladoId:t.dataset.trDif,resolucion:res,motivo});
     if(r&&r.ok){ toast("Diferencia resuelta ✓"); await cargarDatos(); S.resumenTs=0; renderApp() } else toast((r&&r.error)||"No se pudo resolver.");
     return }
+});
+
+/* ============================================================
+   AJUSTE DE STOCK A PEDIDO (Chile, Gabi 21/12/2026): el responsable lo pide con un motivo, supervisión lo habilita con su PIN
+   por 24 h y el responsable corrige solo los sabores que estén mal. Se guarda como la diferencia, no pisa el resto.
+============================================================ */
+/** Función y no constante: el primer dibujo tras recargar corre antes de que se ejecute esta parte del archivo. */
+function ajPuedePedir(){ return !!S.empleado && ["admin","supervisor","encargado","turno"].includes(S.empleado.rol) }
+function usaAjustes(){ return ajusteActivo() && !S.kilosReales }
+function ajHabilitado(){ const a=S.ajuste; return !!(a && a.estado==="habilitado" && a.hasta>Date.now()) }
+function ajEsSup(){ return !!S.empleado && ["admin","supervisor"].includes(S.empleado.rol) }
+function esAjusteReg(r){ return r.tipo==="cambio" && r.subtipo==="conteo_parcial" && /^Ajuste de stock/.test(r.motivo||"") }
+function ajCant(id,q){ return esGel(id)?fmtG(q):String(q) }
+function ajSigno(id,d){ return (d>0?"+":"−")+ajCant(id,Math.abs(d)) }
+/** Diferencias de un ajuste ya guardado; «antes» solo se conoce si no hubo un conteo completo después. */
+function ajusteDifs(r){
+  const antes=r.ts>((S.stock&&S.stock.ts)||0)?stockMapHasta(r.ts-1):null;
+  return Object.entries(r.items||{}).filter(([,d])=>+d).map(([id,d])=>({id,d:+d,antes:antes?(+antes[id]||0):null})).sort((a,b)=>claveNombre(nombre(a.id)).localeCompare(claveNombre(nombre(b.id))));
+}
+function ajError(r,def){ return r&&/desconocida/i.test(r.error||"")?"Falta actualizar el servidor (Code.gs).":(r&&r.error)||def }
+function ajBotonesSup(a){ return `<div class="trBtns"><button type="button" class="btn" data-aj-decidir="habilitar" data-aj-id="${esc(a.id)}">Habilitar 24 horas</button><button type="button" class="btn ghost" data-aj-decidir="rechazar" data-aj-id="${esc(a.id)}">Rechazar</button></div>` }
+
+/* ----- Lo cargado: vive en el equipo hasta que se guarda, así no se pierde si se recarga la página ----- */
+function ajCargado(){
+  const a=S.ajuste; if(!a) return {};
+  if(S.ajDe!==a.id){ S.ajDe=a.id; S.ajCant={}; S.ajRevisar=false; try{ S.ajCant=JSON.parse(ls.get("ajusteBorrador:"+a.id,"{}"))||{} }catch(e){} }
+  return S.ajCant;
+}
+function ajPoner(id,v){
+  const c=ajCargado(); if(v===null) delete c[id]; else c[id]=v;
+  ls.set("ajusteBorrador:"+S.ajDe,JSON.stringify(c));
+}
+function ajCambios(st){ const c=ajCargado(); return Object.keys(c).filter(id=>S.saboresPorId[id]&&c[id]!==(+st[id]||0)).map(id=>({id,hoy:+st[id]||0,queda:c[id]})).sort((a,b)=>claveNombre(nombre(a.id)).localeCompare(claveNombre(nombre(b.id)))) }
+
+/* ----- Tarjeta en Stock ----- */
+function ajusteTarjetaHTML(){
+  if(!usaAjustes() || !ajPuedePedir()) return "";
+  const a=S.ajuste;
+  if(a && a.estado==="pendiente") return `<div class="trCard pend" id="ajTarjeta"><div class="trTop"><b>Ajuste de stock</b><span class="trChip">Esperando permiso</span></div>
+    <p class="trSub">«${esc(a.motivo)}»</p><p class="trItems">Lo pidió ${esc(a.pedidoPor)} · ${esc(trFecha(a.pedidoTs))}</p>${ajEsSup()?ajBotonesSup(a):""}</div>`;
+  if(ajHabilitado()) return `<div class="trCard" id="ajTarjeta"><div class="trTop"><b>Ajuste de stock</b><span class="trChip">Habilitado hasta ${esc(trFecha(a.hasta))}</span></div>
+    <p class="trSub">«${esc(a.motivo)}»</p><p class="trItems">Lo habilitó ${esc(a.resueltoPor)}</p><button type="button" class="btn" id="ajCargar" style="width:100%">Corregir el stock</button></div>`;
+  return `${a&&a.estado==="rechazado"?`<div class="trAviso rojo">Tu pedido «${esc(a.motivo)}» no se aprobó: ${esc(a.respuesta)}</div>`:""}
+    <button type="button" class="ajPedirCard" id="ajPedir"><span class="ajIco" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></span><b>Solicitar ajuste</b><span class="ajFlecha" aria-hidden="true">›</span></button>`;
+}
+
+/* ----- Pantalla para corregir ----- */
+function ajResumenTxt(st){ const n=ajCambios(st).length; return n?`${n} ${n===1?"sabor cambia":"sabores cambian"}`:"Todavía no cambiaste nada" }
+function ajusteView(st){
+  const c=ajCargado(), cam=ajCambios(st);
+  if(S.ajRevisar && cam.length) return `<h2 class="ingPreg">Revisá antes de guardar</h2>
+  <div class="rows" style="margin-top:12px">${cam.map(x=>`<div class="row">${plateHTML(x.id)}<div class="nm">${esc(nombre(x.id))}<div class="meta">${ajCant(x.id,x.hoy)} → <b>${ajCant(x.id,x.queda)}</b></div></div><div class="right"><b>${ajSigno(x.id,x.queda-x.hoy)}</b></div></div>`).join("")}</div>
+  <button type="button" class="btn" id="ajGuardar" ${S.ajEnviando?"disabled":""} style="width:100%;margin-top:14px">${S.ajEnviando?"Guardando…":"Guardar ajuste"}</button>
+  <button type="button" class="btn volver" id="ajEditar" ${S.ajEnviando?"disabled":""} style="width:100%;margin-top:8px">Volver a editar</button>`;
+  const row=s=>{ const v=c[s.id], hay=+st[s.id]||0, g=esGel(s.id), cambia=v!==undefined&&v!==hay;
+    return `<div class="row" data-aj-fila="${s.id}"${cambia?' data-cestado="cambia"':""}>${plateHTML(s.id)}<div class="nm">${esc(s.nombre)}<div class="meta">Hoy ${ajCant(s.id,hay)}</div></div>
+      <div class="right"><span class="cStep">${g?"":`<button type="button" class="cM" data-aj-paso="${s.id}:-1" aria-label="Restar">−</button>`}<input type="number" min="0" inputmode="numeric" data-aj-input="${s.id}" value="${v===undefined?"":v}" placeholder="${g?"0 g":"–"}"${g?' style="width:96px"':""} aria-label="Cuánto hay de ${esc(s.nombre)}">${g?"":`<button type="button" class="cP" data-aj-paso="${s.id}:1" aria-label="Sumar">+</button>`}</span></div></div>` };
+  const list=listaFiltrada(st);
+  return `<button class="btn volver" type="button" id="ajVolver" style="margin-bottom:12px">‹ Volver a Stock</button>
+  <h2 class="ingPreg">¿Cuánto hay de verdad?</h2>
+  <p class="sec">Solo los sabores que estén mal</p>
+  ${chipFiltros()}
+  ${list.length?`<div class="rows cntGrid" style="margin-top:12px">${list.map(row).join("")}</div>`:`<div class="empty">Ningún sabor coincide con la búsqueda.</div>`}
+  <div class="trCard" id="ajResumen" style="margin-top:12px"><b>${ajResumenTxt(st)}</b></div>
+  <button type="button" class="btn" id="ajRevisarBtn" ${cam.length?"":"disabled"} style="width:100%;margin-top:10px">Revisar</button>`;
+}
+function ajActualizar(id){
+  const st=stockMap(), c=ajCargado(), f=document.querySelector(`[data-aj-fila="${id}"]`);
+  if(f){ if(c[id]!==undefined&&c[id]!==(+st[id]||0)) f.dataset.cestado="cambia"; else delete f.dataset.cestado }
+  const r=document.getElementById("ajResumen"); if(r) r.innerHTML=`<b>${ajResumenTxt(st)}</b>`;
+  const b=document.getElementById("ajRevisarBtn"); if(b) b.disabled=!ajCambios(st).length;
+}
+
+/* ----- Operaciones › Stock: pedidos de todos los locales ----- */
+function ajustesOperacionesHTML(l){
+  if(!l||!l.length) return "";
+  return `<section class="noPrint" id="ajPedidos"><div class="cgSec"><b>Pedidos de ajuste</b></div>${l.map(a=>`<div class="trCard${a.estado==="pendiente"?" pend":""}"><div class="trTop"><b>${esc(a.local)}</b><span class="trChip">${a.estado==="pendiente"?"Espera tu permiso":"Habilitado hasta "+esc(trFecha(a.hasta))}</span></div>
+    <p class="trSub">«${esc(a.motivo)}»</p><p class="trItems">Lo pidió ${esc(a.pedidoPor)} · ${esc(trFecha(a.pedidoTs))}</p>${a.estado==="pendiente"?ajBotonesSup(a):""}</div>`).join("")}</section>`;
+}
+
+/* ----- Diálogo único: pedir (motivo), habilitar (PIN) o rechazar (motivo) ----- */
+function ajDialogo(o){
+  if(document.getElementById("ajOv")) return;
+  const campo='width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line)';
+  const ov=document.createElement("div"); ov.id="ajOv"; ov.className="mantenerOv";
+  ov.innerHTML=`<div class="mantenerBox" role="dialog" aria-modal="true" aria-labelledby="ajTit"><p class="mantTit" id="ajTit" style="margin:0">${o.titulo}</p><p class="mantSub" style="margin:0">${o.sub}</p>
+    ${o.motivo?`<input id="ajMotivo" type="text" maxlength="200" placeholder="${o.motivo}" autocomplete="off" style="${campo}">`:""}
+    ${o.pin?`<input id="ajPin" type="text" inputmode="numeric" maxlength="4" class="inputMasked" placeholder="Tu PIN de 4 números" name="aj_n1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" style="${campo}">`:""}
+    <div class="warn" id="ajErr" style="display:none"></div>
+    <div class="mantAcc"><button type="button" class="btn ghost" id="ajNo">Cancelar</button><button type="button" class="btn" id="ajSi">${o.boton}</button></div></div>`;
+  document.body.appendChild(ov);
+  const val=s=>{ const e=ov.querySelector(s); return e?e.value.trim():"" }, bSi=ov.querySelector("#ajSi");
+  const err=m=>{ const e=ov.querySelector("#ajErr"); e.textContent=m; e.style.display="block" };
+  ov.addEventListener("input",()=>{ ov.querySelector("#ajErr").style.display="none" });
+  const enviar=async()=>{
+    if(bSi.disabled) return;
+    const motivo=val("#ajMotivo"), pin=val("#ajPin");
+    if(o.motivo&&motivo.length<3){ err("Escribí el motivo."); return }
+    if(o.pin&&!/^\d{4}$/.test(pin)){ err("Escribí tu PIN de 4 números."); return }
+    bSi.disabled=true; bSi.textContent="Guardando…"; ov.querySelector("#ajErr").style.display="none";
+    const r=await o.enviar({motivo,pin});
+    if(r&&r.ok){ ov.remove(); o.listo(r) } else { bSi.disabled=false; bSi.textContent=o.boton; err(ajError(r,"No se pudo enviar. Revisá la señal.")) }
+  };
+  ov.addEventListener("click",e=>{ if(e.target===ov||e.target.id==="ajNo") ov.remove(); else if(e.target.id==="ajSi") enviar() });
+  ov.addEventListener("keydown",e=>{ if(e.key==="Escape") ov.remove(); else if(e.key==="Enter"&&e.target.tagName==="INPUT"){ e.preventDefault(); enviar() } });
+  setTimeout(()=>{ const i=ov.querySelector("input"); if(i) i.focus() },30);
+}
+function ajDecidir(id,decision){
+  const a=(S.ajuste&&String(S.ajuste.id)===String(id)?S.ajuste:null)||((S.control&&S.control.ajustes)||[]).find(x=>String(x.id)===String(id)); if(!a) return;
+  const hab=decision==="habilitar";
+  ajDialogo({titulo:hab?"Habilitar el ajuste":"Rechazar el ajuste", sub:`<b>${esc(a.local)}</b> · «${esc(a.motivo)}»`, motivo:hab?"":"¿Por qué? Lo ve el local", pin:hab, boton:hab?"Habilitar 24 horas":"Rechazar",
+    enviar:x=>api("decidirAjuste",{ajusteId:a.id,decision,motivo:x.motivo,pin:x.pin}),
+    listo:r=>{ toast(hab?"Habilitado por 24 horas ✓":"Pedido rechazado"); if(S.local){ S.ajuste=r.ajuste||null; renderApp(); cargarDatos() } else cargarControl() }});
+}
+document.addEventListener("input",e=>{
+  const id=e.target&&e.target.dataset&&e.target.dataset.ajInput; if(id===undefined||id===null) return;
+  const t=e.target.value.trim(); ajPoner(id, t===""?null:Math.max(0,Math.floor(+t)||0)); ajActualizar(id);
+});
+document.addEventListener("keydown",e=>{
+  if(!e.target||!e.target.dataset||e.target.dataset.ajInput===undefined||!["Enter","ArrowDown","ArrowUp"].includes(e.key)) return;
+  e.preventDefault();
+  const c=[...document.querySelectorAll("input[data-aj-input]")], sig=c[c.indexOf(e.target)+(e.key==="ArrowUp"?-1:1)];
+  if(sig){ sig.focus(); sig.select(); sig.scrollIntoView({block:"center",behavior:"smooth"}) } else if(e.key!=="ArrowUp") e.target.blur();
+});
+document.addEventListener("click",async e=>{
+  const t=e.target.closest&&e.target.closest("#ajPedir,#ajCargar,#ajVolver,#ajRevisarBtn,#ajEditar,#ajGuardar,[data-aj-paso],[data-aj-decidir]"); if(!t) return;
+  if(t.dataset.ajDecidir){ ajDecidir(t.dataset.ajId,t.dataset.ajDecidir); return }
+  if(t.dataset.ajPaso){ const [id,d]=t.dataset.ajPaso.split(":"), v=ajCargado()[id], n=Math.max(0,(v===undefined?+stockMap()[id]||0:v)+(+d)), i=document.querySelector(`input[data-aj-input="${id}"]`); ajPoner(id,n); if(i) i.value=n; ajActualizar(id); return }
+  if(t.id==="ajPedir"){
+    const local=S.local, clienteId=uuid();
+    ajDialogo({titulo:"Solicitar ajuste", sub:"Supervisión lo aprueba y tenés 24 horas para corregir.", motivo:"¿Qué no coincide?", boton:"Enviar pedido",
+      enviar:x=>api("pedirAjuste",{clienteId,local,motivo:x.motivo}), listo:r=>{ if(S.local===local) S.ajuste=r.ajuste; toast("Pedido enviado ✓"); renderApp() }});
+    return }
+  if(t.id==="ajCargar"){ S.ajAbierto=true; S.ajRevisar=false; S.soloAlerta=false; S.q="" }
+  if(t.id==="ajVolver") S.ajAbierto=false;
+  if(t.id==="ajRevisarBtn") S.ajRevisar=true;
+  if(t.id==="ajEditar") S.ajRevisar=false;
+  if(t.id==="ajGuardar"){
+    if(S.ajEnviando) return;
+    const a=S.ajuste, local=S.local, items={}; ajCambios(stockMap()).forEach(x=>{ items[x.id]=x.queda }); if(!Object.keys(items).length) return;
+    if(S.ajClienteDe!==a.id){ S.ajClienteDe=a.id; S.ajClienteId=uuid() } // mismo id si se reintenta: el servidor no lo guarda dos veces
+    S.ajEnviando=true; renderApp();
+    const r=await api("guardarAjuste",{clienteId:S.ajClienteId,ajusteId:a.id,local,items});
+    S.ajEnviando=false;
+    if(!r||!r.ok){ toast(ajError(r,"No se pudo guardar. Hace falta señal.")); renderApp(); cargarDatos(); return }
+    ls.del("ajusteBorrador:"+a.id);
+    toast("Stock ajustado ✓");
+    if(S.local===local){ S.ajAbierto=false; S.ajuste=null; S.ajCant={}; S.ajRevisar=false; await cargarDatos() }
+  }
+  renderApp(); window.scrollTo(0,0);
 });
 
 document.addEventListener("click",e=>{
