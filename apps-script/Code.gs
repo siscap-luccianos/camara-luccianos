@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.155.0";
+const BACKEND_VERSION = "1.156.0";
 
 function doPost(e) {
   let resultado;
@@ -2344,15 +2344,31 @@ function _negativosSiSeQuita(local, tipoReg, items, tsReg) {
   if (signo !== 1) return []; // anular una salida suma stock: nunca lo deja en negativo
   const info = _datosSinCache(local);
   const bts = info.stock ? Number(info.stock.ts) || 0 : 0;
-  if (Number(tsReg) <= bts) return [];
   const stock = _stockActualLocal(local);
   const nombres = {};
   info.sabores.forEach((sb) => { nombres[sb.id] = sb.nombre; });
+  // (1.156.0) Insumos secos: tienen su propio conteo (ConteosInsumos), su propio stock y sus nombres en info.insumos.lista.
+  const ins = info.insumos || null, esIns = {};
+  if (ins) ins.lista.forEach((i) => { esIns[String(i.id)] = true; nombres[String(i.id)] = i.nombre; });
   return Object.keys(items || {}).filter((id) => {
     const quita = Number(items[id]) || 0;
-    return quita > 0 && (Number(stock[id]) || 0) - quita < 0;
+    if (!(quita > 0)) return false;
+    if (esIns[String(id)]) {
+      // Anterior (o igual) al último conteo de ESE insumo: el conteo ya reemplazó el stock, anular no lo toca.
+      const u = ins.ult[String(id)];
+      if (u && Number(tsReg) <= u.ts) return false;
+    } else if (Number(tsReg) <= bts) return false;
+    return (Number(stock[id]) || 0) - quita < -0.0001;
   }).map((id) => nombres[id] || ("Sabor " + id));
 }
+
+/** (1.156.0) ¿Este ingreso de insumos es la CARGA INICIAL (la fila tipo=base de ConteosInsumos con el mismo ts)? Esa no se anula ni se borra:
+ *  se corrige con «Corregir» (corregirCargaInsumos). */
+function _esCargaInicialInsumos(local, tsReg) {
+  const info = _datosSinCache(local);
+  return !!(info.insumos && (info.insumos.cargas || []).some((c) => Number(c.ts) === Number(tsReg)));
+}
+const MSG_CARGA_INICIAL_INSUMOS = "La carga inicial se corrige con “Corregir”.";
 
 /** Cambio de sabor: una caja/vasqueta venía rotulada como un sabor y era otro. Pasa N unidades de `desde` a
  *  `hacia` sin tocar el total. Se guarda UN movimiento tipo "cambio" con items firmados ({desde:-N, hacia:+N})
@@ -4205,6 +4221,7 @@ function anular(registroId, motivo, empleado, pin) {
     if (tipoReg === "ingreso" || tipoReg === "cambio") {
       let itemsReg = {};
       try { itemsReg = JSON.parse(filas[idx][col.items] || "{}"); } catch (e) { itemsReg = {}; }
+      if (tipoReg === "ingreso" && String(filas[idx][col.subtipo]) === "insumos" && _esCargaInicialInsumos(local, ts)) return { ok: false, error: MSG_CARGA_INICIAL_INSUMOS };
       const negativos = _negativosSiSeQuita(local, tipoReg, itemsReg, ts);
       if (negativos.length) return { ok: false, error: "No se puede anular: ya se sacó parte de lo que sumó este movimiento y el stock quedaría en negativo (" + negativos.join(", ") + "). Anulá primero las salidas posteriores o corregí el stock con un conteo físico." };
     }
@@ -4236,6 +4253,7 @@ function eliminarRegistro(registroId, empleado) {
       let itemsObj = {};
       try { itemsObj = JSON.parse(objetivo.items || "{}"); } catch (e) { itemsObj = {}; }
       if (objetivo.tipo === "ingreso" || objetivo.tipo === "cambio") {
+        if (objetivo.tipo === "ingreso" && String(objetivo.subtipo) === "insumos" && _esCargaInicialInsumos(objetivo.local, Number(objetivo.ts))) return { ok: false, error: MSG_CARGA_INICIAL_INSUMOS };
         const negativos = _negativosSiSeQuita(objetivo.local, objetivo.tipo, itemsObj, Number(objetivo.ts));
         if (negativos.length) return { ok: false, error: "No se puede borrar: ya se sacó parte de lo que sumó este movimiento y el stock quedaría en negativo (" + negativos.join(", ") + "). Anulá o corregí primero las salidas posteriores, o hacé un conteo físico." };
       }

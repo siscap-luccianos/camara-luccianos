@@ -196,4 +196,36 @@ ok(sb.T.Registros.length===0,"solo nivel: sin ingreso"); sb.z1={302:{c:3,n:.5}};
 r=run("corregirCargaInicial('PA',"+sb.T.ConteosInsumos[0].id+",z1,ana)"); ok(r.ok&&sb.T.Registros.length===1&&JSON.parse(sb.T.Registros[0].items)[302]===3&&sb.T.Registros[0].ts===sb.T.ConteosInsumos[0].ts,"si la carga no tenía ingreso y suben las cerradas, se crea con el mismo ts");
 d=run("_datosSinCache('PA',ana)"); ok(d.insumos.stock[302]===3.5,"stock = 3,5 sin duplicar");
 
+// ===== 1.156.0: anular / eliminar un INGRESO de insumos =====
+vm.runInContext("_eliminarCrudo=function(n,id){var a=T[n]; var i=a.findIndex(function(x){return String(x.id)===String(id)}); if(i<0) return {ok:false,error:'no'}; a.splice(i,1); return {ok:true}}",sb);
+sb.adm={id:"a1",nombre:"Adm",rol:"admin"};
+// (a) ingreso anterior al último conteo de insumos: no se bloquea (el conteo ya reemplazó el stock)
+montar(); run("ingresoInsumos('e1','PA',{301:5},'',ana)"); sb.T.Registros[0].ts=AHORA-5*DIA;
+sb.T.ConteosInsumos.push({id:900,local:"PA",ts:AHORA-2*DIA,items:JSON.stringify({301:{c:1,n:0}}),cajas:JSON.stringify({301:1}),tipo:""});
+ok(run("_negativosSiSeQuita('PA','ingreso',{301:5},"+(AHORA-5*DIA)+")").length===0,"ingreso anterior al conteo de insumos: no se bloquea");
+r=run("eliminarRegistro("+sb.T.Registros[0].id+",adm)"); ok(r.ok,"eliminar ingreso anterior al conteo: OK "+(r.error||""));
+// (b) ingreso posterior al conteo con stock suficiente
+montar(); sb.T.ConteosInsumos.push({id:900,local:"PA",ts:AHORA-5*DIA,items:JSON.stringify({301:{c:1,n:0}}),cajas:JSON.stringify({301:1}),tipo:""});
+run("ingresoInsumos('e2','PA',{301:3},'',ana)"); sb.T.Registros[0].ts=AHORA-1*DIA;
+ok(run("_negativosSiSeQuita('PA','ingreso',{301:3},"+(AHORA-1*DIA)+")").length===0,"ingreso posterior sin consumo: se puede quitar (stock 4 → 1)");
+r=run("eliminarRegistro("+sb.T.Registros[0].id+",adm)"); ok(r.ok,"eliminar ingreso posterior con stock suficiente: OK");
+// (c) ingreso posterior que dejaría negativo: bloqueado con el NOMBRE del insumo
+montar(); sb.T.ConteosInsumos.push({id:900,local:"PA",ts:AHORA-5*DIA,items:JSON.stringify({301:{c:0,n:0}}),cajas:JSON.stringify({301:0}),tipo:""});
+run("ingresoInsumos('e3','PA',{301:3,302:2},'',ana)"); sb.T.Registros[0].ts=AHORA-1*DIA;
+sb.T.Registros.push({id:777,tipo:"salida",local:"PA",ts:AHORA-DIA/2,items:JSON.stringify({301:2}),anulado_ts:"",subtipo:"traslado"});
+let neg=run("_negativosSiSeQuita('PA','ingreso',{301:3,302:2},"+(AHORA-1*DIA)+")");
+ok(neg.length===1&&neg[0]==="Servilletas","negativo: nombra «Servilletas» y no «Sabor 301»: "+neg.join(","));
+r=run("eliminarRegistro("+sb.T.Registros[0].id+",adm)"); ok(!r.ok&&/Servilletas/.test(r.error)&&!/Sabor 30/.test(r.error),"eliminar bloqueado con el nombre del insumo: "+(r.error||"").slice(0,120));
+// anular el envío (salida) nunca bloquea
+ok(run("_negativosSiSeQuita('PA','salida',{301:2},"+(AHORA-DIA/2)+")").length===0,"anular un envío (salida) nunca deja negativo");
+// (d) carga inicial: ni anular ni eliminar por esta vía
+montar(); run("ingresoInsumos('c1','PA',{301:2},'',ana,{301:.5})");
+r=run("eliminarRegistro("+sb.T.Registros[0].id+",adm)"); ok(!r.ok&&/Corregir/.test(r.error),"carga inicial: eliminar rechazado con mensaje claro: "+(r.error||""));
+ok(run("_esCargaInicialInsumos('PA',"+sb.T.Registros[0].ts+")")===true&&run("_esCargaInicialInsumos('PA',1)")===false,"_esCargaInicialInsumos distingue la carga inicial");
+// (e) helado sin cambios: ingreso de helado posterior al conteo con salida posterior → bloquea con el nombre del sabor
+montar(); sb.T.Stock=[{local:"PA",base:JSON.stringify({1:0}),ts:AHORA-5*DIA,empleado:"x"}];
+sb.T.Registros.push({id:50,tipo:"ingreso",local:"PA",ts:AHORA-3*DIA,items:JSON.stringify({1:4}),anulado_ts:""},{id:51,tipo:"salida",local:"PA",ts:AHORA-2*DIA,items:JSON.stringify({1:3}),anulado_ts:""});
+neg=run("_negativosSiSeQuita('PA','ingreso',{1:4},"+(AHORA-3*DIA)+")"); ok(neg.length===1&&neg[0]==="Chocolate","helado: sigue bloqueando por nombre: "+neg.join(","));
+ok(run("_negativosSiSeQuita('PA','ingreso',{1:4},"+(AHORA-6*DIA)+")").length===0,"helado: anterior al conteo no bloquea");
+
 console.log(f?("\n"+f+" FALLAS"):"\nTODO OK"); process.exit(f?1:0);
