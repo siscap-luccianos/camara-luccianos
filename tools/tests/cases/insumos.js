@@ -100,7 +100,7 @@ const { chromium } = require("playwright");
   await page.click('[data-cat="todas"]');
   await page.click('[data-ins="planilla"]'); await page.waitForTimeout(300);
   const tk = await page.$eval(".insPlanilla", e => e.innerText.replace(/\s+/g, " "));
-  ok(/LUCCIANO'S PLANILLA DE INSUMOS Parque Arauco/.test(tk) && /Fecha: ___\/___\/______ Cuenta:/.test(tk) && /BOLSAS/.test(tk) && /Bolsa PYA chica \(x1000\) Cerr: ____ Ab: ¾ ½ ¼ 0 Ped: ___/.test(tk) && /Bolsa térmica p\/2 Ice Pop \(unid\.\) Unid: ______ Ped: ___/.test(tk) && /Lucciano's - LogiStock Generado el \d\d\/\d\d\/\d{4}/.test(tk), "la planilla trae encabezado, bloques y pie: " + tk.slice(0, 120));
+  ok(/LUCCIANO'S PLANILLA DE INSUMOS Parque Arauco/.test(tk) && !/Fecha: ___|Cuenta: ___/.test(tk) && /BOLSAS/.test(tk) && /Bolsa PYA chica \(x1000\) Cerr: ____ Ab: ¾ ½ ¼ 0 Ped: ___/.test(tk) && /Bolsa térmica p\/2 Ice Pop \(unid\.\) Unid: ______ Ped: ___/.test(tk) && /Lucciano's - LogiStock Generado el \d\d\/\d\d\/\d{4}/.test(tk), "la planilla trae encabezado (sin Fecha ni Cuenta), bloques y pie: " + tk.slice(0, 120));
   ok(/Bolsa PYA chica \(x1000\) Cerr: ____ Ab: ¾ ½ ¼ 0 Ped: ___ Cons\. sem: 412/.test(tk) && /Bolsa PYA grande \(x500\) Cerr: ____ Ab: ¾ ½ ¼ 0 Ped: ___ Cons\. sem: 154/.test(tk), "la planilla trae «Cons. sem: N» por insumo con consumo: " + tk.slice(0, 260));
   ok(/CUCURUCHOS/.test(tk) && /TÉRMICOS Y POTES/.test(tk), "con «Todas», la planilla trae un bloque por categoría");
   await page.emulateMedia({ media: "print" });
