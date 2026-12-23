@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.150.0";
+const BACKEND_VERSION = "1.151.0";
 
 function doPost(e) {
   let resultado;
@@ -5902,7 +5902,7 @@ function _insumosDeLocal(local, filaLocal, saboresFilas, todosReg) {
   if (!filaLocal || _esVerdadero(filaLocal.lleva_insumos) !== true) return null;
   const pais = _paisDeLocal(filaLocal);
   const catalogo = (saboresFilas || []).filter((s) => String(s.familia || "") === "insumos" && _saborEnPais(s, pais));
-  const lista = catalogo.map((s) => ({ id: String(s.id), nombre: _textoPorPais(s.nombre_paises, pais, s.nombre), categoria: _textoPorPais(s.categoria_paises, pais, s.categoria || "Descartables"), caja: Number(s.cantidad_maestra) || 0, orden: Number(s.orden) || 0 }))
+  const lista = catalogo.map((s) => ({ id: String(s.id), nombre: _textoPorPais(s.nombre_paises, pais, s.nombre), categoria: _textoPorPais(s.categoria_paises, pais, s.categoria || "Papelería"), caja: Number(s.cantidad_maestra) || 0, tipoCuenta: (Number(s.cantidad_maestra) || 0) > 0 ? "caja" : "unidad", orden: Number(s.orden) || 0 }))
     .sort((a, b) => a.orden - b.orden);
   const ids = {};
   lista.forEach((i) => { ids[i.id] = true; });
@@ -5952,8 +5952,9 @@ function conteoInsumos(clienteId, local, items, empleado) {
   for (let i = 0; i < ids.length; i++) {
     const id = String(ids[i]), it = items[id] || {};
     if (!porId[id]) return { ok: false, error: "Hay un insumo que no se usa en este local." };
-    const c = Number(it.c), n = planta ? 0 : Number(it.n);
-    if (!isFinite(c) || c < 0 || Math.floor(c) !== c || c > 99999) return { ok: false, error: "Las cajas cerradas tienen que ser un número entero, 0 o más." };
+    const porUnidad = !(Number(porId[id].cantidad_maestra) > 0); // (1.151.0) «Por unidad»: sin caja ni nivel de abierta, se cuenta la cantidad de unidades
+    const c = Number(it.c), n = (planta || porUnidad) ? 0 : Number(it.n);
+    if (!isFinite(c) || c < 0 || Math.floor(c) !== c || c > (porUnidad ? 9999999 : 99999)) return { ok: false, error: porUnidad ? "Las unidades tienen que ser un número entero, 0 o más." : "Las cajas cerradas tienen que ser un número entero, 0 o más." };
     if (!isFinite(n) || NIVELES_INSUMO.indexOf(n) === -1) return { ok: false, error: "El nivel de la caja abierta tiene que ser vacía, ¼, ½, ¾ o llena." };
     limpio[id] = { c: c, n: n };
     cajas[id] = _r2(c + n);
@@ -5984,14 +5985,13 @@ function conteoInsumos(clienteId, local, items, empleado) {
   } finally { lock.releaseLock(); }
 }
 
-/** Ingreso de insumos: se carga por caja, con proveedor o motivo en el campo de remito. Sin lector de remito, vencimiento ni kilos. */
+/** Ingreso de insumos: cajas (insumos «por caja») o unidades (insumos «por unidad»). El remito o motivo es opcional. Sin lector de remito, vencimiento ni kilos. */
 function ingresoInsumos(clienteId, local, items, remito, empleado) {
   if (empleado.rol === "colaborador") return { ok: false, error: "Esta carga la hace un responsable." };
   if (!local) return { ok: false, error: "Falta el local." };
   if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
   const filaLocal = _filaLocalDe(local);
   if (!filaLocal || _esVerdadero(filaLocal.lleva_insumos) !== true) return { ok: false, error: "Este local no lleva insumos secos." };
-  if (!String(remito || "").trim()) return { ok: false, error: "Escribí el proveedor o el motivo del ingreso." };
   const pais = _paisDeLocal(filaLocal);
   const porId = {};
   _leerCrudo("Sabores").forEach((s) => { if (String(s.familia || "") === "insumos" && _saborEnPais(s, pais)) porId[String(s.id)] = s; });
@@ -6001,10 +6001,10 @@ function ingresoInsumos(clienteId, local, items, remito, empleado) {
   for (let i = 0; i < ids.length; i++) {
     const id = String(ids[i]), q = Number(items[id]);
     if (!porId[id]) return { ok: false, error: "Hay un insumo que no se usa en este local." };
-    if (!isFinite(q) || q < 0 || Math.floor(q) !== q || q > 99999) return { ok: false, error: "Las cajas tienen que ser números enteros." };
+    if (!isFinite(q) || q < 0 || Math.floor(q) !== q || q > 9999999) return { ok: false, error: "Las cantidades tienen que ser números enteros." };
     if (q > 0) { limpio[id] = q; total += q; }
   }
-  if (!total) return { ok: false, error: "No hay cajas cargadas." };
+  if (!total) return { ok: false, error: "No hay cantidades cargadas." };
   const lock = LockService.getScriptLock();
   lock.tryLock(10000);
   try {
@@ -6013,8 +6013,8 @@ function ingresoInsumos(clienteId, local, items, remito, empleado) {
       if (existente) return { ok: true, id: existente.id, repetido: true };
     }
     const ts = Date.now();
-    const r = _escribirCrudo("Registros", { clienteId: clienteId || "", tipo: "ingreso", local: local, empleadoId: empleado.id, empleado: empleado.nombre, items: JSON.stringify(limpio), total: total, remito: String(remito).trim(), ts: ts, anulado_por: "", anulado_ts: "", motivo: "Insumos secos", foto_remito: "", subtipo: "insumos", kilos: "", vencimientos: "", pesos: "" });
-    _auditar("ingreso_insumos", empleado.id, empleado.nombre, local + ": ingreso de " + total + " cajas de insumos (" + String(remito).trim() + ")");
+    const r = _escribirCrudo("Registros", { clienteId: clienteId || "", tipo: "ingreso", local: local, empleadoId: empleado.id, empleado: empleado.nombre, items: JSON.stringify(limpio), total: total, remito: String(remito || "").trim(), ts: ts, anulado_por: "", anulado_ts: "", motivo: "Insumos secos", foto_remito: "", subtipo: "insumos", kilos: "", vencimientos: "", pesos: "" });
+    _auditar("ingreso_insumos", empleado.id, empleado.nombre, local + ": ingreso de insumos (" + total + " en total)" + (String(remito || "").trim() ? " · " + String(remito).trim() : ""));
     _invalidarCacheDatos(local);
     return { ok: true, id: r.id, ts: ts };
   } finally { lock.releaseLock(); }

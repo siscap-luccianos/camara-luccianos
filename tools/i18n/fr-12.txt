@@ -1,0 +1,61 @@
+Insumos ⇒ Fournitures
+Buscar insumo… ⇒ Chercher une fourniture…
+Movimientos de insumos ⇒ Mouvements de fournitures
+Conteo de insumos ⇒ Comptage de fournitures
+Conteo de la Planta ⇒ Comptage de l'usine
+Ver comparación ⇒ Voir la comparaison
+Imprimir planilla ⇒ Imprimer la feuille
+Copiar lista ⇒ Copier la liste
+Lista copiada. ⇒ Liste copiée.
+Cerradas ⇒ Fermés
+Abierta ⇒ Ouvert
+cerradas ⇒ fermés
+cerrada ⇒ fermé
+abierta ⇒ ouvert
+consumo / semana ⇒ consommation / semaine
+Por unidad ⇒ À l'unité
+Por caja ⇒ Au carton
+Caja x ⇒ Carton de
+Unidades por caja ⇒ Unités par carton
+¿Cómo se cuenta? ⇒ Comment se compte-t-il ?
+Sin caja: se cuenta por unidad ⇒ Sans carton : se compte à l'unité
+Nuevo insumo ⇒ Nouvelle fourniture
+Guardar insumo ⇒ Enregistrer la fourniture
+Guardar conteo ⇒ Enregistrer le comptage
+Cuando quieras. Por insumo: cajas cerradas y el nivel de la caja abierta (un toque cambia el nivel). Lo que es por unidad lleva solo el número. ⇒ Quand vous voulez. Par fourniture : cartons fermés et niveau du carton ouvert (un appui change le niveau). Ce qui est à l'unité ne prend que le nombre.
+Solo cajas completas, sin abierta ni consumo. ⇒ Cartons complets seulement, sans carton ouvert ni consommation.
+Todo en unidades. «Debería haber» = conteo anterior + ingresos. La diferencia con lo que contaste es lo consumido. ⇒ Tout en unités. « Devrait y avoir » = comptage précédent + entrées. La différence avec ce que vous avez compté est ce qui a été consommé.
+Debería haber ⇒ Devrait y avoir
+Contaste hoy ⇒ Compté aujourd'hui
+Consumido en ⇒ Consommé en
+Es la base de este insumo ⇒ C'est la base de cette fourniture
+Sin consumo todavía ⇒ Pas encore de consommation
+primer conteo ⇒ premier comptage
+da negativo ⇒ donne négatif
+consumió ⇒ a consommé
+Revisá ⇒ À vérifier
+Llegaron ⇒ Sont arrivés
+Había el ⇒ Il y avait le
+Enviadas a otros lugares ⇒ Envoyés à d'autres lieux
+Falta completar ⇒ Il reste à compléter
+Todavía no hay movimientos de insumos. ⇒ Pas encore de mouvements de fournitures.
+Ningún insumo coincide con la búsqueda. ⇒ Aucune fourniture ne correspond à la recherche.
+Todavía no hay insumos cargados para este lugar. ⇒ Pas encore de fournitures pour ce lieu.
+Sin movimientos de insumos en este período. ⇒ Aucun mouvement de fournitures sur cette période.
+Ingreso de insumos registrado. ⇒ Entrée de fournitures enregistrée.
+Conteo de insumos guardado. ⇒ Comptage de fournitures enregistré.
+Recibido de otro lugar ⇒ Reçu d'un autre lieu
+Envío ⇒ Envoi
+Bolsas ⇒ Sacs
+Térmicos y potes ⇒ Isothermes et pots
+Vasos y tapas ⇒ Gobelets et couvercles
+Café y té ⇒ Café et thé
+Salsas ⇒ Sauces
+Papelería ⇒ Papeterie
+Descartables ⇒ Jetables
+Los demás rubros se dan de alta en «Dar de alta un sabor nuevo». ⇒ Les autres rayons se créent dans « Ajouter un nouveau parfum ».
+Escribí cuántas unidades trae cada caja. ⇒ Écrivez combien d'unités contient chaque carton.
+Stock › Insumos › Contar ⇒ Stock › Fournitures › Compter
+Stock › Insumos › Imprimir planilla ⇒ Stock › Fournitures › Imprimer la feuille
+Así sale en la comandera de 80 mm: sin márgenes, blanco y negro, tira continua, un bloque por categoría. Dos líneas por insumo: el nombre arriba y abajo dónde anotar. ⇒ Voici la sortie sur l'imprimante de 80 mm : sans marges, noir et blanc, bande continue, un bloc par catégorie. Deux lignes par fourniture : le nom en haut et en dessous où noter.
+Imprimir ⇒ Imprimer

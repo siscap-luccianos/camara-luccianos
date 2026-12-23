@@ -1,0 +1,61 @@
+Insumos ⇒ Supplies
+Buscar insumo… ⇒ Search supply…
+Movimientos de insumos ⇒ Supply movements
+Conteo de insumos ⇒ Supply count
+Conteo de la Planta ⇒ Plant count
+Ver comparación ⇒ See comparison
+Imprimir planilla ⇒ Print sheet
+Copiar lista ⇒ Copy list
+Lista copiada. ⇒ List copied.
+Cerradas ⇒ Closed
+Abierta ⇒ Open
+cerradas ⇒ closed
+cerrada ⇒ closed
+abierta ⇒ open
+consumo / semana ⇒ usage / week
+Por unidad ⇒ By unit
+Por caja ⇒ By box
+Caja x ⇒ Box of
+Unidades por caja ⇒ Units per box
+¿Cómo se cuenta? ⇒ How is it counted?
+Sin caja: se cuenta por unidad ⇒ No box: counted by unit
+Nuevo insumo ⇒ New supply
+Guardar insumo ⇒ Save supply
+Guardar conteo ⇒ Save count
+Cuando quieras. Por insumo: cajas cerradas y el nivel de la caja abierta (un toque cambia el nivel). Lo que es por unidad lleva solo el número. ⇒ Whenever you like. Per supply: closed boxes and the level of the open box (one tap changes the level). Items counted by unit only take the number.
+Solo cajas completas, sin abierta ni consumo. ⇒ Full boxes only, no open box or usage.
+Todo en unidades. «Debería haber» = conteo anterior + ingresos. La diferencia con lo que contaste es lo consumido. ⇒ Everything in units. "Should have" = previous count + entries. The difference with what you counted is what was used.
+Debería haber ⇒ Should have
+Contaste hoy ⇒ You counted today
+Consumido en ⇒ Used in
+Es la base de este insumo ⇒ This is the starting point for this supply
+Sin consumo todavía ⇒ No usage yet
+primer conteo ⇒ first count
+da negativo ⇒ comes out negative
+consumió ⇒ used
+Revisá ⇒ Check
+Llegaron ⇒ Arrived
+Había el ⇒ There were on
+Enviadas a otros lugares ⇒ Sent to other places
+Falta completar ⇒ Still to complete
+Todavía no hay movimientos de insumos. ⇒ No supply movements yet.
+Ningún insumo coincide con la búsqueda. ⇒ No supply matches the search.
+Todavía no hay insumos cargados para este lugar. ⇒ No supplies loaded for this place yet.
+Sin movimientos de insumos en este período. ⇒ No supply movements in this period.
+Ingreso de insumos registrado. ⇒ Supply entry recorded.
+Conteo de insumos guardado. ⇒ Supply count saved.
+Recibido de otro lugar ⇒ Received from another place
+Envío ⇒ Shipment
+Bolsas ⇒ Bags
+Térmicos y potes ⇒ Insulated and tubs
+Vasos y tapas ⇒ Cups and lids
+Café y té ⇒ Coffee and tea
+Salsas ⇒ Sauces
+Papelería ⇒ Stationery
+Descartables ⇒ Disposables
+Los demás rubros se dan de alta en «Dar de alta un sabor nuevo». ⇒ Other categories are added under "Add a new flavor".
+Escribí cuántas unidades trae cada caja. ⇒ Write how many units each box holds.
+Stock › Insumos › Contar ⇒ Stock › Supplies › Count
+Stock › Insumos › Imprimir planilla ⇒ Stock › Supplies › Print sheet
+Así sale en la comandera de 80 mm: sin márgenes, blanco y negro, tira continua, un bloque por categoría. Dos líneas por insumo: el nombre arriba y abajo dónde anotar. ⇒ This is how it prints on the 80 mm receipt printer: no margins, black and white, continuous strip, one block per category. Two lines per supply: the name on top and below where to write.
+Imprimir ⇒ Print

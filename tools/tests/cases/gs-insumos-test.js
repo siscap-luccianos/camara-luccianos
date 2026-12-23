@@ -1,4 +1,4 @@
-// Code.gs 1.150.0: insumos secos (Chile). Conteo por cajas, comparación contra el conteo anterior, ingreso, planta y rechazos.
+// Code.gs 1.151.0: insumos secos (por caja y por unidad) (Chile). Conteo por cajas, comparación contra el conteo anterior, ingreso, planta y rechazos.
 const vm=require("vm"),fs=require("fs");
 const sb={console,Date,Math,JSON,String,Number,Array,Object,parseFloat,isFinite,CacheService:{getScriptCache:()=>({get:()=>null,put(){},remove(){}})},PropertiesService:{getScriptProperties:()=>({getProperty:()=>null})},SpreadsheetApp:{flush(){}},LockService:{getScriptLock:()=>({tryLock(){},releaseLock(){}})},Utilities:{}};
 vm.createContext(sb); vm.runInContext(fs.readFileSync(require("path").join(__dirname,"..","..","..","apps-script/Code.gs"),"utf8"),sb);
@@ -11,7 +11,8 @@ function montar(){
     Sabores:[
       {id:1,nombre:"Chocolate",tipo:"v",activo:"SI",familia:"vasquetas",orden:1},
       {id:301,nombre:"Servilletas",tipo:"c",activo:"SI",familia:"insumos",categoria:"Descartables",cantidad_maestra:2000,orden:2,paises:"Chile"},
-      {id:302,nombre:"Cucuruchos",tipo:"c",activo:"SI",familia:"insumos",categoria:"Cucuruchos",cantidad_maestra:300,orden:3,paises:"Chile"}],
+      {id:302,nombre:"Cucuruchos",tipo:"c",activo:"SI",familia:"insumos",categoria:"Cucuruchos",cantidad_maestra:300,orden:3,paises:"Chile"},
+      {id:303,nombre:"Bolsa térmica",tipo:"c",activo:"SI",familia:"insumos",categoria:"Térmicos y potes",cantidad_maestra:0,orden:4,paises:"Chile"}],
     Stock:[], Registros:[], Inventarios:[], ConteosInsumos:[]};
   sb.nextId=100;
   vm.runInContext(`
@@ -26,12 +27,12 @@ function montar(){
 }
 sb.ana={id:"e1",nombre:"Ana",rol:"encargado",local:"PA"}; sb.cola={id:"e2",nombre:"Col",rol:"colaborador",local:"PA"};
 montar();
-ok(run("BACKEND_VERSION").split(".")[1]*1>=150,"BACKEND_VERSION >= 1.150.0");
+ok(run("BACKEND_VERSION").split(".")[1]*1>=151||run("BACKEND_VERSION").split(".")[0]*1>1,"BACKEND_VERSION >= 1.151.0");
 
 // datos(): los insumos van aparte y no aparecen entre los sabores
 let d=run("_datosSinCache('PA',ana)");
 ok(d.sabores.length===1&&d.sabores[0].id==="1","datos: sabores sin insumos");
-ok(d.insumos&&d.insumos.lista.length===2&&d.insumos.lista[0].caja===2000,"datos: payload de insumos con la caja");
+ok(d.insumos&&d.insumos.lista.length===3&&d.insumos.lista[0].caja===2000&&d.insumos.lista[0].tipoCuenta==="caja"&&d.insumos.lista[2].caja===0&&d.insumos.lista[2].tipoCuenta==="unidad","datos: payload de insumos con la caja y el tipo (por caja / por unidad)");
 ok(run("_datosSinCache('Sin',ana)").insumos===null,"local sin lleva_insumos: sin insumos");
 ok(run("_datosSinCache('Arg',ana)").insumos.lista.length===0,"local argentino: los insumos de Chile no se ven (país)");
 ok(run("_datosSinCache('Sin',ana)").excluidos.includes("301"),"local sin insumos: quedan excluidos");
@@ -46,7 +47,14 @@ sb.i2={301:{c:-1,n:0}}; r=run("conteoInsumos('c2','PA',i2,ana)"); ok(!r.ok,"caja
 sb.i3={301:{c:2.5,n:0}}; r=run("conteoInsumos('c3','PA',i3,ana)"); ok(!r.ok,"cajas no enteras se rechazan");
 sb.i4={1:{c:2,n:0}}; r=run("conteoInsumos('c4','PA',i4,ana)"); ok(!r.ok&&/no se usa/.test(r.error),"un sabor que no es insumo se rechaza");
 sb.i5={301:{c:2,n:0}}; r=run("ingresoInsumos('g0','Sin',{301:2},'Prov',ana)"); ok(!r.ok,"ingreso en local sin interruptor se rechaza");
-r=run("ingresoInsumos('g1','PA',{301:2},'',ana)"); ok(!r.ok&&/proveedor/.test(r.error),"ingreso sin proveedor/motivo se rechaza");
+r=run("ingresoInsumos('g1','PA',{301:2},'',ana)"); ok(r.ok,"ingreso sin proveedor ni motivo se acepta (ya no se exige): "+(r.error||""));
+sb.T.Registros.length=0; sb.T.ConteosInsumos.length=0;
+r=run("ingresoInsumos('g1b','PA',{303:50},'',ana)"); ok(r.ok&&sb.T.Registros[0].items.indexOf("303")>=0,"ingreso de un insumo «por unidad»: 50 unidades");
+sb.T.Registros.length=0;
+// por unidad: sin nivel de abierta
+sb.iu={303:{c:160,n:.5}}; r=run("conteoInsumos('u1','PA',iu,ana)"); ok(r.ok&&r.cmp[303].con===160,"por unidad: el nivel se ignora y cuenta 160 unidades");
+sb.iu2={303:{c:2.5,n:0}}; r=run("conteoInsumos('u2','PA',iu2,ana)"); ok(!r.ok&&/unidades/.test(r.error),"por unidad: tiene que ser entero");
+sb.T.ConteosInsumos.length=0;
 r=run("ingresoInsumos('g2','PA',{301:1.5},'P',ana)"); ok(!r.ok,"ingreso con cajas no enteras se rechaza");
 r=run("ingresoInsumos('g3','PA',{301:2},'P',cola)"); ok(!r.ok,"colaborador no carga ingreso");
 

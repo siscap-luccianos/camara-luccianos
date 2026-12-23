@@ -2,7 +2,7 @@
 const http=require("http"),fs=require("fs"),path=require("path");
 const ROOT=path.join(__dirname,"..","..","..");
 const sabores=[{id:"5",nombre:"Pistacchio",tipo:"v",familia:"vasquetas",categoria:"Cremas",minimo:6,orden:5,peso:3.1,cantidad_maestra:0}];
-const INS=[{id:"301",nombre:"Servilletas",categoria:"Descartables",caja:2000,orden:2},{id:"302",nombre:"Cucuruchos",categoria:"Cucuruchos",caja:300,orden:3},{id:"303",nombre:"Bolsas chicas",categoria:"Bolsas",caja:1000,orden:4}];
+const INS=[{id:"301",nombre:"Bolsa PYA chica",categoria:"Bolsas",caja:1000,orden:2},{id:"302",nombre:"Bolsa PYA grande",categoria:"Bolsas",caja:500,orden:3},{id:"303",nombre:"Bolsa térmica p/2 Ice Pop",categoria:"Térmicos y potes",caja:0,orden:4},{id:"304",nombre:"Cucuruchos",categoria:"Cucuruchos",caja:300,orden:5},{id:"305",nombre:"Vaso 8 oz",categoria:"Vasos y tapas",caja:50,orden:6}];
 const locales=[{nombre:"Parque Arauco",grupo:"Franquicias",pais:"Chile",insumos:true},{nombre:"Planta",grupo:"Franquicias",pais:"Chile",deposito:true,insumos:true},{nombre:"Local Sin",grupo:"Franquicias",pais:"Chile"},{nombre:"Operaciones",grupo:"Gestion",pais:"",operaciones:true}];
 const emps={"21":{id:"21",nombre:"Franquiciado Chile",rol:"encargado",local:"Parque Arauco",locales:["Parque Arauco","Planta"],tienePin:true},"22":{id:"22",nombre:"Resp Sin",rol:"encargado",local:"Local Sin",locales:["Local Sin"],tienePin:true},"23":{id:"23",nombre:"Colab PA",rol:"colaborador",local:"Parque Arauco",locales:["Parque Arauco"],tienePin:true}};
 const db={n:1,regs:[],conteos:[],traslados:[]};
@@ -26,11 +26,11 @@ function resp(b){
     return {ok:true,registros:db.regs.filter(r=>r.local===b.local),stock:null,sabores,insumos:ins,excluidos:[],pais:"Chile",fueraDePais:[],produccion:false,produccionRubros:[],produccionSabores:[],ventaDia:false,controlEquipos:false,stockValorizado:false,deposito:!!l.deposito,traslados:[],trasladoCon:[],verStockDe:[],rol:emp.rol}; }
   if(a==="conteoInsumos"){ const l=locales.find(x=>x.nombre===b.local); if(!l||!l.insumos) return {ok:false,error:"Este local no lleva insumos secos."}; if(emp.rol==="colaborador") return {ok:false,error:"El conteo de insumos lo hace un responsable."};
     const info=insumosDe(b.local), now=Date.now(), cajas={}, cmp={}, items={};
-    for(const id of Object.keys(b.items)){ const it=b.items[id]; const n=l.deposito?0:it.n; items[id]={c:it.c,n}; cajas[id]=R2(it.c+n);
+    for(const id of Object.keys(b.items)){ const it=b.items[id]; const ins=INS.find(x=>x.id===id); const n=(l.deposito||!(ins&&ins.caja>0))?0:it.n; items[id]={c:it.c,n}; cajas[id]=R2(it.c+n);
       const u=info.ult[id], hab=u?u.cajas:null, ing=info.ing[id]||0, sal=info.sal[id]||0, deb=hab===null?null:R2(hab+ing-sal), cons=deb===null?null:R2(deb-cajas[id]);
       cmp[id]={hab,ing,sal,deb,con:cajas[id],cons,dias:u?Math.max(1,Math.round((now-u.ts)/864e5)):0,neg:cons!==null&&cons<0}; }
     const c={id:String(db.n++),local:b.local,ts:now,empleado:emp.nombre,items,cajas,cmp,dias:info.ultimoTs?Math.max(1,Math.round((now-info.ultimoTs)/864e5)):0}; db.conteos.push(c); return {ok:true,id:c.id,ts:now,cmp}; }
-  if(a==="ingresoInsumos"){ const l=locales.find(x=>x.nombre===b.local); if(!l||!l.insumos) return {ok:false,error:"Este local no lleva insumos secos."}; if(!String(b.remito||"").trim()) return {ok:false,error:"Escribí el proveedor o el motivo del ingreso."};
+  if(a==="ingresoInsumos"){ const l=locales.find(x=>x.nombre===b.local); if(!l||!l.insumos) return {ok:false,error:"Este local no lleva insumos secos."};
     db.regs.push({id:String(100+db.regs.length),tipo:"ingreso",subtipo:"insumos",local:b.local,empleadoId:emp.id,empleado:emp.nombre,items:b.items,remito:b.remito,kilos:{},pesos:{},total:Object.values(b.items).reduce((a,x)=>a+x,0),ts:Date.now()}); return {ok:true,id:"x"}; }
   if(a==="trasladoEnviar"){ const st=insumosDe(b.origen).stock; for(const id of Object.keys(b.items)) if((st[id]||0)<b.items[id]) return {ok:false,error:"No hay stock suficiente."};
     db.regs.push({id:String(100+db.regs.length),tipo:"salida",subtipo:"transferencia",local:b.origen,empleadoId:emp.id,empleado:emp.nombre,items:b.items,kilos:{},pesos:{},total:0,motivo:"Traslado a "+b.destino,ts:Date.now()}); return {ok:true,id:"t1"}; }
@@ -42,7 +42,7 @@ const MIME={".html":"text/html",".js":"text/javascript",".jpg":"image/jpeg",".pn
 http.createServer((q,r)=>{
   if(q.method==="POST"){let d="";q.on("data",c=>d+=c);q.on("end",()=>{let b={};try{b=JSON.parse(d)}catch(e){}
     if(b.accion==="__retroceder"){ db.conteos.forEach(c=>c.ts-=b.dias*864e5); db.regs.forEach(x=>x.ts-=b.dias*864e5); r.setHeader("Content-Type","application/json"); return r.end('{"ok":true}') }
-    const o=resp(b);o.backendVersion="1.150.0";r.setHeader("Content-Type","application/json");r.end(JSON.stringify(o))});return}
+    const o=resp(b);o.backendVersion="1.151.0";r.setHeader("Content-Type","application/json");r.end(JSON.stringify(o))});return}
   let p=q.url.split("?")[0];if(p.endsWith("/"))p+="index.html";const f=path.join(ROOT,p);
   fs.readFile(f,(e,x)=>{if(e){r.statusCode=404;r.end("no");return}r.setHeader("Content-Type",MIME[path.extname(f)]||"application/octet-stream");if(p.endsWith("/index.html"))x=Buffer.from(x.toString().replace(/const API_URL = "[^"]+"/,'const API_URL = "/exec"'));r.end(x)});
 }).listen(8986,()=>console.log("up86"));
