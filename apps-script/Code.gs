@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.154.0";
+const BACKEND_VERSION = "1.155.0";
 
 function doPost(e) {
   let resultado;
@@ -118,6 +118,7 @@ function _despacharConSesion(accion, body, empleado) {
     case "conteo": return conteo(body.clienteId, body.local, body.items, empleado, body.vencimientos, body.kilos, body.pesos, undefined, body.rotulos);
     case "conteoInsumos": return conteoInsumos(body.clienteId, body.local, body.items, empleado);
     case "ingresoInsumos": return ingresoInsumos(body.clienteId, body.local, body.items, body.remito, empleado, body.abiertas);
+    case "corregirCargaInicial": return corregirCargaInicial(body.local, body.cargaId, body.items, empleado);
     case "conteoParcial": return conteoParcial(body.clienteId, body.local, body.rubro, body.items, empleado, body.kilos, body.kilosDelta, body.pesos, body.rotulos, body.reapertura === true);
     case "guardarInventario": return guardarInventario(body.clienteId, body.local, body.items, body.camaraKg, empleado, body.pedidoId, body.camaraContada);
     case "corregirInventario": return corregirInventario(body.local, body.inventarioId, body.saborId, body.valor, body.motivo, empleado);
@@ -6047,7 +6048,7 @@ function trasladosLista(local, empleado) {
    Los conteos van a la hoja ConteosInsumos (se crea sola) y NO tocan el Stock ni los conteos inicial/parcial/cierre de helado.
    Los ingresos son un Registro (tipo ingreso, subtipo "insumos", items en cajas); la Planta los envía con el traslado de siempre.
 ============================================================ */
-const COLUMNAS_CONTEOS_INSUMOS = ["id", "clienteId", "local", "ts", "empleadoId", "empleado", "items", "cajas", "cmp", "dias", "tipo"];
+const COLUMNAS_CONTEOS_INSUMOS = ["id", "clienteId", "local", "ts", "empleadoId", "empleado", "items", "cajas", "cmp", "dias", "tipo", "corregido_por", "corregido_ts", "items_original"];
 const NIVELES_INSUMO = [0, 0.25, 0.5, 0.75, 1];
 const ROLES_INSUMOS = ["admin", "supervisor", "encargado", "turno"];
 
@@ -6060,9 +6061,11 @@ function _hojaConteosInsumos() {
     sh.setFrozenRows(1);
   }
   else { // (1.154.0) hojas viejas: agregar la columna «tipo» (vacío = conteo común; «base» = carga inicial de un primer ingreso)
-    const lc = Math.max(1, sh.getLastColumn());
-    const hd = sh.getRange(1, 1, 1, lc).getValues()[0].map((h) => String(h));
-    if (hd.indexOf("tipo") === -1) sh.getRange(1, lc + 1).setValue("tipo").setFontWeight("bold").setBackground("#2A1E17").setFontColor("#FFFFFF");
+    // (1.155.0) también corregido_por / corregido_ts / items_original (corrección de la carga inicial)
+    let hd = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map((h) => String(h));
+    ["tipo", "corregido_por", "corregido_ts", "items_original"].forEach((col) => {
+      if (hd.indexOf(col) === -1) { sh.getRange(1, hd.length + 1).setValue(col).setFontWeight("bold").setBackground("#2A1E17").setFontColor("#FFFFFF"); hd.push(col); }
+    });
   }
   delete _MEMO_HOJAS["ConteosInsumos"];
   return sh;
@@ -6083,7 +6086,7 @@ function _insumosDeLocal(local, filaLocal, saboresFilas, todosReg) {
     .sort((a, b) => a.orden - b.orden);
   const ids = {};
   lista.forEach((i) => { ids[i.id] = true; });
-  const conteos = _leerConteosInsumos(local).map((r) => ({ id: String(r.id), ts: Number(r.ts), empleado: String(r.empleado || ""), items: _jsonObj(r.items, {}), cajas: _jsonObj(r.cajas, {}), cmp: _jsonObj(r.cmp, {}), dias: Number(r.dias) || 0, tipo: String(r.tipo || "") }));
+  const conteos = _leerConteosInsumos(local).map((r) => ({ id: String(r.id), ts: Number(r.ts), empleado: String(r.empleado || ""), items: _jsonObj(r.items, {}), cajas: _jsonObj(r.cajas, {}), cmp: _jsonObj(r.cmp, {}), dias: Number(r.dias) || 0, tipo: String(r.tipo || ""), corregidoPor: String(r.corregido_por || ""), corregidoTs: Number(r.corregido_ts) || 0 }));
   // (1.154.0) Una «base» (carga inicial con la caja abierta, en el primer ingreso) vale como punto de partida del stock pero NO es un conteo:
   // no figura en Movimientos, ni cuenta como «último conteo», ni aporta consumo.
   const reales = conteos.filter((c) => c.tipo !== "base");
@@ -6105,7 +6108,9 @@ function _insumosDeLocal(local, filaLocal, saboresFilas, todosReg) {
   });
   const stock = {};
   lista.forEach((i) => { stock[i.id] = _r2((ult[i.id] ? ult[i.id].cajas : 0) + (ing[i.id] || 0) - (sal[i.id] || 0)); });
-  return { lista: lista, stock: stock, ing: ing, sal: sal, ult: ult, ing1: ing1, ingTodos: ingTodos, conteos: reales.slice(0, 12), deposito: _esDeposito(local), ultimoTs: reales.length ? reales[0].ts : 0 };
+  // (1.155.0) La carga inicial se VE en Movimientos y se puede corregir mientras el local no tenga ningún conteo de insumos.
+  const cargas = conteos.filter((c) => c.tipo === "base").map((c) => ({ id: c.id, ts: c.ts, empleado: c.empleado, items: c.items, cajas: c.cajas, corregidoPor: c.corregidoPor, corregidoTs: c.corregidoTs }));
+  return { lista: lista, stock: stock, ing: ing, sal: sal, ult: ult, ing1: ing1, ingTodos: ingTodos, cargas: cargas, puedeCorregir: !_esDeposito(local) && reales.length === 0 && cargas.length > 0, conteos: reales.slice(0, 12), deposito: _esDeposito(local), ultimoTs: reales.length ? reales[0].ts : 0 };
 }
 function _insumosParaRol(ins, empleado) {
   if (!ins || empleado.rol === "colaborador") return null;
@@ -6170,6 +6175,65 @@ function conteoInsumos(clienteId, local, items, empleado) {
     _auditar("conteo_insumos", empleado.id, empleado.nombre, local + ": conteo de " + Object.keys(limpio).length + " insumos");
     _invalidarCacheDatos(local);
     return { ok: true, id: r.id, ts: ahora, cmp: cmp, dias: dias };
+  } finally { lock.releaseLock(); }
+}
+
+/** (1.155.0) Corrige la CARGA INICIAL de insumos (la fila tipo=base de ConteosInsumos que deja el primer ingreso con la caja abierta).
+ *  Solo mientras el local NO tenga ningún conteo de insumos (el primer conteo la deja fija). items = { id: { c, n } } solo de los insumos de esa carga.
+ *  Consistencia con el ingreso asociado: la carga y su ingreso comparten el ts; la base guarda cerradas (c) + nivel (n) y el ingreso guarda las cajas «c».
+ *  Al corregir se actualiza la base Y las cajas de ese mismo ingreso (si quedó en 0 se saca el renglón; si el ingreso no existía y c>0 se crea con el mismo ts).
+ *  Así el stock (base) y los ingresos nunca se suman dos veces. Se conserva el original y quién corrigió y cuándo. */
+function corregirCargaInicial(local, cargaId, items, empleado) {
+  if (ROLES_INSUMOS.indexOf(empleado.rol) === -1) return { ok: false, error: "La carga inicial la corrige un responsable." };
+  if (!local) return { ok: false, error: "Falta el local." };
+  if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
+  if (_esDeposito(local)) return { ok: false, error: "La Planta no tiene carga inicial con caja abierta." };
+  if (!items || typeof items !== "object" || !Object.keys(items).length) return { ok: false, error: "No hay cantidades para corregir." };
+  const filaLocal = _filaLocalDe(local);
+  if (!filaLocal || _esVerdadero(filaLocal.lleva_insumos) !== true) return { ok: false, error: "Este local no lleva insumos secos." };
+  _hojaConteosInsumos();
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    const filas = _leerConteosInsumos(local);
+    if (filas.some((r) => String(r.tipo || "") !== "base")) return { ok: false, error: "Ya hay un conteo de insumos: la carga inicial quedó fija." };
+    const carga = filas.filter((r) => String(r.id) === String(cargaId) && String(r.tipo || "") === "base")[0];
+    if (!carga) return { ok: false, error: "No se encontró esa carga inicial." };
+    const pais = _paisDeLocal(filaLocal);
+    const porId = {};
+    _leerCrudo("Sabores").forEach((s) => { if (String(s.familia || "") === "insumos" && _saborEnPais(s, pais)) porId[String(s.id)] = s; });
+    const itOrig = _jsonObj(carga.items, {});
+    const nuevo = Object.assign({}, itOrig), cajas = _jsonObj(carga.cajas, {});
+    const ids = Object.keys(items);
+    for (let i = 0; i < ids.length; i++) {
+      const id = String(ids[i]), it = items[id] || {};
+      if (!itOrig[id]) return { ok: false, error: "Ese insumo no figura en la carga inicial." };
+      if (!porId[id] || !(Number(porId[id].cantidad_maestra) > 0)) return { ok: false, error: "La carga inicial solo corrige insumos «por caja»." };
+      const c = Number(it.c), n = Number(it.n);
+      if (!isFinite(c) || c < 0 || Math.floor(c) !== c || c > 99999) return { ok: false, error: "Las cajas cerradas tienen que ser un número entero, 0 o más." };
+      if (!isFinite(n) || NIVELES_INSUMO.indexOf(n) === -1) return { ok: false, error: "El nivel de la caja abierta tiene que ser vacía, ¼, ½, ¾ o llena." };
+      nuevo[id] = { c: c, n: n };
+      cajas[id] = _r2(c + n);
+    }
+    const ts = Number(carga.ts);
+    // Ingreso asociado (mismo ts, subtipo insumos, no anulado): se ajustan sus cajas a las «cerradas» corregidas.
+    const reg = _leerCrudo("Registros").filter((r) => String(r.local || "").trim() === String(local).trim() && String(r.subtipo || "") === "insumos" && String(r.tipo || "") === "ingreso" && Number(r.ts) === ts && !r.anulado_ts && !r.anulado_por)[0];
+    const itReg = reg ? _jsonObj(reg.items, {}) : {};
+    ids.forEach((id) => { const c = nuevo[id].c; if (c > 0) itReg[id] = c; else delete itReg[id]; });
+    const totalReg = Object.keys(itReg).reduce((a, k) => a + (Number(itReg[k]) || 0), 0);
+    if (reg) {
+      const rr = _actualizarCrudo("Registros", reg.id, { items: JSON.stringify(itReg), total: totalReg });
+      if (!rr.ok) return rr;
+    } else if (totalReg > 0) {
+      _escribirCrudo("Registros", { clienteId: "", tipo: "ingreso", local: local, empleadoId: carga.empleadoId, empleado: carga.empleado, items: JSON.stringify(itReg), total: totalReg, remito: "", ts: ts, anulado_por: "", anulado_ts: "", motivo: "Insumos secos", foto_remito: "", subtipo: "insumos", kilos: "", vencimientos: "", pesos: "" });
+    }
+    const ahora = Date.now();
+    const original = String(carga.items_original || "") || JSON.stringify(itOrig);
+    const rc = _actualizarCrudo("ConteosInsumos", carga.id, { items: JSON.stringify(nuevo), cajas: JSON.stringify(cajas), corregido_por: empleado.nombre, corregido_ts: ahora, items_original: original });
+    if (!rc.ok) return rc;
+    _auditar("corregir_carga_inicial", empleado.id, empleado.nombre, local + ": corrigió la carga inicial de insumos (" + ids.length + " insumos)");
+    _invalidarCacheDatos(local);
+    return { ok: true, id: carga.id, corregidoTs: ahora };
   } finally { lock.releaseLock(); }
 }
 

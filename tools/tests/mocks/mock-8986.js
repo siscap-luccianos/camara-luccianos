@@ -14,7 +14,8 @@ function insumosDe(local){
   const ing={},sal={},ing1={},ingTodos={};
   db.regs.filter(r=>r.local===local&&!r.anulado_ts).forEach(r=>Object.keys(r.items||{}).forEach(id=>{ if(!INS.find(i=>i.id===id)) return; if(r.tipo==="ingreso") ingTodos[id]=(ingTodos[id]||0)+r.items[id]; if(ult[id]&&r.ts<=ult[id].ts) return; if(r.tipo==="ingreso"){ ing[id]=(ing[id]||0)+r.items[id]; if(!ing1[id]||r.ts<ing1[id]) ing1[id]=r.ts } else sal[id]=(sal[id]||0)+r.items[id] }));
   const stock={}; INS.forEach(i=>stock[i.id]=R2((ult[i.id]?ult[i.id].cajas:0)+(ing[i.id]||0)-(sal[i.id]||0)));
-  return {lista:INS,stock,ing,sal,ult,ing1,ingTodos,conteos:conteos.slice(0,12),deposito:!!l.deposito,ultimoTs:conteos.length?conteos[0].ts:0};
+  const cargas=todos.filter(c=>c.tipo==="base").map(c=>({id:c.id,ts:c.ts,empleado:c.empleado,items:c.items,cajas:c.cajas,corregidoPor:c.corregidoPor||"",corregidoTs:c.corregidoTs||0}));
+  return {lista:INS,stock,ing,sal,ult,ing1,ingTodos,cargas,puedeCorregir:!l.deposito&&!conteos.length&&cargas.length>0,conteos:conteos.slice(0,12),deposito:!!l.deposito,ultimoTs:conteos.length?conteos[0].ts:0};
 }
 function resp(b){
   const a=b.accion; const emp=emps[String((b.token||"").replace("tk",""))]||emps["21"];
@@ -36,6 +37,12 @@ function resp(b){
     if(Object.keys(b.items).length) db.regs.push({id:String(100+db.regs.length),tipo:"ingreso",subtipo:"insumos",local:b.local,empleadoId:emp.id,empleado:emp.nombre,items:b.items,remito:b.remito,kilos:{},pesos:{},total:Object.values(b.items).reduce((a,x)=>a+x,0),ts});
     if(Object.keys(ab).length){ const items={},cajas={}; Object.keys(ab).forEach(id=>{ const c=b.items[id]||0; items[id]={c,n:ab[id]}; cajas[id]=R2(c+ab[id]) }); db.conteos.push({id:String(db.n++),local:b.local,ts,empleado:emp.nombre,items,cajas,cmp:{},dias:0,tipo:"base"}) }
     return {ok:true,id:"x"}; }
+  if(a==="corregirCargaInicial"){ const l=locales.find(x=>x.nombre===b.local); if(!l||!l.insumos) return {ok:false,error:"Este local no lleva insumos secos."}; if(emp.rol==="colaborador") return {ok:false,error:"La carga inicial la corrige un responsable."};
+    const info=insumosDe(b.local); if(!info.cargas.length||!info.puedeCorregir) return {ok:false,error:"Ya hay un conteo de insumos: la carga inicial quedó fija."};
+    const cg=db.conteos.find(c=>c.id===String(b.cargaId)&&c.local===b.local&&c.tipo==="base"); if(!cg) return {ok:false,error:"No se encontró esa carga inicial."};
+    for(const id of Object.keys(b.items)){ if(!cg.items[id]) return {ok:false,error:"Ese insumo no figura en la carga inicial."}; const it=b.items[id]; cg.items[id]={c:it.c,n:it.n}; cg.cajas[id]=R2(it.c+it.n);
+      const rg=db.regs.find(r=>r.local===b.local&&r.subtipo==="insumos"&&r.ts===cg.ts&&!r.anulado_ts); if(rg){ if(it.c>0) rg.items[id]=it.c; else delete rg.items[id]; rg.total=Object.values(rg.items).reduce((a,x)=>a+x,0) } else if(it.c>0) db.regs.push({id:String(100+db.regs.length),tipo:"ingreso",subtipo:"insumos",local:b.local,empleadoId:emp.id,empleado:emp.nombre,items:{[id]:it.c},remito:"",kilos:{},pesos:{},total:it.c,ts:cg.ts}) }
+    cg.corregidoPor=emp.nombre; cg.corregidoTs=Date.now(); return {ok:true,id:cg.id}; }
   if(a==="trasladoEnviar"){ const st=insumosDe(b.origen).stock; for(const id of Object.keys(b.items)) if((st[id]||0)<b.items[id]) return {ok:false,error:"No hay stock suficiente."};
     db.regs.push({id:String(100+db.regs.length),tipo:"salida",subtipo:"transferencia",local:b.origen,empleadoId:emp.id,empleado:emp.nombre,items:b.items,kilos:{},pesos:{},total:0,motivo:"Traslado a "+b.destino,ts:Date.now()}); const id=String(db.traslados.length+1); db.traslados.push({id,origen:b.origen,destino:b.destino,estado:"pendiente",items:b.items,enviadoPor:emp.nombre,enviadoTs:Date.now(),recibidos:{},dif:{},difEstado:""}); return {ok:true,id}; }
   if(a==="trasladoRecibir"){ const t=db.traslados.find(x=>x.id===String(b.trasladoId)); if(!t) return {ok:false,error:"No se encontró el traslado."}; const rec={},dif={};

@@ -23,6 +23,7 @@ function montar(){
    _auditar=function(){}; _invalidarCacheDatos=function(){};
    _escribirCrudo=function(n,o){var id=nextId++; T[n]=T[n]||[]; T[n].push(Object.assign({id:id},o)); return {ok:true,id:id}};
    _puedeVerLocal=function(){return true};
+   _actualizarCrudo=function(n,id,c){var f=(T[n]||[]).filter(function(x){return String(x.id)===String(id)})[0]; if(!f) return {ok:false,error:"no id"}; Object.assign(f,c); return {ok:true}};
   `,sb);
 }
 sb.ana={id:"e1",nombre:"Ana",rol:"encargado",local:"PA"}; sb.cola={id:"e2",nombre:"Col",rol:"colaborador",local:"PA"};
@@ -158,4 +159,41 @@ sb.q3={301:{c:5,n:0}}; montar(); run("ingresoInsumos('n1','PA',{301:2},'',ana)")
 r=run("conteoInsumos('q3','PA',q3,ana)"); ok(r.ok&&r.cmp[301].neg===true&&r.cmp[301].cons===-3,"si el consumo da negativo se marca");
 montar(); r=run("conteoInsumos('q4','PA',q3,ana)"); ok(r.ok&&r.cmp[301].hab===null&&r.cmp[301].cons===null&&!r.cmp[301].ini,"sin ingresos ni base: sigue siendo «primer conteo» (sin consumo)");
 d=run("_datosSinCache('PA',ana)"); ok(d.insumos.conteos.length===1&&d.insumos.ultimoTs>0,"un conteo real sí figura como último conteo");
+
+// ---- 1.155.0: la carga inicial se ve (cargas) y se corrige mientras no haya conteo
+montar(); run("_esDeposito=function(l){return l==='Planta'}");
+sb.sup={id:"e9",nombre:"Sup",rol:"supervisor"}; sb.tur={id:"e8",nombre:"Tur",rol:"turno",local:"PA"};
+run("ingresoInsumos('k1','PA',{301:2,302:1},'',ana,{301:.75})"); // 301 con base (2+¾); 302 solo ingreso
+d=run("_datosSinCache('PA',ana)");
+ok(d.insumos.cargas.length===1&&d.insumos.cargas[0].cajas[301]===2.75&&d.insumos.cargas[0].empleado==="Ana"&&d.insumos.puedeCorregir===true,"carga inicial: aparece en insumos.cargas y puedeCorregir=true");
+ok(d.insumos.conteos.length===0&&d.insumos.ultimoTs===0,"la carga inicial sigue sin ser conteo ni «último conteo»");
+const cid=sb.T.ConteosInsumos[0].id;
+sb.k1={301:{c:5,n:.5}};
+r=run("corregirCargaInicial('PA',"+cid+",k1,cola)"); ok(!r.ok&&/responsable/.test(r.error),"colaborador no corrige");
+r=run("corregirCargaInicial('Sin',"+cid+",k1,ana)"); ok(!r.ok&&/no lleva insumos/.test(r.error),"local sin insumos se rechaza");
+sb.k2={301:{c:5,n:.3}}; r=run("corregirCargaInicial('PA',"+cid+",k2,ana)"); ok(!r.ok&&/nivel/.test(r.error),"nivel fuera de pasos de .25 se rechaza");
+sb.k3={301:{c:-1,n:0}}; r=run("corregirCargaInicial('PA',"+cid+",k3,ana)"); ok(!r.ok,"cajas negativas se rechazan");
+sb.k4={301:{c:2.5,n:0}}; r=run("corregirCargaInicial('PA',"+cid+",k4,ana)"); ok(!r.ok,"cajas no enteras se rechazan");
+sb.k5={302:{c:1,n:0}}; r=run("corregirCargaInicial('PA',"+cid+",k5,ana)"); ok(!r.ok&&/no figura/.test(r.error),"un insumo que no estaba en la carga inicial se rechaza");
+sb.k6={303:{c:1,n:0}}; r=run("corregirCargaInicial('PA',"+cid+",k6,ana)"); ok(!r.ok,"insumo «por unidad» no se corrige acá");
+r=run("corregirCargaInicial('PA',999,k1,ana)"); ok(!r.ok&&/No se encontró/.test(r.error),"carga inexistente se rechaza");
+r=run("corregirCargaInicial('Planta',"+cid+",k1,ana)"); ok(!r.ok,"Planta se rechaza");
+run("AUD=[]; _auditar=function(a){AUD.push(a)}"); r=run("corregirCargaInicial('PA',"+cid+",k1,tur)"); ok(r.ok&&run("AUD").indexOf("corregir_carga_inicial")>=0,"auditoría: corregir_carga_inicial; ")&&ok(r.ok,"responsable de turno corrige: "+(r.error||""));
+ok(JSON.parse(sb.T.ConteosInsumos[0].cajas)[301]===5.5&&JSON.parse(sb.T.ConteosInsumos[0].items)[301].c===5&&sb.T.ConteosInsumos[0].corregido_por==="Tur"&&sb.T.ConteosInsumos[0].corregido_ts>0,"la base queda en 5,5 con quién y cuándo corrigió");
+ok(JSON.parse(sb.T.ConteosInsumos[0].items_original)[301].c===2,"se conserva el original");
+ok(JSON.parse(sb.T.Registros[0].items)[301]===5&&JSON.parse(sb.T.Registros[0].items)[302]===1&&sb.T.Registros[0].total===6,"el ingreso asociado se ajusta (301=5) y no toca el resto (302=1)");
+d=run("_datosSinCache('PA',ana)"); ok(d.insumos.stock[301]===5.5&&d.insumos.stock[302]===1&&d.insumos.cargas[0].corregidoPor==="Tur","stock recalculado: 5,5 (sin sumar el ingreso dos veces)");
+sb.k7={301:{c:0,n:.25}}; r=run("corregirCargaInicial('PA',"+cid+",k7,sup)"); ok(r.ok&&JSON.parse(sb.T.Registros[0].items)[301]===undefined&&sb.T.Registros[0].total===1,"supervisor corrige a 0 cerradas: se saca el renglón del ingreso");
+ok(JSON.parse(sb.T.ConteosInsumos[0].items_original)[301].c===2,"el original sigue siendo el primero");
+// conteo posterior contra la base corregida
+sb.T.ConteosInsumos.forEach(function(c){ c.ts=AHORA-10*DIA }); sb.T.Registros.forEach(function(x){ x.ts=AHORA-10*DIA });
+sb.k8={301:{c:0,n:0}}; r=run("conteoInsumos('kq','PA',k8,ana)"); ok(r.ok&&r.cmp[301].hab===.25&&r.cmp[301].cons===.25,"el primer conteo compara contra la base corregida (había 0,25)");
+r=run("corregirCargaInicial('PA',"+cid+",k1,ana)"); ok(!r.ok&&/fija/.test(r.error),"después del primer conteo el servidor rechaza la corrección");
+d=run("_datosSinCache('PA',ana)"); ok(d.insumos.puedeCorregir===false,"después del primer conteo puedeCorregir=false");
+// ingreso asociado inexistente (solo nivel) → se crea si suben las cerradas
+montar(); run("_esDeposito=function(l){return l==='Planta'}"); run("ingresoInsumos('z1','PA',{},'',ana,{302:.5})");
+ok(sb.T.Registros.length===0,"solo nivel: sin ingreso"); sb.z1={302:{c:3,n:.5}};
+r=run("corregirCargaInicial('PA',"+sb.T.ConteosInsumos[0].id+",z1,ana)"); ok(r.ok&&sb.T.Registros.length===1&&JSON.parse(sb.T.Registros[0].items)[302]===3&&sb.T.Registros[0].ts===sb.T.ConteosInsumos[0].ts,"si la carga no tenía ingreso y suben las cerradas, se crea con el mismo ts");
+d=run("_datosSinCache('PA',ana)"); ok(d.insumos.stock[302]===3.5,"stock = 3,5 sin duplicar");
+
 console.log(f?("\n"+f+" FALLAS"):"\nTODO OK"); process.exit(f?1:0);

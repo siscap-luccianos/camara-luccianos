@@ -1,0 +1,9 @@
+Corregir ⇒ Correct
+Corregir la carga inicial ⇒ Correct the initial load
+Guardar corrección ⇒ Save correction
+Carga inicial corregida. ⇒ Initial load corrected.
+Se puede corregir hasta el primer conteo. ⇒ It can be corrected until the first count.
+La carga inicial ya quedó fija: se hizo un conteo de insumos. ⇒ The initial load is now fixed: a supplies count was done.
+Stock › Insumos › Corregir la carga inicial ⇒ Stock › Supplies › Correct the initial load
+Falta actualizar el servidor (Code.gs) para corregir la carga inicial. ⇒ The server (Code.gs) needs updating to correct the initial load.
+Sin conexión: la corrección necesita señal. Probá de nuevo cuando vuelva. ⇒ Offline: the correction needs a signal. Try again when it returns.

@@ -1,0 +1,9 @@
+Corregir ⇒ Corriger
+Corregir la carga inicial ⇒ Corriger la charge initiale
+Guardar corrección ⇒ Enregistrer la correction
+Carga inicial corregida. ⇒ Charge initiale corrigée.
+Se puede corregir hasta el primer conteo. ⇒ Peut être corrigée jusqu'au premier comptage.
+La carga inicial ya quedó fija: se hizo un conteo de insumos. ⇒ La charge initiale est figée : un comptage a été fait.
+Stock › Insumos › Corregir la carga inicial ⇒ Stock › Fournitures › Corriger la charge initiale
+Falta actualizar el servidor (Code.gs) para corregir la carga inicial. ⇒ Le serveur (Code.gs) doit être mis à jour pour corriger la charge initiale.
+Sin conexión: la corrección necesita señal. Probá de nuevo cuando vuelva. ⇒ Hors ligne : la correction nécessite du réseau. Réessayez au retour du signal.
