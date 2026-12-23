@@ -89,6 +89,7 @@ const { chromium } = require("playwright");
   // 3) hoja: interruptores, «Qué hace», cambios y guardado
   await page.click("[data-la-l='Torreon Mar del Plata']"); await page.waitForSelector(".laBox");
   ok((await page.$$eval(".laBox details", d => d.length)) === 4 && (await page.$$eval(".laBox details[open]", d => d.map(x => x.dataset.sec).join())) === "", "la hoja trae 4 secciones y todas cerradas (Operación, rubros, escáner y producción)");
+  ok(await page.$("[data-la-k='lleva_insumos']") !== null && await page.$eval("[data-la-k='lleva_insumos']", e => !e.checked), "«Insumos secos» está entre los rubros y arranca apagado");
   ok(/de 7/.test(await page.$eval("[data-sec='Rubros que lleva'] [data-res]", e => e.textContent)) && /Activo/.test(await page.$eval("[data-sec='Operación'] [data-res]", e => e.textContent)), "cada sección cerrada muestra su resumen sin abrirla");
   await abrirTodo();
   ok(await page.$eval("[data-la-k='kilos_reales']", e => e.checked) && await page.$eval("[data-la-k='escaner']", e => e.checked), "la hoja muestra los interruptores prendidos de Torreón");

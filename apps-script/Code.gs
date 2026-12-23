@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.149.0";
+const BACKEND_VERSION = "1.150.0";
 
 function doPost(e) {
   let resultado;
@@ -116,6 +116,8 @@ function _despacharConSesion(accion, body, empleado) {
     case "registrar": return registrar(body.clienteId, body.tipo, body.local, body.items, body.remito, empleado, body.fotoRemito, body.subtipo, body.motivo, body.kilos, body.vencimientos, body.pesos, body.fecha, body.paraEmpleadoId, body.modoLibre, body.rotulos);
     case "leerRemito": return leerRemito(body.foto, body.mime, body.local, empleado);
     case "conteo": return conteo(body.clienteId, body.local, body.items, empleado, body.vencimientos, body.kilos, body.pesos, undefined, body.rotulos);
+    case "conteoInsumos": return conteoInsumos(body.clienteId, body.local, body.items, empleado);
+    case "ingresoInsumos": return ingresoInsumos(body.clienteId, body.local, body.items, body.remito, empleado);
     case "conteoParcial": return conteoParcial(body.clienteId, body.local, body.rubro, body.items, empleado, body.kilos, body.kilosDelta, body.pesos, body.rotulos, body.reapertura === true);
     case "guardarInventario": return guardarInventario(body.clienteId, body.local, body.items, body.camaraKg, empleado, body.pedidoId, body.camaraContada);
     case "corregirInventario": return corregirInventario(body.local, body.inventarioId, body.saborId, body.valor, body.motivo, empleado);
@@ -962,9 +964,13 @@ function _errorPaisItems(local, items, catalogo) {
 function _errorRubroItems(local, items, catalogo) {
   const fila = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
   const ap = _rubrosApagados(fila);
-  if (!ap.length) return "";
   const porId = {};
   (catalogo || _leerCrudo("Sabores")).forEach((sab) => { porId[String(sab.id)] = sab; });
+  if (_esVerdadero(fila && fila.lleva_insumos) !== true) { // (1.150.0) insumos secos: solo en locales con lleva_insumos=SI
+    const fi = Object.keys(items || {}).filter((id) => (Number(items[id]) || 0) > 0 && porId[String(id)] && String(porId[String(id)].familia || "") === "insumos").map((id) => porId[String(id)].nombre);
+    if (fi.length) return "Este local no lleva insumos secos (" + fi.join(", ") + ").";
+  }
+  if (!ap.length) return "";
   const fuera = Object.keys(items || {}).filter((id) => (Number(items[id]) || 0) > 0 && porId[String(id)] && ap.indexOf(_rubroDeSabor(porId[String(id)])) !== -1).map((id) => porId[String(id)].nombre);
   return fuera.length ? "Este local no lleva ese rubro (" + fuera.join(", ") + "). Lo maneja el supervisor en la planilla." : "";
 }
@@ -976,14 +982,16 @@ function _datosSinCache(local, empleado) {
   // (o toda la historia si nunca hubo uno), aunque pasen de DIAS_HISTORIAL. Si no, un local con el último conteo
   // viejo calcularía el stock con la ventana recortada y mostraría (y validaría) un número equivocado.
   const limite = Math.min(Date.now() - DIAS_HISTORIAL * 864e5, stock ? Number(stock.ts) || 0 : 0);
-  const registros = _leerCrudo("Registros")
-    .filter((r) => String(r.local || "").trim() === String(local).trim() && Number(r.ts) >= limite)
+  const todosReg = _leerCrudo("Registros").filter((r) => String(r.local || "").trim() === String(local).trim());
+  const registros = todosReg
+    .filter((r) => Number(r.ts) >= limite)
     .map(_registroPublico);
 
   const saboresFilas = _leerCrudoCache("Sabores").filter((s) => _esVerdadero(s.activo) !== false);
   const filaLocal = _leerCrudoCache("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
   const paisDelLocal = _paisDeLocal(filaLocal);
   const sabores = saboresFilas
+    .filter((s) => String(s.familia || "") !== "insumos") // (1.150.0) los insumos secos viven aparte (payload `insumos`): no entran a Salida, Conteo, Pedido ni Stock de helado
     .map((s) => ({ id: String(s.id), nombre: _textoPorPais(s.nombre_paises, paisDelLocal, s.nombre), tipo: s.tipo, minimo: Number(s.minimo) || 0, orden: Number(s.orden) || 0, categoria: _textoPorPais(s.categoria_paises, paisDelLocal, s.categoria || "Cremas"), peso: _pesoDeSabor(s, paisDelLocal), familia: s.familia || "vasquetas", cantidad_maestra: Number(s.cantidad_maestra) || 0, vida_util_dias: Number(s.vida_util_dias) || 0, codigo_fabrica: _codigoFabrica(s.codigo_fabrica), plu: _plu(s.plu) }))
     .sort((a, b) => a.orden - b.orden);
 
@@ -1035,7 +1043,8 @@ function _datosSinCache(local, empleado) {
   // Locales.stock_valorizado=SI: el local tiene la solapa Gestión (stock valorizado de referencia). Solo es la bandera:
   // los precios NO viajan acá, los entrega preciosStock() solo a los roles autorizados.
   const stockValorizado = filaLocal ? _esVerdadero(filaLocal.stock_valorizado) === true : false;
-  return { chocoLocal: _chocoLocalDe(local, saboresFilas), stockValorizado: stockValorizado, registros: registros, stock: stock, sabores: sabores, excluidos: excluidos, pais: pais, fueraDePais: fueraDePais, produccion: produccion, produccionRubros: produccionRubros, produccionSabores: produccionSabores, ingresoSoloProduccion: ingresoSoloProduccion, escanerPeso: escanerPeso, escanerSalida: escanerSalida, escanerConteo: escanerConteo, sinEscaner: sinEscaner, ventaDia: ventaDia, controlEquipos: controlEquipos, kilosReales: kilosReales, kilosSoloConteo: kilosSoloConteo };
+  const insumos = _insumosDeLocal(local, filaLocal, saboresFilas, todosReg);
+  return { insumos: insumos, chocoLocal: _chocoLocalDe(local, saboresFilas), stockValorizado: stockValorizado, registros: registros, stock: stock, sabores: sabores, excluidos: excluidos, pais: pais, fueraDePais: fueraDePais, produccion: produccion, produccionRubros: produccionRubros, produccionSabores: produccionSabores, ingresoSoloProduccion: ingresoSoloProduccion, escanerPeso: escanerPeso, escanerSalida: escanerSalida, escanerConteo: escanerConteo, sinEscaner: sinEscaner, ventaDia: ventaDia, controlEquipos: controlEquipos, kilosReales: kilosReales, kilosSoloConteo: kilosSoloConteo };
 }
 
 function _cacheKeyDatos(local) {
@@ -1099,7 +1108,7 @@ function datos(local, empleado) {
     try { _cachePonerGrande(cache, key, JSON.stringify(base), DATOS_CACHE_SEGUNDOS); } catch (err) { /* no crítico */ }
   }
 
-  return { ok: true, traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), verStockDe: _verStockDe(local), registros: base.registros, stock: base.stock, sabores: base.sabores, excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
+  return { ok: true, traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), verStockDe: _verStockDe(local), registros: base.registros, stock: base.stock, sabores: base.sabores, insumos: _insumosParaRol(base.insumos, empleado), excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
 }
 
 /** Quién ve la solapa Gestión (stock valorizado): admin, supervisor y responsable de local. */
@@ -1300,7 +1309,7 @@ function _grupoProducto(sab) {
   if (String(sab.tipo || "") === "b") return "baldes";
   if (String(sab.tipo || "") === "g") return "geladot"; // Geladot: se mueve en GRAMOS (la unidad del stock es el gramo; 1 caja = 2500 g)
   const f = String(sab.familia || "vasquetas");
-  if (f === "icepops" || f === "chocolateria" || f === "glutenfree") return f;
+  if (f === "icepops" || f === "chocolateria" || f === "glutenfree" || f === "insumos") return f;
   return "vasquetas";
 }
 /** Lista de ids separados por coma ("12,13") -> ["12","13"]. */
@@ -2282,6 +2291,8 @@ function _stockDeInfo(info, soloCamara) {
   });
   const cl = soloCamara ? null : _chocoLocalVigente(info.chocoLocal, bts);
   if (cl) Object.keys(cl.items).forEach((id) => { stock[id] = (Number(stock[id]) || 0) + (Number(cl.items[id]) || 0); });
+  // (1.150.0) Insumos secos: el stock es el último conteo de insumos + ingresos − envíos (planta), calculado en _insumosDeLocal().
+  if (info.insumos && info.insumos.stock) Object.keys(info.insumos.stock).forEach((id) => { stock[id] = info.insumos.stock[id]; });
   return stock;
 }
 
@@ -4649,7 +4660,7 @@ function _kilosSoloConteo(fila) {
 }
 
 /** (1.118.0) Panel de locales (solo admin): opciones que se prenden y apagan por local, en vez de editar la hoja a mano. */
-const LOCAL_OPCIONES = ["activo", "venta_dia", "control_equipos", "stock_valorizado", "ver_diferencias", "kilos_reales", "kilos_conteo", "escaner_salida", "escaner_conteo", "sin_escaner", "produccion", "ingreso_solo_produccion"]
+const LOCAL_OPCIONES = ["activo", "venta_dia", "control_equipos", "stock_valorizado", "ver_diferencias", "kilos_reales", "kilos_conteo", "escaner_salida", "escaner_conteo", "sin_escaner", "produccion", "ingreso_solo_produccion", "lleva_insumos"]
   .concat(RUBROS_PEDIDO.map((r) => "lleva_" + r))
   .concat(["vasquetas", "baldes", "icepops", "glutenfree", "chocolateria"].map((r) => "produce_" + r));
 /** (1.120.0) Rubros que fabrica un local: la columna Locales.produccion_rubros es una lista («vasquetas,icepops»; vacía = todos). En el panel se ven como un interruptor por rubro (produce_<rubro>). */
@@ -4675,7 +4686,7 @@ function _opcionesDeLocal(fila) {
   const prod = _produceDeFila(fila);
   LOCAL_OPCIONES.forEach((k) => {
     if (k.indexOf("produce_") === 0) { o[k] = prod.indexOf(k.slice(8)) >= 0; return; }
-    const v = _esVerdadero(fila[k]); o[k] = v === null ? (k === "activo" || k.indexOf("lleva_") === 0) : v;
+    const v = _esVerdadero(fila[k]); o[k] = v === null ? (k === "activo" || (k.indexOf("lleva_") === 0 && k !== "lleva_insumos")) : v; // los insumos secos arrancan APAGADOS (vacío = no los lleva)
   });
   return o;
 }
@@ -5412,9 +5423,12 @@ function _rubrosApagados(fila) { return fila ? RUBROS_LOCAL.filter((r) => _esVer
 function _excluidosDelLocal(fila, sabores) {
   const manual = fila ? String(fila.sabores_excluidos || "").split(",").map((x) => x.trim()).filter(Boolean) : [];
   const ap = _rubrosApagados(fila);
-  if (!ap.length) return manual;
+  // (1.150.0) Insumos secos: a diferencia del resto, vacío = NO lo lleva (lleva_insumos=SI para prenderlo).
+  const sinInsumos = _esVerdadero(fila && fila.lleva_insumos) !== true;
+  const insumosIds = sinInsumos ? (sabores || []).filter((x) => String(x.familia || "") === "insumos").map((x) => String(x.id)) : [];
+  if (!ap.length) return manual.concat(insumosIds.filter((id) => manual.indexOf(id) === -1));
   const porRubro = (sabores || []).filter((x) => ap.indexOf(_rubroDeSabor(x)) !== -1).map((x) => String(x.id));
-  return manual.concat(porRubro.filter((id) => manual.indexOf(id) === -1));
+  return manual.concat(porRubro.concat(insumosIds).filter((id) => manual.indexOf(id) === -1));
 }
 
 function _esVerdadero(v) {
@@ -5851,4 +5865,157 @@ function trasladosLista(local, empleado) {
     });
   }
   return out;
+}
+
+/* ============================================================
+   INSUMOS SECOS (1.150.0) — Chile: servilletas, cucuruchos, bolsas…
+   NO hay salidas diarias: el consumo sale de comparar dos conteos más los ingresos entre medio.
+   Cada insumo es un sabor con Sabores.familia=insumos (tipo c, cantidad_maestra = unidades por caja). Se maneja en CAJAS:
+   cajas cerradas + nivel de la caja abierta (0, ¼, ½, ¾, 1). El interruptor es Locales.lleva_insumos (vacío = NO lo lleva).
+   Los conteos van a la hoja ConteosInsumos (se crea sola) y NO tocan el Stock ni los conteos inicial/parcial/cierre de helado.
+   Los ingresos son un Registro (tipo ingreso, subtipo "insumos", items en cajas); la Planta los envía con el traslado de siempre.
+============================================================ */
+const COLUMNAS_CONTEOS_INSUMOS = ["id", "clienteId", "local", "ts", "empleadoId", "empleado", "items", "cajas", "cmp", "dias"];
+const NIVELES_INSUMO = [0, 0.25, 0.5, 0.75, 1];
+const ROLES_INSUMOS = ["admin", "supervisor", "encargado", "turno"];
+
+function _hojaConteosInsumos() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName("ConteosInsumos");
+  if (!sh) {
+    sh = ss.insertSheet("ConteosInsumos");
+    sh.getRange(1, 1, 1, COLUMNAS_CONTEOS_INSUMOS.length).setValues([COLUMNAS_CONTEOS_INSUMOS]).setFontWeight("bold").setBackground("#2A1E17").setFontColor("#FFFFFF");
+    sh.setFrozenRows(1);
+  }
+  delete _MEMO_HOJAS["ConteosInsumos"];
+  return sh;
+}
+function _leerConteosInsumos(local) {
+  let filas;
+  try { filas = _leerCrudo("ConteosInsumos"); } catch (err) { return []; } // la hoja se crea sola con el primer conteo
+  return filas.filter((r) => String(r.local || "").trim() === String(local).trim()).sort((a, b) => Number(b.ts) - Number(a.ts));
+}
+function _r2(n) { return Math.round(Number(n) * 100) / 100; }
+
+/** Estado de los insumos de un local, o null si no lleva insumos. `todosReg` = filas crudas de Registros del local. */
+function _insumosDeLocal(local, filaLocal, saboresFilas, todosReg) {
+  if (!filaLocal || _esVerdadero(filaLocal.lleva_insumos) !== true) return null;
+  const pais = _paisDeLocal(filaLocal);
+  const catalogo = (saboresFilas || []).filter((s) => String(s.familia || "") === "insumos" && _saborEnPais(s, pais));
+  const lista = catalogo.map((s) => ({ id: String(s.id), nombre: _textoPorPais(s.nombre_paises, pais, s.nombre), categoria: _textoPorPais(s.categoria_paises, pais, s.categoria || "Descartables"), caja: Number(s.cantidad_maestra) || 0, orden: Number(s.orden) || 0 }))
+    .sort((a, b) => a.orden - b.orden);
+  const ids = {};
+  lista.forEach((i) => { ids[i.id] = true; });
+  const conteos = _leerConteosInsumos(local).map((r) => ({ id: String(r.id), ts: Number(r.ts), empleado: String(r.empleado || ""), items: _jsonObj(r.items, {}), cajas: _jsonObj(r.cajas, {}), cmp: _jsonObj(r.cmp, {}), dias: Number(r.dias) || 0 }));
+  const ult = {};
+  conteos.forEach((c) => { Object.keys(c.cajas).forEach((id) => { if (ids[id] && !ult[id]) ult[id] = { ts: c.ts, cajas: Number(c.cajas[id]) || 0 }; }); });
+  const ing = {}, sal = {};
+  (todosReg || []).forEach((r) => {
+    if (r.anulado_ts || r.anulado_por) return;
+    const t = String(r.tipo || "");
+    if (t !== "ingreso" && t !== "salida") return;
+    const its = _jsonObj(r.items, {}), ts = Number(r.ts) || 0;
+    Object.keys(its).forEach((id) => {
+      if (!ids[id]) return;
+      if (ult[id] && ts <= ult[id].ts) return;
+      const q = Number(its[id]) || 0;
+      if (t === "ingreso") ing[id] = (ing[id] || 0) + q; else sal[id] = (sal[id] || 0) + q;
+    });
+  });
+  const stock = {};
+  lista.forEach((i) => { stock[i.id] = _r2((ult[i.id] ? ult[i.id].cajas : 0) + (ing[i.id] || 0) - (sal[i.id] || 0)); });
+  return { lista: lista, stock: stock, ing: ing, sal: sal, ult: ult, conteos: conteos.slice(0, 12), deposito: _esDeposito(local), ultimoTs: conteos.length ? conteos[0].ts : 0 };
+}
+function _insumosParaRol(ins, empleado) {
+  if (!ins || empleado.rol === "colaborador") return null;
+  return ins;
+}
+
+function _filaLocalDe(local) { return _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0]; }
+
+/** Conteo de insumos: por insumo, cajas cerradas (entero) + nivel de la caja abierta (0, .25, .5, .75, 1).
+ *  items = { id: { c, n } }. En la Planta solo cajas completas (n = 0). Guarda también la comparación contra el conteo anterior. */
+function conteoInsumos(clienteId, local, items, empleado) {
+  if (ROLES_INSUMOS.indexOf(empleado.rol) === -1) return { ok: false, error: "El conteo de insumos lo hace un responsable." };
+  if (!local) return { ok: false, error: "Falta el local." };
+  if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
+  if (!items || typeof items !== "object" || !Object.keys(items).length) return { ok: false, error: "No hay insumos contados." };
+  const filaLocal = _filaLocalDe(local);
+  if (!filaLocal || _esVerdadero(filaLocal.lleva_insumos) !== true) return { ok: false, error: "Este local no lleva insumos secos." };
+  const pais = _paisDeLocal(filaLocal);
+  const saboresFilas = _leerCrudo("Sabores").filter((s) => _esVerdadero(s.activo) !== false);
+  const porId = {};
+  saboresFilas.forEach((s) => { if (String(s.familia || "") === "insumos" && _saborEnPais(s, pais)) porId[String(s.id)] = s; });
+  const planta = _esDeposito(local);
+  const limpio = {}, cajas = {};
+  const ids = Object.keys(items);
+  for (let i = 0; i < ids.length; i++) {
+    const id = String(ids[i]), it = items[id] || {};
+    if (!porId[id]) return { ok: false, error: "Hay un insumo que no se usa en este local." };
+    const c = Number(it.c), n = planta ? 0 : Number(it.n);
+    if (!isFinite(c) || c < 0 || Math.floor(c) !== c || c > 99999) return { ok: false, error: "Las cajas cerradas tienen que ser un número entero, 0 o más." };
+    if (!isFinite(n) || NIVELES_INSUMO.indexOf(n) === -1) return { ok: false, error: "El nivel de la caja abierta tiene que ser vacía, ¼, ½, ¾ o llena." };
+    limpio[id] = { c: c, n: n };
+    cajas[id] = _r2(c + n);
+  }
+  _hojaConteosInsumos();
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    if (clienteId) {
+      const ya = _leerConteosInsumos(local).filter((r) => String(r.clienteId) === String(clienteId))[0];
+      if (ya) return { ok: true, id: ya.id, repetido: true };
+    }
+    const todosReg = _leerCrudo("Registros").filter((r) => String(r.local || "").trim() === String(local).trim());
+    const info = _insumosDeLocal(local, filaLocal, saboresFilas, todosReg);
+    const ahora = Date.now();
+    const cmp = {};
+    Object.keys(limpio).forEach((id) => {
+      const u = info.ult[id], hab = u ? u.cajas : null, ing = info.ing[id] || 0, sal = info.sal[id] || 0;
+      const deb = hab === null ? null : _r2(hab + ing - sal), con = cajas[id];
+      const cons = deb === null ? null : _r2(deb - con);
+      cmp[id] = { hab: hab, ing: ing, sal: sal, deb: deb, con: con, cons: cons, dias: u ? Math.max(1, Math.round((ahora - u.ts) / 864e5)) : 0, neg: cons !== null && cons < 0 };
+    });
+    const dias = info.ultimoTs ? Math.max(1, Math.round((ahora - info.ultimoTs) / 864e5)) : 0;
+    const r = _escribirCrudo("ConteosInsumos", { clienteId: clienteId || "", local: local, ts: ahora, empleadoId: empleado.id, empleado: empleado.nombre, items: JSON.stringify(limpio), cajas: JSON.stringify(cajas), cmp: JSON.stringify(cmp), dias: dias });
+    _auditar("conteo_insumos", empleado.id, empleado.nombre, local + ": conteo de " + Object.keys(limpio).length + " insumos");
+    _invalidarCacheDatos(local);
+    return { ok: true, id: r.id, ts: ahora, cmp: cmp, dias: dias };
+  } finally { lock.releaseLock(); }
+}
+
+/** Ingreso de insumos: se carga por caja, con proveedor o motivo en el campo de remito. Sin lector de remito, vencimiento ni kilos. */
+function ingresoInsumos(clienteId, local, items, remito, empleado) {
+  if (empleado.rol === "colaborador") return { ok: false, error: "Esta carga la hace un responsable." };
+  if (!local) return { ok: false, error: "Falta el local." };
+  if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
+  const filaLocal = _filaLocalDe(local);
+  if (!filaLocal || _esVerdadero(filaLocal.lleva_insumos) !== true) return { ok: false, error: "Este local no lleva insumos secos." };
+  if (!String(remito || "").trim()) return { ok: false, error: "Escribí el proveedor o el motivo del ingreso." };
+  const pais = _paisDeLocal(filaLocal);
+  const porId = {};
+  _leerCrudo("Sabores").forEach((s) => { if (String(s.familia || "") === "insumos" && _saborEnPais(s, pais)) porId[String(s.id)] = s; });
+  const limpio = {};
+  let total = 0;
+  const ids = Object.keys(items || {});
+  for (let i = 0; i < ids.length; i++) {
+    const id = String(ids[i]), q = Number(items[id]);
+    if (!porId[id]) return { ok: false, error: "Hay un insumo que no se usa en este local." };
+    if (!isFinite(q) || q < 0 || Math.floor(q) !== q || q > 99999) return { ok: false, error: "Las cajas tienen que ser números enteros." };
+    if (q > 0) { limpio[id] = q; total += q; }
+  }
+  if (!total) return { ok: false, error: "No hay cajas cargadas." };
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    if (clienteId) {
+      const existente = _leerUltimasFilas("Registros", 500).filter((r) => r.clienteId && String(r.clienteId) === String(clienteId))[0];
+      if (existente) return { ok: true, id: existente.id, repetido: true };
+    }
+    const ts = Date.now();
+    const r = _escribirCrudo("Registros", { clienteId: clienteId || "", tipo: "ingreso", local: local, empleadoId: empleado.id, empleado: empleado.nombre, items: JSON.stringify(limpio), total: total, remito: String(remito).trim(), ts: ts, anulado_por: "", anulado_ts: "", motivo: "Insumos secos", foto_remito: "", subtipo: "insumos", kilos: "", vencimientos: "", pesos: "" });
+    _auditar("ingreso_insumos", empleado.id, empleado.nombre, local + ": ingreso de " + total + " cajas de insumos (" + String(remito).trim() + ")");
+    _invalidarCacheDatos(local);
+    return { ok: true, id: r.id, ts: ts };
+  } finally { lock.releaseLock(); }
 }

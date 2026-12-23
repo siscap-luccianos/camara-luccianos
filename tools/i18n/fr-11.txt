@@ -1,0 +1,25 @@
+Insumos secos ⇒ Fournitures sèches
+Contar insumos ⇒ Compter les fournitures
+Contar la Planta ⇒ Compter l'usine
+Cajas cerradas ⇒ Cartons fermés
+Cajas completas ⇒ Cartons complets
+Nivel de la caja abierta ⇒ Niveau du carton ouvert
+Llena ⇒ Pleine
+Vacía ⇒ Vide
+Había vs contaste ⇒ Il y avait vs compté
+Conteos de insumos anteriores ⇒ Comptages de fournitures précédents
+Lo que había vs lo que contaste ⇒ Ce qu'il y avait vs ce que vous avez compté
+Cómo se leyó cada número ⇒ Comment lire chaque chiffre
+Cerrá tu semana ⇒ Clôturez votre semaine
+Llegó mercadería ⇒ Marchandise arrivée
+Proveedor o motivo ⇒ Fournisseur ou motif
+Todavía no contaste los insumos ⇒ Vous n'avez pas encore compté les fournitures
+Contaste ⇒ Compté
+Consumo ⇒ Consommation
+Había ⇒ Il y avait
++ Ingresó ⇒ + Entré
+Insumo ⇒ Fourniture
+Contá las cajas ⇒ Comptez les cartons
+Enviar insumos a un local ⇒ Envoyer des fournitures à un local
+Volver a Insumos ⇒ Retour aux fournitures
+Servilletas, cucuruchos, bolsas: se cargan por caja. ⇒ Serviettes, cornets, sacs : se saisissent par carton.
