@@ -1,0 +1,10 @@
+Stock anterior vs lo que contaste ⇒ Previous stock vs what you counted
+Todo en unidades. «Debería haber» = stock anterior + ingresos. La diferencia con lo que contaste es lo consumido. ⇒ Everything in units. "Should have" = previous stock + deliveries. The difference with what you counted is what was consumed.
+Stock inicial ⇒ Initial stock
+Stock el ⇒ Stock on
+Stock inicial: 0 (el local arrancó con los ingresos) ⇒ Initial stock: 0 (the store started with the deliveries)
++ Ingresos ⇒ + Deliveries
+Ingresos ⇒ Deliveries
+Ingresos el ⇒ Deliveries on
+Contaste ⇒ Counted
+Consumido ⇒ Consumed
