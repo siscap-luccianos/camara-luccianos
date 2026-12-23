@@ -2198,7 +2198,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.284.0";
+const FRONTEND_VERSION = "1.286.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -6989,7 +6989,7 @@ async function insIngConfirmar(){
   if(S.insBusy) return;
   const E=insIngEstado(), items={}, abiertas={};
   Object.keys(E.cart).forEach(id=>{ const q=Math.floor(+E.cart[id]||0); if(q>0) items[id]=q });
-  S.insumos.lista.forEach(i=>{ if(insPrimera(i)&&E.ab&&E.ab[i.id]!==undefined&&E.ab[i.id]!==null) abiertas[i.id]=E.ab[i.id] });
+  S.insumos.lista.forEach(i=>{ if(!insPrimera(i)) return; const n=E.ab&&E.ab[i.id]; const marcado=n!==undefined&&n!==null; if(marcado) abiertas[i.id]=n; else if(items[i.id]) abiertas[i.id]=0 }); /* carga inicial: sin nivel elegido = sin caja abierta (0) */
   if(!Object.keys(items).length&&!Object.keys(abiertas).length) return;
   S.insBusy=true; renderApp();
   try{
@@ -7012,7 +7012,6 @@ function insPlanillaIds(){ return insVisibles().map(i=>i.id) }
 function insPlanillaTicketHTML(ids){
   const g=insPlanillaGrupos(ids);
   return `<div class="insPlanilla"><div class="pc"><b>LUCCIANO'S</b><br>PLANILLA DE INSUMOS<br>${esc(S.local)}</div>
-    <div class="pf">Fecha: ___/___/______<br>Cuenta: ______________</div>
     ${g.map(b=>`<div class="ph">${esc(b.cat.toUpperCase())}</div>${b.lista.map(i=>`<div class="pn">${esc(insPlanillaNombre(i))}</div>${insPorCaja(i)?`<div class="pl"><span>Cerr: ____</span><span>Ab: ¾ ½ ¼ 0</span><span>Ped: ___</span></div>`:`<div class="pl"><span>Unid: ______</span><span></span><span>Ped: ___</span></div>`}${insSemana(i.id)===null?"":`<div class="pr">Cons. sem: ${insNum(insSemana(i.id))}</div>`}`).join("")}`).join("")}
     <div class="pc" style="margin-top:10px">- - - - - - - - - - - -<br>Lucciano's - LogiStock<br>Generado el <span class="infFechaCorta">${esc(fechaCortaHoy())}</span></div></div>`;
 }
@@ -7025,7 +7024,7 @@ function insPlanillaVistaHTML(){
 }
 function insPlanillaTexto(ids){
   const g=insPlanillaGrupos(ids), f=fechaCortaHoy();
-  const l=["LUCCIANO'S","PLANILLA DE INSUMOS",S.local,"Fecha: ___/___/______","Cuenta: ______________",""];
+  const l=["LUCCIANO'S","PLANILLA DE INSUMOS",S.local,""];
   g.forEach(b=>{ l.push(b.cat.toUpperCase()); b.lista.forEach(i=>{ l.push(insPlanillaNombre(i)); l.push(insPorCaja(i)?"  Cerr: ____  Ab: ¾ ½ ¼ 0  Ped: ___":"  Unid: ______  Ped: ___"); const sm=insSemana(i.id); if(sm!==null) l.push("  Cons. sem: "+insNum(sm)) }); l.push("") });
   l.push("Lucciano's - LogiStock","Generado el "+f);
   return l.join("\n");
