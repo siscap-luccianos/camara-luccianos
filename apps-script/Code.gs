@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.151.0";
+const BACKEND_VERSION = "1.152.0";
 
 function doPost(e) {
   let resultado;
@@ -150,6 +150,9 @@ function _despacharConSesion(accion, body, empleado) {
     case "trasladoCancelar": return trasladoCancelar(body.trasladoId, empleado);
     case "trasladoDiferencia": return trasladoDiferencia(body.trasladoId, body.resolucion, body.motivo, empleado);
     case "traslados": return trasladosLista(body.local, empleado);
+    case "pedirAjuste": return pedirAjuste(body.clienteId, body.local, body.motivo, empleado);
+    case "decidirAjuste": return decidirAjuste(body.ajusteId, body.decision, body.motivo, body.pin, empleado);
+    case "guardarAjuste": return guardarAjuste(body.clienteId, body.ajusteId, body.local, body.items, empleado);
     case "stockVecino": return stockVecino(body.local, body.otro, empleado);
     case "cambioSabor": return cambioSabor(body.clienteId, body.local, body.desde, body.hacia, body.cantidad, body.kilos, body.motivo, empleado);
     case "anular": return anular(body.registroId, body.motivo, empleado, body.pin);
@@ -1108,7 +1111,7 @@ function datos(local, empleado) {
     try { _cachePonerGrande(cache, key, JSON.stringify(base), DATOS_CACHE_SEGUNDOS); } catch (err) { /* no crítico */ }
   }
 
-  return { ok: true, traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), verStockDe: _verStockDe(local), registros: base.registros, stock: base.stock, sabores: base.sabores, insumos: _insumosParaRol(base.insumos, empleado), excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
+  return { ok: true, ajustesPedido: _localUsaAjustes(local), ajuste: _ajusteDatos(local), traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), verStockDe: _verStockDe(local), registros: base.registros, stock: base.stock, sabores: base.sabores, insumos: _insumosParaRol(base.insumos, empleado), excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
 }
 
 /** Quién ve la solapa Gestión (stock valorizado): admin, supervisor y responsable de local. */
@@ -3826,14 +3829,15 @@ function _pesoPromedioConteo(inicial, tsHasta, local, catalogo, regs) {
   const fila = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
   if (!_kilosSoloConteo(fila)) return {};
   const kg = {}, vq = {};
-  const cam = _jsonObj(inicial.camara, {});
+  const soloLista = _paisDeLocal(fila) === "Chile"; // (1.150.0) Chile no hace conteo inicial: el promedio sale siempre de la lista (Sabores.peso)
+  const cam = soloLista ? {} : _jsonObj(inicial.camara, {});
   Object.keys(cam).forEach((id) => {
     const sab = catalogo[id]; if (!sab || !_esVqOBalde(sab)) return;
     const u = Number((cam[id] || {}).u) || 0, k = Number((cam[id] || {}).k) || 0;
     if (u > 0 && k > 0) { kg[id] = (kg[id] || 0) + k; vq[id] = (vq[id] || 0) + u; }
   });
   const t0 = Number(inicial.ts) || 0;
-  (regs || _leerCrudo("Registros")).forEach((r) => {
+  (soloLista ? [] : regs || _leerCrudo("Registros")).forEach((r) => {
     if (String(r.local).trim() !== String(local).trim() || r.anulado_ts || r.tipo !== "ingreso") return;
     const ts = Number(r.ts) || 0;
     if (ts <= t0 || ts > tsHasta) return;
@@ -3863,9 +3867,13 @@ function _kgPromRetiro(local, items, tsHasta) {
   const ids = Object.keys(items || {}).filter((id) => (Number(items[id]) || 0) > 0);
   if (!ids.length) return {};
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss.getSheetByName("Inventarios")) return {};
-  const base = _leerCrudo("Inventarios").filter((r) => String(r.local || "").trim() === String(local).trim() && String(r.tipo) !== "parcial" && (Number(r.ts) || 0) <= tsHasta)
-    .sort((a, b) => Number(a.ts) - Number(b.ts)).pop();
+  const filaLoc = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
+  const sinConteo = _filaUsaAjustes(filaLoc); // sin conteo inicial: si hay uno viejo sirve de base; si no, se arranca de cero (remitos y lista de sabores)
+  const soloLista = !!filaLoc && _paisDeLocal(filaLoc) === "Chile"; // Chile: siempre el promedio de la lista
+  const hayInv = !!ss.getSheetByName("Inventarios");
+  if (!sinConteo && !hayInv) return {};
+  const base = (soloLista || !hayInv ? null : _leerCrudo("Inventarios").filter((r) => String(r.local || "").trim() === String(local).trim() && String(r.tipo) !== "parcial" && (Number(r.ts) || 0) <= tsHasta)
+    .sort((a, b) => Number(a.ts) - Number(b.ts)).pop()) || (sinConteo ? { camara: "{}", ts: 0 } : null);
   if (!base) return {};
   const catalogo = {};
   _leerCrudo("Sabores").forEach((sb) => { catalogo[String(sb.id)] = sb; });
@@ -3991,7 +3999,7 @@ function controlStock(empleado) {
     }
     filas.push(fila);
   });
-  return { ok: true, locales: filas };
+  return { ok: true, locales: filas, ajustes: _ajustesAbiertos() };
 }
 
 /** Detalle de un conteo de un local (solo supervisión): cámara + local = total por rubro y por producto, y la diferencia de la cámara contra el inicial. */
@@ -4660,7 +4668,7 @@ function _kilosSoloConteo(fila) {
 }
 
 /** (1.118.0) Panel de locales (solo admin): opciones que se prenden y apagan por local, en vez de editar la hoja a mano. */
-const LOCAL_OPCIONES = ["activo", "venta_dia", "control_equipos", "stock_valorizado", "ver_diferencias", "kilos_reales", "kilos_conteo", "escaner_salida", "escaner_conteo", "sin_escaner", "produccion", "ingreso_solo_produccion", "lleva_insumos"]
+const LOCAL_OPCIONES = ["activo", "venta_dia", "control_equipos", "stock_valorizado", "ver_diferencias", "kilos_reales", "kilos_conteo", "escaner_salida", "escaner_conteo", "sin_escaner", "produccion", "ingreso_solo_produccion", "ajuste_stock", "lleva_insumos"]
   .concat(RUBROS_PEDIDO.map((r) => "lleva_" + r))
   .concat(["vasquetas", "baldes", "icepops", "glutenfree", "chocolateria"].map((r) => "produce_" + r));
 /** (1.120.0) Rubros que fabrica un local: la columna Locales.produccion_rubros es una lista («vasquetas,icepops»; vacía = todos). En el panel se ven como un interruptor por rubro (produce_<rubro>). */
@@ -4709,6 +4717,11 @@ function _escribirEnLocal(nombre, valores) {
   let idx = -1;
   for (let i = 1; i < filas.length; i++) if (String(filas[i][colNombre]).trim() === String(nombre).trim()) { idx = i; break; }
   if (idx < 0) return { ok: false, error: "No se encontró el local " + nombre + "." };
+  if (valores.ajuste_stock !== undefined && headers.indexOf("ajuste_stock") < 0) { // (1.151.0) esta columna se crea sola la primera vez que se prende la opción
+    if (sheet.getMaxColumns() <= headers.length) sheet.insertColumnAfter(sheet.getMaxColumns());
+    sheet.getRange(1, headers.length + 1).setValue("ajuste_stock");
+    headers.push("ajuste_stock");
+  }
   const faltan = Object.keys(valores).filter((k) => headers.indexOf(k) < 0);
   if (faltan.length) return { ok: false, error: "Falta la columna «" + faltan.join("», «") + "» en la hoja Locales." };
   Object.keys(valores).forEach((k) => _escribirCeldaSinAdivinar(sheet.getRange(idx + 1, headers.indexOf(k) + 1), valores[k]));
@@ -5018,7 +5031,8 @@ const MOV_AUDITORIA_TEXTOS = {
   equipo_aprobado: "Aprobó un dispositivo", equipo_rechazado: "Rechazó un dispositivo", equipo_quitado: "Quitó un dispositivo", equipo_codigo_generado: "Generó un código de dispositivo",
   equipo_vinculado_admin: "Vinculó un dispositivo", eliminar_registro: "Borró un movimiento", anular_antes_de_conteo: "Anuló un movimiento anterior al conteo",
   cambio_sabor: "Cambio de sabor", cambiar_vencimiento: "Cambió un vencimiento", merma: "Merma", traslado_enviado: "Traslado enviado", traslado_recibido: "Traslado recibido",
-  traslado_cancelado: "Canceló un traslado", devolucion_por_companero: "Devolución por un compañero"
+  traslado_cancelado: "Canceló un traslado", devolucion_por_companero: "Devolución por un compañero",
+  ajuste_pedido: "Pidió un ajuste de stock", ajuste_habilitado: "Habilitó un ajuste de stock", ajuste_rechazado: "Rechazó un ajuste de stock", ajuste_stock: "Ajuste de stock"
 };
 const MOV_AUDITORIA_OMITIR = ["anular", "etiquetar", "pin_bloqueado", "pin_creado", "login_gestion_sin_pin", "login_admin_codigo", "gestion_bloqueada", "cambio_pin_propio", "auditoria_decision", "modo_libre_movimiento"];
 function _movAudTexto(accion) {
@@ -5615,6 +5629,156 @@ function _eliminarCrudo(hoja, id) {
     if (String(datos[i][colId]) === String(id)) { sheet.deleteRow(i + 1); if (HOJAS_CACHE[hoja]) _invalidarHojaCache(hoja); return { ok: true }; }
   }
   return { ok: false, error: "No se encontró id " + id + " en " + hoja };
+}
+
+/* ============================================================
+   AJUSTE DE STOCK A PEDIDO (1.150.0)
+   Los locales de Chile cargan todo desde Ingreso y no hacen conteo inicial. Si un número no coincide, el responsable pide un
+   ajuste con un motivo, supervisión lo habilita con su PIN por 24 h y el responsable corrige solo los sabores que hagan falta.
+   Se guarda como un movimiento «cambio»/«conteo_parcial» con la diferencia: no cuenta como consumo y anularlo lo revierte.
+   Hoja Ajustes (se crea sola). estado: pendiente → habilitado → hecho, o rechazado.
+============================================================ */
+const COLUMNAS_AJUSTES = ["id", "clienteId", "local", "motivo", "estado", "pedido_por", "pedido_por_id", "pedido_ts", "resuelto_por", "resuelto_ts", "resuelto_motivo", "hasta", "hecho_por", "hecho_ts", "registro_id"];
+const AJUSTE_HORAS = 24;
+const AJUSTE_ROLES = ["admin", "supervisor", "encargado", "turno"];
+
+function _hojaAjustes() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName("Ajustes");
+  if (!sh) {
+    sh = ss.insertSheet("Ajustes");
+    sh.getRange(1, 1, 1, COLUMNAS_AJUSTES.length).setValues([COLUMNAS_AJUSTES]).setFontWeight("bold").setBackground("#2A1E17").setFontColor("#FFFFFF");
+    sh.setFrozenRows(1);
+    delete _MEMO_HOJAS["Ajustes"];
+  }
+  return sh;
+}
+
+function _leerAjustes() {
+  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Ajustes")) return [];
+  return _leerCrudo("Ajustes");
+}
+
+function _ajustePublico(a) {
+  return { id: a.id, local: String(a.local || ""), motivo: String(a.motivo || ""), estado: String(a.estado || ""), pedidoPor: String(a.pedido_por || ""), pedidoTs: Number(a.pedido_ts) || 0,
+    resueltoPor: String(a.resuelto_por || ""), resueltoTs: Number(a.resuelto_ts) || 0, respuesta: String(a.resuelto_motivo || ""), hasta: Number(a.hasta) || 0 };
+}
+
+function _ajusteAbierto(a) { return a.estado === "pendiente" || (a.estado === "habilitado" && Number(a.hasta) > Date.now()); }
+
+/** (1.151.0) Sin conteo inicial y con ajuste a pedido: siempre en Chile y en los locales con Locales.ajuste_stock=SI (salvo con kilos reales, donde el stock se corrige con un conteo). */
+function _filaUsaAjustes(f) {
+  if (!f) return false;
+  return _paisDeLocal(f) === "Chile" || (_esVerdadero(f.ajuste_stock) === true && _esVerdadero(f.kilos_reales) !== true);
+}
+function _localUsaAjustes(local) {
+  const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
+  return _filaUsaAjustes(f);
+}
+
+/** Lo que el local necesita ver: el pedido abierto o, durante 48 h, la respuesta si se lo rechazaron. */
+function _ajusteDatos(local) {
+  try {
+    if (!_localUsaAjustes(local)) return null;
+    const mios = _leerAjustes().filter((a) => String(a.local).trim() === String(local).trim()).sort((a, b) => Number(b.pedido_ts) - Number(a.pedido_ts));
+    const u = mios.filter(_ajusteAbierto)[0] || mios[0];
+    if (!u) return null;
+    if (_ajusteAbierto(u) || (u.estado === "rechazado" && Date.now() - Number(u.resuelto_ts) < 48 * 3600000)) return _ajustePublico(u);
+    return null;
+  } catch (err) { return null; }
+}
+
+function _ajustesAbiertos() {
+  try { return _leerAjustes().filter(_ajusteAbierto).sort((a, b) => Number(a.pedido_ts) - Number(b.pedido_ts)).map(_ajustePublico); } catch (err) { return []; }
+}
+
+function pedirAjuste(clienteId, local, motivo, empleado) {
+  local = String(local || "").trim(); motivo = String(motivo || "").trim().slice(0, 200);
+  if (AJUSTE_ROLES.indexOf(empleado.rol) === -1) return { ok: false, error: "El ajuste lo pide un responsable." };
+  if (!local || !_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
+  if (!_localUsaAjustes(local)) return { ok: false, error: "Este local no usa ajustes a pedido." };
+  if (motivo.length < 3) return { ok: false, error: "Escribí el motivo." };
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    const abierto = _leerAjustes().filter((a) => String(a.local).trim() === local && _ajusteAbierto(a))[0];
+    if (abierto) {
+      if (clienteId && String(abierto.clienteId) === String(clienteId)) return { ok: true, repetido: true, ajuste: _ajustePublico(abierto) };
+      return { ok: false, error: "Ya hay un ajuste pedido para este local.", ajuste: _ajustePublico(abierto) };
+    }
+    _hojaAjustes();
+    const fila = { clienteId: clienteId || "", local: local, motivo: motivo, estado: "pendiente", pedido_por: empleado.nombre, pedido_por_id: empleado.id, pedido_ts: Date.now() };
+    const w = _escribirCrudo("Ajustes", fila);
+    _auditar("ajuste_pedido", empleado.id, empleado.nombre, local + ": " + motivo);
+    return { ok: true, ajuste: _ajustePublico(Object.assign({ id: w.id }, fila)) };
+  } finally { lock.releaseLock(); }
+}
+
+function decidirAjuste(ajusteId, decision, motivo, pin, empleado) {
+  if (!_soloSupervision(empleado)) return { ok: false, error: "Esto lo decide supervisión." };
+  if (decision !== "habilitar" && decision !== "rechazar") return { ok: false, error: "Falta la decisión." };
+  motivo = String(motivo || "").trim().slice(0, 200);
+  if (decision === "rechazar" && motivo.length < 3) return { ok: false, error: "Escribí por qué lo rechazás: lo ve el local." };
+  const previo = _leerAjustes().filter((x) => String(x.id) === String(ajusteId))[0];
+  if (!previo) return { ok: false, error: "No se encontró el pedido." };
+  if (decision === "habilitar") { const ep = _exigirPinAdmin(empleado, pin, previo.local); if (ep) return ep; }
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    const a = _leerAjustes().filter((x) => String(x.id) === String(ajusteId))[0];
+    if (!a || a.estado !== "pendiente") return { ok: false, error: "Ese pedido ya fue respondido." };
+    const ahora = Date.now();
+    const cambios = { estado: decision === "habilitar" ? "habilitado" : "rechazado", resuelto_por: empleado.nombre, resuelto_ts: ahora, resuelto_motivo: motivo, hasta: decision === "habilitar" ? ahora + AJUSTE_HORAS * 3600000 : "" };
+    _actualizarCrudo("Ajustes", a.id, cambios);
+    _auditar(decision === "habilitar" ? "ajuste_habilitado" : "ajuste_rechazado", empleado.id, empleado.nombre, a.local + ": pedido de " + a.pedido_por + " (" + a.motivo + ")" + (motivo ? " · " + motivo : ""));
+    return { ok: true, ajuste: _ajustePublico(Object.assign({}, a, cambios)) };
+  } finally { lock.releaseLock(); }
+}
+
+/** items = {idSabor: lo que hay de verdad}. Solo se tocan esos sabores. Al guardar, el permiso se cierra. */
+function guardarAjuste(clienteId, ajusteId, local, items, empleado) {
+  local = String(local || "").trim();
+  if (AJUSTE_ROLES.indexOf(empleado.rol) === -1) return { ok: false, error: "El ajuste lo carga un responsable." };
+  if (!local || !_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
+  const filaLocal = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === local)[0];
+  if (!filaLocal) return { ok: false, error: "No se encontró ese local." };
+  if (_esVerdadero(filaLocal.kilos_reales) === true) return { ok: false, error: "En un local con kilos reales el stock se corrige con un conteo." };
+  const pais = _paisDeLocal(filaLocal), porId = {}, nuevos = {};
+  _leerCrudo("Sabores").forEach((sab) => { if (_saborEnPais(sab, pais)) porId[String(sab.id)] = sab; });
+  const ids = Object.keys(items || {});
+  for (let i = 0; i < ids.length; i++) {
+    const id = String(ids[i]), crudo = items[ids[i]], n = Number(crudo);
+    if (!porId[id]) return { ok: false, error: "Hay un sabor que este local no lleva." };
+    if (crudo === "" || crudo === null || !isFinite(n) || n < 0 || Math.floor(n) !== n) return { ok: false, error: "Las cantidades tienen que ser números enteros, 0 o más." };
+    nuevos[id] = n;
+  }
+  if (!Object.keys(nuevos).length) return { ok: false, error: "No hay sabores cargados." };
+  const imposible = _conteoImposible(nuevos, {}, {}, porId);
+  if (imposible) return { ok: false, error: imposible };
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    if (clienteId) {
+      const ya = _leerUltimasFilas("Registros", 500).filter((r) => r.clienteId && String(r.clienteId) === String(clienteId))[0];
+      if (ya) return { ok: true, id: ya.id, repetido: true };
+    }
+    const a = _leerAjustes().filter((x) => String(x.id) === String(ajusteId) && String(x.local).trim() === local)[0];
+    if (!a || a.estado !== "habilitado") return { ok: false, error: "Este ajuste no está habilitado." };
+    if (!(Number(a.hasta) > Date.now())) return { ok: false, error: "Pasaron las 24 horas del permiso. Pedí un ajuste nuevo." };
+    const stock = _stockActualLocal(local), deltas = {};
+    Object.keys(nuevos).forEach((id) => { const d = nuevos[id] - (Number(stock[id]) || 0); if (d !== 0) deltas[id] = d; });
+    if (!Object.keys(deltas).length) return { ok: false, error: "Lo que cargaste es igual a lo que ya dice la app: no hay nada para ajustar." };
+    const ts = Date.now();
+    const r = _escribirCrudo("Registros", {
+      clienteId: clienteId || "", tipo: "cambio", local: local, empleadoId: empleado.id, empleado: empleado.nombre,
+      items: JSON.stringify(deltas), total: Object.keys(deltas).reduce((x, id) => x + Math.abs(deltas[id]), 0), remito: "", ts: ts, anulado_por: "", anulado_ts: "",
+      motivo: "Ajuste de stock habilitado por " + a.resuelto_por + ": " + a.motivo, foto_remito: "", subtipo: "conteo_parcial", kilos: "", vencimientos: "", pesos: "", rotulos: "",
+    });
+    _actualizarCrudo("Ajustes", a.id, { estado: "hecho", hecho_por: empleado.nombre, hecho_ts: ts, registro_id: r.id });
+    _auditar("ajuste_stock", empleado.id, empleado.nombre, local + ": " + Object.keys(deltas).map((id) => porId[id].nombre + " " + (deltas[id] > 0 ? "+" : "") + deltas[id]).join(", ") + " · " + a.motivo);
+    _invalidarCacheDatos(local);
+    return { ok: true, id: r.id, ts: ts, cambios: Object.keys(deltas).length };
+  } finally { lock.releaseLock(); }
 }
 
 /* ============================================================

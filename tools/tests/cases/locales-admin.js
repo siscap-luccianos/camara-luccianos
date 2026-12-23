@@ -177,6 +177,19 @@ const { chromium } = require("playwright");
   ok(gb.enPie && gb.abajo <= gb.alto + 1 && gb.abajo > gb.alto - 140, "«Guardar» está en un pie fijo, abajo de la hoja, aunque estén todas las secciones abiertas");
   await page.click("[data-la-cerrar]");
 
+  // 3f) «Ajuste de stock (sin conteo inicial)»: se prende por local; no va con kilos reales
+  await page.click("[data-la-l='Marruecos']"); await page.waitForSelector(".laBox"); await abrirTodo();
+  await page.click("[data-la-k='ajuste_stock']");
+  await page.locator("[data-sec='Operación']").screenshot({ path: "ajuste-opcion.png" });
+  posts.length = 0; await page.click("[data-la-guardar]"); await page.waitForTimeout(700);
+  ok(posts.some(p => p.accion === "guardarLocalAdmin" && p.local === "Marruecos" && p.opciones.ajuste_stock === true), "prender «Ajuste de stock» en Marruecos lo guarda");
+  ok(/Ajuste de stock/.test(await page.innerText("[data-la-l='Marruecos']")), "la lista lo muestra como etiqueta");
+  await page.click("[data-la-l='Torreon Mar del Plata']"); await page.waitForSelector(".laBox"); await abrirTodo();
+  ok(await page.$eval("[data-la-k='ajuste_stock']", e => e.disabled) && /Kilos reales/.test(await page.innerText("[data-hint='ajuste_stock']")), "con «Kilos reales» queda bloqueado y dice por qué");
+  await page.click("[data-la-paisset='Chile']");
+  ok(/En Chile/.test(await page.innerText("[data-hint='ajuste_stock']")), "en Chile avisa que ya está siempre prendido");
+  await page.click("[data-la-cerrar]");
+
   // 4) alta de un local nuevo
   await page.click("[data-la-nuevo]"); await page.waitForSelector("#laN");
   await page.fill("#laN", "Palermo CABA"); await page.fill("#laR", "CABA");
