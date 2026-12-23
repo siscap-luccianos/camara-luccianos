@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.156.0";
+const BACKEND_VERSION = "1.157.0";
 
 function doPost(e) {
   let resultado;
@@ -6282,6 +6282,7 @@ function ingresoInsumos(clienteId, local, items, remito, empleado, abiertas) {
     if (!porId[id]) return { ok: false, error: "Hay un insumo que no se usa en este local." };
     if (_esDeposito(local) || !(Number(porId[id].cantidad_maestra) > 0)) return { ok: false, error: "La caja abierta solo se carga en insumos «por caja» de un local." };
     if (!isFinite(n) || NIVELES_INSUMO.indexOf(n) === -1) return { ok: false, error: "El nivel de la caja abierta tiene que ser vacía, ¼, ½, ¾ o llena." };
+    // (1.157.0) Nivel 0 (sin caja abierta) es una carga inicial válida: el cliente lo manda para los insumos que no tienen nivel marcado.
     bases[id] = n;
   }
   const hayBases = Object.keys(bases).length > 0;

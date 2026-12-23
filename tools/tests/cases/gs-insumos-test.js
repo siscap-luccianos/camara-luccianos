@@ -160,6 +160,20 @@ r=run("conteoInsumos('q3','PA',q3,ana)"); ok(r.ok&&r.cmp[301].neg===true&&r.cmp[
 montar(); r=run("conteoInsumos('q4','PA',q3,ana)"); ok(r.ok&&r.cmp[301].hab===null&&r.cmp[301].cons===null&&!r.cmp[301].ini,"sin ingresos ni base: sigue siendo «primer conteo» (sin consumo)");
 d=run("_datosSinCache('PA',ana)"); ok(d.insumos.conteos.length===1&&d.insumos.ultimoTs>0,"un conteo real sí figura como último conteo");
 
+// ---- 1.157.0: primer ingreso SIN marcar nivel = base con nivel 0 (sin caja abierta)
+montar(); run("_esDeposito=function(l){return l==='Planta'}");
+r=run("ingresoInsumos('z0','PA',{301:10,302:10},'',ana,{301:0,302:0})");
+ok(r.ok&&sb.T.ConteosInsumos.length===1&&sb.T.ConteosInsumos.every(function(c){return c.tipo==="base"})&&JSON.parse(sb.T.ConteosInsumos[0].cajas)[301]===10&&JSON.parse(sb.T.ConteosInsumos[0].items)[301].n===0,"primer ingreso con nivel 0: base de 10 cajas sin abierta");
+run("ingresoInsumos('z1','PA',{301:1},'',ana)"); sb.T.Registros.forEach(function(x,k){ x.ts=AHORA-(k?3:10)*DIA }); sb.T.ConteosInsumos.forEach(function(c){ c.ts=AHORA-10*DIA });
+sb.qz={301:{c:10,n:.5}};
+r=run("conteoInsumos('qz','PA',qz,ana)");
+ok(r.ok&&r.cmp[301].hab===10&&r.cmp[301].ing===1&&r.cmp[301].deb===11&&r.cmp[301].con===10.5&&r.cmp[301].cons===.5&&r.cmp[301].base===true,"conteo: Stock inicial 10 + ingreso 1 = debería haber 11 vs contó 10,5 → consumo 0,5");
+run("ingresoInsumos('z2','PA',{301:1},'',ana,{301:0})"); // ya tiene datos: no es carga inicial
+r=run("ingresoInsumos('z3','PA',{301:1},'',ana,{301:0})"); ok(!r.ok&&/primera vez/.test(r.error),"con nivel 0 tampoco vale la carga inicial si ya hay conteo o ingresos");
+// compat: base con nivel previo y mixto (302 base nivel 0, 303 por unidad sin abiertas)
+montar(); run("_esDeposito=function(l){return l==='Planta'}");
+r=run("ingresoInsumos('z4','PA',{301:2,303:5},'',ana,{301:.75})"); ok(r.ok&&sb.T.ConteosInsumos.length===1&&JSON.parse(sb.T.ConteosInsumos[0].cajas)[301]===2.75,"ingreso mixto: base solo para el insumo por caja; el por unidad queda como ingreso");
+
 // ---- 1.155.0: la carga inicial se ve (cargas) y se corrige mientras no haya conteo
 montar(); run("_esDeposito=function(l){return l==='Planta'}");
 sb.sup={id:"e9",nombre:"Sup",rol:"supervisor"}; sb.tur={id:"e8",nombre:"Tur",rol:"turno",local:"PA"};

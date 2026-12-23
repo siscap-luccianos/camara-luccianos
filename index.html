@@ -2186,7 +2186,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.284.0";
+const FRONTEND_VERSION = "1.285.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -6977,7 +6977,7 @@ async function insIngConfirmar(){
   if(S.insBusy) return;
   const E=insIngEstado(), items={}, abiertas={};
   Object.keys(E.cart).forEach(id=>{ const q=Math.floor(+E.cart[id]||0); if(q>0) items[id]=q });
-  S.insumos.lista.forEach(i=>{ if(insPrimera(i)&&E.ab&&E.ab[i.id]!==undefined&&E.ab[i.id]!==null) abiertas[i.id]=E.ab[i.id] });
+  S.insumos.lista.forEach(i=>{ if(!insPrimera(i)) return; const n=E.ab&&E.ab[i.id]; const marcado=n!==undefined&&n!==null; if(marcado) abiertas[i.id]=n; else if(items[i.id]) abiertas[i.id]=0 }); /* carga inicial: sin nivel elegido = sin caja abierta (0) */
   if(!Object.keys(items).length&&!Object.keys(abiertas).length) return;
   S.insBusy=true; renderApp();
   try{
