@@ -1,0 +1,11 @@
+Recibido de la Planta ⇒ Received from the Plant
+Recibido de ⇒ Received from
+Carga inicial ⇒ Initial load
+Último conteo ⇒ Last count
+Sin conteo todavía ⇒ No count yet
+Consumo semana ⇒ Weekly usage
+Cons. sem ⇒ Wk usage
+Había: 0 (el local arrancó con los ingresos) ⇒ There was: 0 (the store started with the deliveries)
+carga inicial ⇒ initial load
+El primer conteo se compara con lo que ingresó. ⇒ The first count is compared with what came in.
+(el local arrancó con los ingresos) ⇒ (the store started with the deliveries)

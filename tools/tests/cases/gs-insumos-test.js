@@ -127,4 +127,35 @@ r=run("registrar('e4','ingreso','Sin',{301:1},'R',ana)"); ok(!r.ok&&/no lleva in
 run("T.Locales[0].lleva_insumos='SI'");
 let o=run("_opcionesDeLocal(T.Locales[2])"); ok(o.lleva_insumos===false&&o.lleva_icepops===true,"panel: insumos arranca apagado, el resto de los rubros prendido");
 ok(run("LOCAL_OPCIONES").includes("lleva_insumos"),"panel: lleva_insumos es una opción editable");
+
+// ---- 1.154.0: carga inicial (primer ingreso con la caja abierta) y primer conteo contra ingresos
+montar(); sb.T.Locales.forEach(function(l){ l.deposito=undefined }); run("_esDeposito=function(l){return l==='Planta'}");
+r=run("ingresoInsumos('b1','PA',{301:2},'',ana,{301:.75})");
+ok(r.ok&&sb.T.Registros.length===1&&sb.T.ConteosInsumos.length===1&&sb.T.ConteosInsumos[0].tipo==="base","primer ingreso con abierta: guarda el ingreso y un punto de partida (base)");
+ok(JSON.parse(sb.T.ConteosInsumos[0].cajas)[301]===2.75&&sb.T.ConteosInsumos[0].ts===sb.T.Registros[0].ts,"la base = cerradas que llegan + abierta (2,75), con el mismo ts del ingreso");
+d=run("_datosSinCache('PA',ana)");
+ok(d.insumos.stock[301]===2.75&&!d.insumos.ing[301],"stock = base 2,75 (el ingreso no se suma dos veces)");
+ok(d.insumos.conteos.length===0&&d.insumos.ultimoTs===0,"la base NO es un conteo: sin «último conteo» ni movimientos de conteo");
+ok(d.insumos.ult[301]&&d.insumos.ult[301].base===true,"ult marca el punto de partida como base");
+r=run("ingresoInsumos('b2','PA',{301:1},'',ana,{301:.5})"); ok(!r.ok&&/primera vez/.test(r.error),"la carga inicial solo vale la primera vez: "+(r.error||"").slice(0,70));
+r=run("ingresoInsumos('b3','PA',{303:5},'',ana,{303:.5})"); ok(!r.ok&&/por caja/.test(r.error),"abierta en un insumo por unidad se rechaza");
+r=run("ingresoInsumos('b4','Planta',{302:5},'',ana,{302:.5})"); ok(!r.ok&&/por caja/.test(r.error),"abierta en la Planta se rechaza");
+r=run("ingresoInsumos('b5','PA',{302:5},'',ana,{302:.4})"); ok(!r.ok&&/nivel/.test(r.error),"nivel inválido se rechaza");
+r=run("ingresoInsumos('b6','PA',{},'',ana,{302:0})"); ok(r.ok&&sb.T.Registros.length===1&&JSON.parse(sb.T.ConteosInsumos[1].cajas)[302]===0,"solo nivel (Vacía), sin cajas: base 0 y sin ingreso vacío");
+r=run("ingresoInsumos('b1','PA',{301:2},'',ana,{301:.75})"); ok(r.repetido===true||!r.ok,"mismo clienteId no duplica");
+sb.T.ConteosInsumos.forEach(function(c){ c.ts=AHORA-10*DIA }); sb.T.Registros.forEach(function(x){ x.ts=AHORA-10*DIA });
+r=run("ingresoInsumos('b7','PA',{301:1},'',ana)"); ok(r.ok,"siguiente ingreso: solo cajas"); sb.T.Registros[sb.T.Registros.length-1].ts=AHORA-4*DIA;
+sb.q1={301:{c:3,n:.25}};
+r=run("conteoInsumos('q1','PA',q1,ana)");
+ok(r.ok&&r.cmp[301].hab===2.75&&r.cmp[301].ing===1&&r.cmp[301].deb===3.75&&r.cmp[301].con===3.25&&r.cmp[301].cons===.5&&r.cmp[301].base===true&&r.cmp[301].dias===10,"1er conteo contra la base: había 2,75 + 1 = 3,75, contó 3,25 → consumo 0,5 en 10 días");
+// sin base: solo ingresos
+montar(); run("_esDeposito=function(l){return l==='Planta'}");
+run("ingresoInsumos('s1','PA',{301:2},'',ana)"); sb.T.Registros[0].ts=AHORA-8*DIA; run("ingresoInsumos('s2','PA',{301:1},'',ana)"); sb.T.Registros[1].ts=AHORA-3*DIA;
+sb.q2={301:{c:2,n:.5}};
+r=run("conteoInsumos('q2','PA',q2,ana)");
+ok(r.ok&&r.cmp[301].hab===0&&r.cmp[301].ing===3&&r.cmp[301].deb===3&&r.cmp[301].cons===.5&&r.cmp[301].ini===true&&r.cmp[301].dias===8&&r.cmp[301].desde===sb.T.Registros[0].ts,"1er conteo contra ingresos (sin base): había 0 + 3 = 3, contó 2,5 → consumo 0,5 en 8 días");
+sb.q3={301:{c:5,n:0}}; montar(); run("ingresoInsumos('n1','PA',{301:2},'',ana)"); sb.T.Registros[0].ts=AHORA-5*DIA;
+r=run("conteoInsumos('q3','PA',q3,ana)"); ok(r.ok&&r.cmp[301].neg===true&&r.cmp[301].cons===-3,"si el consumo da negativo se marca");
+montar(); r=run("conteoInsumos('q4','PA',q3,ana)"); ok(r.ok&&r.cmp[301].hab===null&&r.cmp[301].cons===null&&!r.cmp[301].ini,"sin ingresos ni base: sigue siendo «primer conteo» (sin consumo)");
+d=run("_datosSinCache('PA',ana)"); ok(d.insumos.conteos.length===1&&d.insumos.ultimoTs>0,"un conteo real sí figura como último conteo");
 console.log(f?("\n"+f+" FALLAS"):"\nTODO OK"); process.exit(f?1:0);

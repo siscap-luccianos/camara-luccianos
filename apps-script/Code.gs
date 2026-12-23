@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.153.0";
+const BACKEND_VERSION = "1.154.0";
 
 function doPost(e) {
   let resultado;
@@ -117,7 +117,7 @@ function _despacharConSesion(accion, body, empleado) {
     case "leerRemito": return leerRemito(body.foto, body.mime, body.local, empleado);
     case "conteo": return conteo(body.clienteId, body.local, body.items, empleado, body.vencimientos, body.kilos, body.pesos, undefined, body.rotulos);
     case "conteoInsumos": return conteoInsumos(body.clienteId, body.local, body.items, empleado);
-    case "ingresoInsumos": return ingresoInsumos(body.clienteId, body.local, body.items, body.remito, empleado);
+    case "ingresoInsumos": return ingresoInsumos(body.clienteId, body.local, body.items, body.remito, empleado, body.abiertas);
     case "conteoParcial": return conteoParcial(body.clienteId, body.local, body.rubro, body.items, empleado, body.kilos, body.kilosDelta, body.pesos, body.rotulos, body.reapertura === true);
     case "guardarInventario": return guardarInventario(body.clienteId, body.local, body.items, body.camaraKg, empleado, body.pedidoId, body.camaraContada);
     case "corregirInventario": return corregirInventario(body.local, body.inventarioId, body.saborId, body.valor, body.motivo, empleado);
@@ -6047,7 +6047,7 @@ function trasladosLista(local, empleado) {
    Los conteos van a la hoja ConteosInsumos (se crea sola) y NO tocan el Stock ni los conteos inicial/parcial/cierre de helado.
    Los ingresos son un Registro (tipo ingreso, subtipo "insumos", items en cajas); la Planta los envía con el traslado de siempre.
 ============================================================ */
-const COLUMNAS_CONTEOS_INSUMOS = ["id", "clienteId", "local", "ts", "empleadoId", "empleado", "items", "cajas", "cmp", "dias"];
+const COLUMNAS_CONTEOS_INSUMOS = ["id", "clienteId", "local", "ts", "empleadoId", "empleado", "items", "cajas", "cmp", "dias", "tipo"];
 const NIVELES_INSUMO = [0, 0.25, 0.5, 0.75, 1];
 const ROLES_INSUMOS = ["admin", "supervisor", "encargado", "turno"];
 
@@ -6058,6 +6058,11 @@ function _hojaConteosInsumos() {
     sh = ss.insertSheet("ConteosInsumos");
     sh.getRange(1, 1, 1, COLUMNAS_CONTEOS_INSUMOS.length).setValues([COLUMNAS_CONTEOS_INSUMOS]).setFontWeight("bold").setBackground("#2A1E17").setFontColor("#FFFFFF");
     sh.setFrozenRows(1);
+  }
+  else { // (1.154.0) hojas viejas: agregar la columna «tipo» (vacío = conteo común; «base» = carga inicial de un primer ingreso)
+    const lc = Math.max(1, sh.getLastColumn());
+    const hd = sh.getRange(1, 1, 1, lc).getValues()[0].map((h) => String(h));
+    if (hd.indexOf("tipo") === -1) sh.getRange(1, lc + 1).setValue("tipo").setFontWeight("bold").setBackground("#2A1E17").setFontColor("#FFFFFF");
   }
   delete _MEMO_HOJAS["ConteosInsumos"];
   return sh;
@@ -6078,10 +6083,13 @@ function _insumosDeLocal(local, filaLocal, saboresFilas, todosReg) {
     .sort((a, b) => a.orden - b.orden);
   const ids = {};
   lista.forEach((i) => { ids[i.id] = true; });
-  const conteos = _leerConteosInsumos(local).map((r) => ({ id: String(r.id), ts: Number(r.ts), empleado: String(r.empleado || ""), items: _jsonObj(r.items, {}), cajas: _jsonObj(r.cajas, {}), cmp: _jsonObj(r.cmp, {}), dias: Number(r.dias) || 0 }));
+  const conteos = _leerConteosInsumos(local).map((r) => ({ id: String(r.id), ts: Number(r.ts), empleado: String(r.empleado || ""), items: _jsonObj(r.items, {}), cajas: _jsonObj(r.cajas, {}), cmp: _jsonObj(r.cmp, {}), dias: Number(r.dias) || 0, tipo: String(r.tipo || "") }));
+  // (1.154.0) Una «base» (carga inicial con la caja abierta, en el primer ingreso) vale como punto de partida del stock pero NO es un conteo:
+  // no figura en Movimientos, ni cuenta como «último conteo», ni aporta consumo.
+  const reales = conteos.filter((c) => c.tipo !== "base");
   const ult = {};
-  conteos.forEach((c) => { Object.keys(c.cajas).forEach((id) => { if (ids[id] && !ult[id]) ult[id] = { ts: c.ts, cajas: Number(c.cajas[id]) || 0 }; }); });
-  const ing = {}, sal = {};
+  conteos.forEach((c) => { Object.keys(c.cajas).forEach((id) => { if (ids[id] && !ult[id]) ult[id] = { ts: c.ts, cajas: Number(c.cajas[id]) || 0, base: c.tipo === "base" }; }); });
+  const ing = {}, sal = {}, ing1 = {}, ingTodos = {};
   (todosReg || []).forEach((r) => {
     if (r.anulado_ts || r.anulado_por) return;
     const t = String(r.tipo || "");
@@ -6089,14 +6097,15 @@ function _insumosDeLocal(local, filaLocal, saboresFilas, todosReg) {
     const its = _jsonObj(r.items, {}), ts = Number(r.ts) || 0;
     Object.keys(its).forEach((id) => {
       if (!ids[id]) return;
-      if (ult[id] && ts <= ult[id].ts) return;
       const q = Number(its[id]) || 0;
-      if (t === "ingreso") ing[id] = (ing[id] || 0) + q; else sal[id] = (sal[id] || 0) + q;
+      if (t === "ingreso" && q > 0) ingTodos[id] = (ingTodos[id] || 0) + q;
+      if (ult[id] && ts <= ult[id].ts) return;
+      if (t === "ingreso") { ing[id] = (ing[id] || 0) + q; if (q > 0 && (!ing1[id] || ts < ing1[id])) ing1[id] = ts; } else sal[id] = (sal[id] || 0) + q;
     });
   });
   const stock = {};
   lista.forEach((i) => { stock[i.id] = _r2((ult[i.id] ? ult[i.id].cajas : 0) + (ing[i.id] || 0) - (sal[i.id] || 0)); });
-  return { lista: lista, stock: stock, ing: ing, sal: sal, ult: ult, conteos: conteos.slice(0, 12), deposito: _esDeposito(local), ultimoTs: conteos.length ? conteos[0].ts : 0 };
+  return { lista: lista, stock: stock, ing: ing, sal: sal, ult: ult, ing1: ing1, ingTodos: ingTodos, conteos: reales.slice(0, 12), deposito: _esDeposito(local), ultimoTs: reales.length ? reales[0].ts : 0 };
 }
 function _insumosParaRol(ins, empleado) {
   if (!ins || empleado.rol === "colaborador") return null;
@@ -6144,10 +6153,17 @@ function conteoInsumos(clienteId, local, items, empleado) {
     const ahora = Date.now();
     const cmp = {};
     Object.keys(limpio).forEach((id) => {
-      const u = info.ult[id], hab = u ? u.cajas : null, ing = info.ing[id] || 0, sal = info.sal[id] || 0;
+      const u = info.ult[id], ing = info.ing[id] || 0, sal = info.sal[id] || 0;
+      // (1.154.0) Sin conteo ni base pero con ingresos: el local arranca de cero con esos ingresos → «Había» = 0 y SÍ hay consumo.
+      const arranque = !u && ing > 0;
+      const hab = u ? u.cajas : (arranque ? 0 : null);
       const deb = hab === null ? null : _r2(hab + ing - sal), con = cajas[id];
       const cons = deb === null ? null : _r2(deb - con);
-      cmp[id] = { hab: hab, ing: ing, sal: sal, deb: deb, con: con, cons: cons, dias: u ? Math.max(1, Math.round((ahora - u.ts) / 864e5)) : 0, neg: cons !== null && cons < 0 };
+      const desde = u ? u.ts : (arranque ? info.ing1[id] : 0);
+      cmp[id] = { hab: hab, ing: ing, sal: sal, deb: deb, con: con, cons: cons, dias: desde ? Math.max(1, Math.round((ahora - desde) / 864e5)) : 0, neg: cons !== null && cons < 0 };
+      if (arranque) cmp[id].ini = true;
+      cmp[id].desde = desde || 0;
+      if (u && u.base) cmp[id].base = true;
     });
     const dias = info.ultimoTs ? Math.max(1, Math.round((ahora - info.ultimoTs) / 864e5)) : 0;
     const r = _escribirCrudo("ConteosInsumos", { clienteId: clienteId || "", local: local, ts: ahora, empleadoId: empleado.id, empleado: empleado.nombre, items: JSON.stringify(limpio), cajas: JSON.stringify(cajas), cmp: JSON.stringify(cmp), dias: dias });
@@ -6158,7 +6174,7 @@ function conteoInsumos(clienteId, local, items, empleado) {
 }
 
 /** Ingreso de insumos: cajas (insumos «por caja») o unidades (insumos «por unidad»). El remito o motivo es opcional. Sin lector de remito, vencimiento ni kilos. */
-function ingresoInsumos(clienteId, local, items, remito, empleado) {
+function ingresoInsumos(clienteId, local, items, remito, empleado, abiertas) {
   if (empleado.rol === "colaborador") return { ok: false, error: "Esta carga la hace un responsable." };
   if (!local) return { ok: false, error: "Falta el local." };
   if (!_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
@@ -6176,16 +6192,42 @@ function ingresoInsumos(clienteId, local, items, remito, empleado) {
     if (!isFinite(q) || q < 0 || Math.floor(q) !== q || q > 9999999) return { ok: false, error: "Las cantidades tienen que ser números enteros." };
     if (q > 0) { limpio[id] = q; total += q; }
   }
-  if (!total) return { ok: false, error: "No hay cantidades cargadas." };
+  // (1.154.0) Carga inicial: en el PRIMER ingreso de un insumo «por caja» (sin conteo ni ingresos antes) se puede cargar también el nivel de la caja abierta.
+  const bases = {};
+  const idsAb = Object.keys(abiertas || {}).filter((id) => abiertas[id] !== null && abiertas[id] !== undefined && abiertas[id] !== "");
+  for (let i = 0; i < idsAb.length; i++) {
+    const id = String(idsAb[i]), n = Number(abiertas[id]);
+    if (!porId[id]) return { ok: false, error: "Hay un insumo que no se usa en este local." };
+    if (_esDeposito(local) || !(Number(porId[id].cantidad_maestra) > 0)) return { ok: false, error: "La caja abierta solo se carga en insumos «por caja» de un local." };
+    if (!isFinite(n) || NIVELES_INSUMO.indexOf(n) === -1) return { ok: false, error: "El nivel de la caja abierta tiene que ser vacía, ¼, ½, ¾ o llena." };
+    bases[id] = n;
+  }
+  const hayBases = Object.keys(bases).length > 0;
+  if (!total && !hayBases) return { ok: false, error: "No hay cantidades cargadas." };
+  _hojaConteosInsumos();
   const lock = LockService.getScriptLock();
   lock.tryLock(10000);
   try {
+    if (hayBases) {
+      const filasSab = _leerCrudo("Sabores").filter((s) => _esVerdadero(s.activo) !== false);
+      const regsLocal = _leerCrudo("Registros").filter((r) => String(r.local || "").trim() === String(local).trim());
+      const info0 = _insumosDeLocal(local, filaLocal, filasSab, regsLocal);
+      const ya = Object.keys(bases).filter((id) => info0.ult[id] || (info0.ingTodos[id] || 0) > 0);
+      if (ya.length) return { ok: false, error: "La carga inicial solo vale la primera vez: " + ya.map((id) => String(porId[id].nombre)).join(", ") + " ya tiene conteo o ingresos." };
+    }
     if (clienteId) {
       const existente = _leerUltimasFilas("Registros", 500).filter((r) => r.clienteId && String(r.clienteId) === String(clienteId))[0];
       if (existente) return { ok: true, id: existente.id, repetido: true };
     }
     const ts = Date.now();
-    const r = _escribirCrudo("Registros", { clienteId: clienteId || "", tipo: "ingreso", local: local, empleadoId: empleado.id, empleado: empleado.nombre, items: JSON.stringify(limpio), total: total, remito: String(remito || "").trim(), ts: ts, anulado_por: "", anulado_ts: "", motivo: "Insumos secos", foto_remito: "", subtipo: "insumos", kilos: "", vencimientos: "", pesos: "" });
+    let r = { id: "" };
+    if (total) r = _escribirCrudo("Registros", { clienteId: clienteId || "", tipo: "ingreso", local: local, empleadoId: empleado.id, empleado: empleado.nombre, items: JSON.stringify(limpio), total: total, remito: String(remito || "").trim(), ts: ts, anulado_por: "", anulado_ts: "", motivo: "Insumos secos", foto_remito: "", subtipo: "insumos", kilos: "", vencimientos: "", pesos: "" });
+    if (hayBases) {
+      // El punto de partida: cajas que llegan + nivel de la abierta. Mismo ts que el ingreso: el ingreso queda «dentro» de la base y no se suma dos veces.
+      const itB = {}, cjB = {};
+      Object.keys(bases).forEach((id) => { const c = limpio[id] || 0; itB[id] = { c: c, n: bases[id] }; cjB[id] = _r2(c + bases[id]); });
+      _escribirCrudo("ConteosInsumos", { clienteId: (clienteId || "") + (clienteId ? "-base" : ""), local: local, ts: ts, empleadoId: empleado.id, empleado: empleado.nombre, items: JSON.stringify(itB), cajas: JSON.stringify(cjB), cmp: "{}", dias: 0, tipo: "base" });
+    }
     _auditar("ingreso_insumos", empleado.id, empleado.nombre, local + ": ingreso de insumos (" + total + " en total)" + (String(remito || "").trim() ? " · " + String(remito).trim() : ""));
     _invalidarCacheDatos(local);
     return { ok: true, id: r.id, ts: ts };

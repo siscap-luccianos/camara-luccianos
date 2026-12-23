@@ -1,0 +1,11 @@
+Recibido de la Planta ⇒ Reçu de l'usine
+Recibido de ⇒ Reçu de
+Carga inicial ⇒ Charge initiale
+Último conteo ⇒ Dernier comptage
+Sin conteo todavía ⇒ Pas encore de comptage
+Consumo semana ⇒ Consommation semaine
+Cons. sem ⇒ Conso. sem.
+Había: 0 (el local arrancó con los ingresos) ⇒ Il y avait : 0 (le local a démarré avec les entrées)
+carga inicial ⇒ charge initiale
+El primer conteo se compara con lo que ingresó. ⇒ Le premier comptage est comparé à ce qui est entré.
+(el local arrancó con los ingresos) ⇒ (le local a démarré avec les entrées)
