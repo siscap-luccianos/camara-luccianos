@@ -1,0 +1,7 @@
+insumo ⇒ supply
+insumos ⇒ supplies
+En la planta: ⇒ At the plant:
+Hay diferencia. ⇒ There is a difference.
+Se va a registrar lo que falta: ⇒ What is missing will be recorded:
+No hay más de ese insumo en la planta. ⇒ There is no more of this supply at the plant.
+unid. ⇒ units

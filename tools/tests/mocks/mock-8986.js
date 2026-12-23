@@ -23,7 +23,7 @@ function resp(b){
   if(a==="login"){ const e=emps[String(b.empleadoId)]; if(!e) return {ok:false,error:"Empleado inexistente."}; if(b.pin!=="1234") return {ok:false,error:"PIN incorrecto."}; return {ok:true,token:"tk"+e.id,empleado:e}; }
   if(a==="datos"){ const l=locales.find(x=>x.nombre===b.local)||{}; if(!emp.locales.includes(b.local)) return {ok:false,error:"No tenés acceso a ese local."};
     const ins=emp.rol==="colaborador"?null:insumosDe(b.local);
-    return {ok:true,registros:db.regs.filter(r=>r.local===b.local),stock:null,sabores,insumos:ins,excluidos:[],pais:"Chile",fueraDePais:[],produccion:false,produccionRubros:[],produccionSabores:[],ventaDia:false,controlEquipos:false,stockValorizado:false,deposito:!!l.deposito,traslados:[],trasladoCon:[],verStockDe:[],rol:emp.rol}; }
+    return {ok:true,registros:db.regs.filter(r=>r.local===b.local),stock:null,sabores,insumos:ins,excluidos:[],pais:"Chile",fueraDePais:[],produccion:false,produccionRubros:[],produccionSabores:[],ventaDia:false,controlEquipos:false,stockValorizado:false,deposito:!!l.deposito,traslados:db.traslados.filter(t=>t.origen===b.local||t.destino===b.local),trasladoCon:[],verStockDe:[],rol:emp.rol}; }
   if(a==="conteoInsumos"){ const l=locales.find(x=>x.nombre===b.local); if(!l||!l.insumos) return {ok:false,error:"Este local no lleva insumos secos."}; if(emp.rol==="colaborador") return {ok:false,error:"El conteo de insumos lo hace un responsable."};
     const info=insumosDe(b.local), now=Date.now(), cajas={}, cmp={}, items={};
     for(const id of Object.keys(b.items)){ const it=b.items[id]; const ins=INS.find(x=>x.id===id); const n=(l.deposito||!(ins&&ins.caja>0))?0:it.n; items[id]={c:it.c,n}; cajas[id]=R2(it.c+n);
@@ -33,7 +33,11 @@ function resp(b){
   if(a==="ingresoInsumos"){ const l=locales.find(x=>x.nombre===b.local); if(!l||!l.insumos) return {ok:false,error:"Este local no lleva insumos secos."};
     db.regs.push({id:String(100+db.regs.length),tipo:"ingreso",subtipo:"insumos",local:b.local,empleadoId:emp.id,empleado:emp.nombre,items:b.items,remito:b.remito,kilos:{},pesos:{},total:Object.values(b.items).reduce((a,x)=>a+x,0),ts:Date.now()}); return {ok:true,id:"x"}; }
   if(a==="trasladoEnviar"){ const st=insumosDe(b.origen).stock; for(const id of Object.keys(b.items)) if((st[id]||0)<b.items[id]) return {ok:false,error:"No hay stock suficiente."};
-    db.regs.push({id:String(100+db.regs.length),tipo:"salida",subtipo:"transferencia",local:b.origen,empleadoId:emp.id,empleado:emp.nombre,items:b.items,kilos:{},pesos:{},total:0,motivo:"Traslado a "+b.destino,ts:Date.now()}); return {ok:true,id:"t1"}; }
+    db.regs.push({id:String(100+db.regs.length),tipo:"salida",subtipo:"transferencia",local:b.origen,empleadoId:emp.id,empleado:emp.nombre,items:b.items,kilos:{},pesos:{},total:0,motivo:"Traslado a "+b.destino,ts:Date.now()}); const id=String(db.traslados.length+1); db.traslados.push({id,origen:b.origen,destino:b.destino,estado:"pendiente",items:b.items,enviadoPor:emp.nombre,enviadoTs:Date.now(),recibidos:{},dif:{},difEstado:""}); return {ok:true,id}; }
+  if(a==="trasladoRecibir"){ const t=db.traslados.find(x=>x.id===String(b.trasladoId)); if(!t) return {ok:false,error:"No se encontró el traslado."}; const rec={},dif={};
+    Object.keys(t.items).forEach(id=>{ const q=b.recibidos[id]!=null?b.recibidos[id]:0; if(q>0) rec[id]=q; if(t.items[id]-q>0) dif[id]=t.items[id]-q });
+    if(Object.keys(rec).length) db.regs.push({id:String(100+db.regs.length),tipo:"ingreso",subtipo:"transferencia",local:t.destino,empleadoId:emp.id,empleado:emp.nombre,items:rec,kilos:{},pesos:{},total:0,motivo:"Traslado de "+t.origen,ts:Date.now()});
+    Object.assign(t,{estado:"recibido",recibidos:rec,dif,difEstado:Object.keys(dif).length?"abierta":"",recibidoTs:Date.now()}); return {ok:true,id:t.id,diferencia:Object.keys(dif).length}; }
   if(a==="traslados") return {ok:true,traslados:[],resumen:[]};
   return {ok:true,sabores:[],empleados:[],locales:[]};
 }

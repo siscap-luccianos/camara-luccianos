@@ -102,6 +102,25 @@ run("_TRASLADO_INTERNO=false");
 // recibir en el local: ingreso transferencia suma
 r=run("registrar('e3','ingreso','PA',{301:15},'',ana,'','transferencia','Traslado de Planta')");
 ok(r.ok,"el local recibe: "+(r.error||""));
+// Traslado completo Planta → local con trasladoEnviar/trasladoRecibir (insumos, de punta a punta)
+sb.T.Traslados=[]; sb.ana2={id:"e1",nombre:"Ana",rol:"admin",local:"PA"};
+run(`_leerTraslados=function(){return T.Traslados.map(function(x){return Object.assign({},x)})}; _hojaTraslados=function(){return {}};
+ _actualizarCrudo=function(n,id,c){var t=T[n].filter(function(x){return String(x.id)===String(id)})[0]; Object.assign(t,c); return {ok:true}}`);
+const ant=T_n("Registros");
+r=run("trasladoEnviar('t1','Planta','PA',{301:10},ana2)"); ok(r.ok,"envío de insumos Planta → local: "+(r.error||"")); sb.tid=r.id;
+d=run("_datosSinCache('Planta',ana2)"); ok(d.insumos.stock[301]===15,"envío: la planta descuenta las cajas (25 − 10 = 15)");
+r=run("trasladoEnviar('t2','Planta','PA',{301:99},ana2)"); ok(!r.ok&&/stock/i.test(r.error),"envío que supera el stock de la planta se rechaza: "+(r.error||"").slice(0,50));
+r=run("trasladoEnviar('t3','Planta','Sin',{301:1},ana2)"); ok(!r.ok&&/no lleva insumos|destino/i.test(r.error),"un destino que no lleva insumos no recibe el envío: "+(r.error||"").slice(0,60));
+d=run("_datosSinCache('PA',ana2)"); const antesPA=d.insumos.stock[301];
+r=run("trasladoRecibir(tid,{301:9},ana2)"); ok(r.ok&&r.diferencia===1,"recibir con 1 caja de menos de un insumo: diferencia 1");
+d=run("_datosSinCache('PA',ana2)"); ok(d.insumos.stock[301]===antesPA+9,"el local suma lo recibido a su stock de insumos ("+antesPA+" → "+d.insumos.stock[301]+")");
+ok(d.registros.some(x=>x.subtipo==="transferencia"&&x.tipo==="ingreso"),"la recepción queda como ingreso (transferencia) en el Historial del local");
+r=run("trasladoDiferencia(tid,'devolver','No llegó',ana2)"); ok(r.ok,"la diferencia de un insumo se devuelve a la planta: "+(r.error||""));
+d=run("_datosSinCache('Planta',ana2)"); ok(d.insumos.stock[301]===16,"planta: tras devolver la caja que faltó, 15 + 1 = 16");
+run("T.Locales.forEach(function(l){ if(l.nombre==='Planta') l.lleva_insumos='SI' })");
+// resumen de lugares: los insumos (cajas) no se suman a las unidades de helado
+run("_localesDe=function(){return ['PA','Planta']}");
+r=run("trasladosLista('PA',ana2)"); ok(r.ok&&r.resumen&&r.resumen.filter(function(x){return x.local==='Planta'})[0].unidades===0,"resumen de lugares: las cajas de insumos no cuentan como unidades de helado");
 // insumos en un local que no los lleva por registrar
 r=run("registrar('e4','ingreso','Sin',{301:1},'R',ana)"); ok(!r.ok&&/no lleva insumos/.test(r.error),"registrar rechaza insumos en local sin el interruptor");
 // panel de Locales

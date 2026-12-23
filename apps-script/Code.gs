@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.152.0";
+const BACKEND_VERSION = "1.153.0";
 
 function doPost(e) {
   let resultado;
@@ -5867,6 +5867,11 @@ function _trasladosDatos(local) {
   } catch (err) { return []; }
 }
 
+/** (1.153.0) ¿El id es un insumo seco (Sabores.familia=insumos)? */
+function _idEsInsumo(id) {
+  try { const s = _leerCrudo("Sabores").filter((x) => String(x.id) === String(id))[0]; return !!s && String(s.familia || "") === "insumos"; } catch (err) { return false; }
+}
+
 function _trEnteros(obj) {
   const out = {};
   Object.keys(obj || {}).forEach((id) => { const q = Number(obj[id]); if (isFinite(q) && q > 0 && Math.floor(q) === q) out[String(id)] = q; });
@@ -5889,6 +5894,9 @@ function trasladoEnviar(clienteId, origen, destino, items, empleado) {
   if (_esVerdadero(fo.kilos_reales) === true || _esVerdadero(fd.kilos_reales) === true) return { ok: false, error: "Los traslados con kilos reales todavía no están disponibles." };
   const items2 = _trEnteros(items);
   if (!Object.keys(items2).length) return { ok: false, error: "No hay sabores cargados." };
+  // (1.153.0) Insumos secos: el destino tiene que llevar ese rubro; si no, no podría recibirlos (y el envío ya habría descontado la planta).
+  const hayIns = Object.keys(items2).filter((id) => _idEsInsumo(id));
+  if (hayIns.length && _esVerdadero(fd.lleva_insumos) !== true) return { ok: false, error: "El destino no lleva insumos secos: sacá los insumos del envío o pedí que los active." };
   if (clienteId) {
     const ya = _leerTraslados().filter((t) => String(t.clienteId) === String(clienteId))[0];
     if (ya) return { ok: true, id: ya.id, repetido: true };
@@ -6023,7 +6031,7 @@ function trasladosLista(local, empleado) {
       Object.keys(stock).forEach((id) => { const n = Math.max(0, Number(stock[id]) || 0); if (n > 0) { const r = rubroDe[id] || "vasquetas"; rubros[r] = (rubros[r] || 0) + n; } });
       const pendientes = todos.filter((t) => t.estado === "pendiente" && String(t.origen) === lg)
         .map((t) => ({ destino: String(t.destino), unidades: _trSuma(_trJson(t.items)), ts: Number(t.enviado_ts) || 0 }));
-      const unidades = Object.keys(stock).reduce((a, id) => a + (tipoDe[id] === "g" ? 0 : Math.max(0, Number(stock[id]) || 0)), 0);
+      const unidades = Object.keys(stock).reduce((a, id) => a + (tipoDe[id] === "g" || rubroDe[id] === "insumos" ? 0 : Math.max(0, Number(stock[id]) || 0)), 0); // (1.153.0) los insumos (cajas) no suman a las unidades de helado
       const enCamino = todos.filter((t) => t.estado === "pendiente" && String(t.origen) === lg).reduce((a, t) => a + _trSuma(_trJson(t.items)), 0);
       return { local: lg, deposito: _esDeposito(lg), unidades: unidades, enCamino: enCamino, rubros: rubros, pendientes: pendientes };
     });

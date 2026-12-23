@@ -6,8 +6,8 @@ const sb={console,Date,Math,JSON,String,Number,Array,Object,isFinite,
  SpreadsheetApp:{flush(){}},LockService:{getScriptLock:()=>({tryLock(){},releaseLock(){}})},Utilities:{getUuid:()=>"x",computeDigest:()=>[1,2],base64Encode:()=>"H",DigestAlgorithm:{SHA_256:1}}};
 vm.createContext(sb); vm.runInContext(fs.readFileSync(require("path").join(__dirname,"..","..","..","apps-script/Code.gs"),"utf8"),sb);
 let traslados=[], llamadas=[], audit=[], anulados=[];
-const locales=[{nombre:"Planta",deposito:"SI",activo:"SI",pais:"Chile"},{nombre:"Alto Las Condes",activo:"SI",pais:"Chile"},{nombre:"Parque Arauco",activo:"SI",pais:"Chile"},{nombre:"Otra Planta",deposito:"SI",activo:"SI",pais:"Chile"},{nombre:"Operaciones",operaciones:"SI",activo:"SI"},{nombre:"Local Argentina",activo:"SI",pais:"Argentina"}];
-sb._leerCrudo=h=>h==="Locales"?locales.map(x=>Object.assign({},x)):h==="Sabores"?[{id:"1",tipo:"v"},{id:"2",tipo:"v"}]:[];
+const locales=[{nombre:"Planta",deposito:"SI",activo:"SI",pais:"Chile"},{nombre:"Alto Las Condes",activo:"SI",pais:"Chile",lleva_insumos:"SI"},{nombre:"Parque Arauco",activo:"SI",pais:"Chile"},{nombre:"Otra Planta",deposito:"SI",activo:"SI",pais:"Chile"},{nombre:"Operaciones",operaciones:"SI",activo:"SI"},{nombre:"Local Argentina",activo:"SI",pais:"Argentina"}];
+sb._leerCrudo=h=>h==="Locales"?locales.map(x=>Object.assign({},x)):h==="Sabores"?[{id:"1",tipo:"v"},{id:"2",tipo:"v"},{id:"301",tipo:"c",familia:"insumos"}]:[];
 sb._leerTraslados=()=>traslados.map(x=>Object.assign({},x));
 sb._hojaTraslados=()=>({});
 sb._escribirCrudo=(h,f)=>{const id=traslados.length+1;traslados.push(Object.assign({id:String(id)},f));return {ok:true,id}};
@@ -79,6 +79,9 @@ r=run(`trasladosLista("Planta",${ext(franq)})`); ok(r.ok&&r.traslados.length>=3&
 ok(r.resumen.every(x=>x.rubros&&Array.isArray(x.pendientes)),"el resumen trae stock por rubro y envíos sin recibir");
 ok(r.resumen.filter(x=>x.local==="Planta")[0].deposito===true&&r.resumen.filter(x=>x.local==="Planta")[0].unidades===50,"el resumen marca la planta y suma sus unidades");
 r=run(`trasladosLista("Planta",${ext({id:"6",nombre:"Z",rol:"encargado",local:"Alto Las Condes"})})`); ok(!r.ok,"sin acceso no ve los traslados");
+// insumos secos: el destino tiene que llevar el rubro (Parque Arauco no lo lleva; Alto Las Condes sí)
+r=run(`trasladoEnviar("i1","Planta","Parque Arauco",{"301":5},${ext(franq)})`); ok(!r.ok&&/no lleva insumos/.test(r.error),"un envío con insumos a un local que no los lleva se rechaza");
+const nI=llamadas.length; r=run(`trasladoEnviar("i2","Planta","Alto Las Condes",{"301":5,"1":2},${ext(franq)})`); ok(r.ok&&llamadas.length===nI+1&&llamadas[nI].items["301"]===5,"un envío mixto (insumos + helado) a un local que los lleva se registra");
 // local ↔ local por «traslado_con» (Oroño ↔ Alto Rosario)
 locales.push({nombre:"Oroño",activo:"SI",pais:"Argentina",traslado_con:"Alto Rosario",ver_stock_de:"Alto Rosario"},{nombre:"Alto Rosario",activo:"SI",pais:"Argentina",traslado_con:"Oroño"},{nombre:"Otro AR",activo:"SI",pais:"Argentina"});
 const oro={id:"5",nombre:"RespOro",rol:"encargado",local:"Oroño"};

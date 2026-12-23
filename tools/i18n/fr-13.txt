@@ -1,0 +1,7 @@
+insumo ⇒ fourniture
+insumos ⇒ fournitures
+En la planta: ⇒ À l'usine :
+Hay diferencia. ⇒ Il y a une différence.
+Se va a registrar lo que falta: ⇒ Ce qui manque sera enregistré :
+No hay más de ese insumo en la planta. ⇒ Il n'y a pas plus de cette fourniture à l'usine.
+unid. ⇒ unités
