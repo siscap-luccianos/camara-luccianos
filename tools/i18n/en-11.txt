@@ -1,25 +1,5 @@
-Insumos secos ⇒ Dry supplies
-Contar insumos ⇒ Count supplies
-Contar la Planta ⇒ Count the plant
-Cajas cerradas ⇒ Closed boxes
-Cajas completas ⇒ Full boxes
-Nivel de la caja abierta ⇒ Level of the open box
-Llena ⇒ Full
-Vacía ⇒ Empty
-Había vs contaste ⇒ Had vs counted
-Conteos de insumos anteriores ⇒ Previous supply counts
-Lo que había vs lo que contaste ⇒ What there was vs what you counted
-Cómo se leyó cada número ⇒ How each number was read
-Cerrá tu semana ⇒ Close your week
-Llegó mercadería ⇒ Goods arrived
-Proveedor o motivo ⇒ Supplier or reason
-Todavía no contaste los insumos ⇒ You haven't counted the supplies yet
-Contaste ⇒ Counted
-Consumo ⇒ Consumption
-Había ⇒ Had
-+ Ingresó ⇒ + Received
-Insumo ⇒ Supply
-Contá las cajas ⇒ Count the boxes
-Enviar insumos a un local ⇒ Send supplies to a store
-Volver a Insumos ⇒ Back to supplies
-Servilletas, cucuruchos, bolsas: se cargan por caja. ⇒ Napkins, cones, bags: loaded by the box.
+conteo de insumos ⇒ supplies count
+Comparación contra el conteo anterior ⇒ Comparison with the previous count
+Conteo de la Planta. ⇒ Plant count.
+Conteo de insumos: compara lo que había con lo que contaste. ⇒ Supplies count: compares what there was with what you counted.
+Carga inicial de insumos: es el punto de partida del stock; se corrige desde Stock › Insumos. ⇒ Initial supplies load: it is the starting point of the stock; correct it from Stock › Supplies.

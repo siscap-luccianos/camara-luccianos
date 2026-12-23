@@ -217,6 +217,23 @@ const { chromium } = require("playwright");
     ok(/Último conteo: \d\d\/\d\d\/\d{4} · Resp Dos/.test(u), "después del conteo: «Último conteo: fecha · quién»");
     await pd.click('[data-ins="contar"]'); await pd.waitForTimeout(300); u = await txd();
     ok(/Consumo semana: 350 u\./.test(u) && /Consumo semana: 175 u\./.test(u), "Contar muestra el consumo semana (500 u. en 10 días = 350; 250 u. = 175)");
+    // ---- 1.287.0: Historial general: la carga inicial NO es un «ingreso» común y el conteo de insumos figura
+    await tabd("historial"); await pd.click('[data-categoria-hist="todas"]'); await pd.click('[data-rango-hist="d60"]'); await pd.waitForTimeout(400);
+    const pills = await pd.$$eval(".hMov .pill", e => e.map(x => x.textContent.trim().toLowerCase()));
+    ok(pills.filter(x => x === "carga inicial").length === 1, "Historial general: una fila «carga inicial»: " + pills.join("|"));
+    ok(pills.filter(x => x === "ingreso").length === 1, "Historial general: el ingreso posterior sigue como «ingreso»: " + pills.join("|"));
+    ok(pills.filter(x => x === "conteo de insumos").length === 1, "Historial general: aparece el «conteo de insumos»: " + pills.join("|"));
+    const clases = await pd.$$eval(".hMov .pill", e => e.map(x => x.className));
+    ok(clases.some(c => /cargaini/.test(c)) && clases.some(c => /conteoins/.test(c)) && new Set(clases).size === clases.length, "pills con color propio: " + clases.join("|"));
+    ok(/Carga inicial · 1/.test(await txd()), "chip «Carga inicial · 1» en el filtro de tipo");
+    await pd.click('[data-tipo-hist="carga_ini"]'); await pd.waitForTimeout(300);
+    ok((await pd.$$(".hMov")).length === 1, "el filtro «Carga inicial» deja solo esa fila");
+    await pd.click(".hMov"); await pd.waitForTimeout(250);
+    const dci = (await pd.$eval(".hDet", e => e.innerText)).replace(/\s+/g, " ");
+    ok(/Bolsa PYA chica 2 cerradas \+ ¾/.test(dci) && !/Anular|Eliminar/.test(dci), "detalle de la carga inicial: cajas cerradas + nivel y sin Anular: " + dci);
+    await pd.click('[data-tipo-hist="conteo"]'); await pd.waitForTimeout(300); await pd.click(".hMov"); await pd.waitForTimeout(250);
+    ok(/Ver comparación/.test(await pd.$eval(".hDet", e => e.innerText)), "el conteo de insumos abre con «Ver comparación»");
+    await pd.click('.hDet [data-ins="cmp"]'); await pd.waitForTimeout(300); ok(/Stock anterior vs lo que contaste/.test(await txd()), "Ver comparación abre la comparación");
     await pd.screenshot({ path: "ins-contar-ref.png" });
     await pd.close(); }
   // ---- Local sin el interruptor y colaborador
