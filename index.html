@@ -1110,7 +1110,7 @@ body:has(.etiqOv){overflow:hidden}
 .cntGrid .row[data-cestado="cambia"],.cntGrid .row[data-cestado="cero"],.cntGrid .row[data-cestado="salto"]{background:#FFF8E6;border:2px solid #D9B869}
 .cntGrid .row[data-cestado="guardado"]{border-color:#9DBE7A}
 .cStep{display:inline-flex;align-items:center;gap:8px}
-.cStep button{width:38px;height:38px;border-radius:19px;border:1.5px solid #CDBFAE;background:var(--surface);color:var(--ink);font-size:1.15rem;font-weight:700;cursor:pointer;font-family:inherit}
+.cStep button{touch-action:manipulation;width:38px;height:38px;border-radius:19px;border:1.5px solid #CDBFAE;background:var(--surface);color:var(--ink);font-size:1.15rem;font-weight:700;cursor:pointer;font-family:inherit}
 .cStep button.cP{background:#2A201A;border-color:#2A201A;color:#F8F1E6}
 .cStep input{width:56px;min-width:56px;flex:none;box-sizing:border-box;text-align:center;font-family:Fraunces,serif;font-weight:600;font-size:1.3rem;border:0;background:transparent;padding:0;-moz-appearance:textfield}
 .cStep input::placeholder{color:var(--muted);opacity:.6}
@@ -2200,7 +2200,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.290.0";
+const FRONTEND_VERSION = "1.291.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -12302,7 +12302,10 @@ document.addEventListener("keydown",e=>{
 document.addEventListener("click",async e=>{
   const t=e.target.closest&&e.target.closest("#ajPedir,#ajCargar,#ajVolver,#ajRevisarBtn,#ajEditar,#ajGuardar,[data-aj-paso],[data-aj-decidir]"); if(!t) return;
   if(t.dataset.ajDecidir){ ajDecidir(t.dataset.ajId,t.dataset.ajDecidir); return }
-  if(t.dataset.ajPaso){ const [id,d]=t.dataset.ajPaso.split(":"), v=ajCargado()[id], n=Math.max(0,(v===undefined?+stockMap()[id]||0:v)+(+d)), i=document.querySelector(`input[data-aj-input="${id}"]`); ajPoner(id,n); if(i) i.value=n; ajActualizar(id); return }
+  if(t.dataset.ajPaso){ const k=t.dataset.ajPaso.lastIndexOf(":"), id=t.dataset.ajPaso.slice(0,k), d=+t.dataset.ajPaso.slice(k+1), i=document.querySelector(`input[data-aj-input="${id}"]`), v=ajCargado()[id];
+    // (1.291.0) El punto de partida es lo que la persona VE en la tarjeta (el número escrito, o si está vacía el stock actual en gris): así «−» siempre resta 1 a eso.
+    let base=v!==undefined?+v:NaN; if(isNaN(base)&&i&&i.value.trim()!=="") base=+i.value; if(isNaN(base)&&i&&i.placeholder!==""&&!isNaN(+i.placeholder)) base=+i.placeholder; if(isNaN(base)) base=+stockMap()[id]||0;
+    const n=Math.max(0,Math.floor(base)+(d<0?-1:1)); ajPoner(id,n); if(i) i.value=n; ajActualizar(id); return }
   if(t.id==="ajPedir"){
     const local=S.local, clienteId=uuid();
     ajDialogo({titulo:"¿Por qué necesitás ajustar?", sub:"Supervisión lo ve y te habilita. Escribí el motivo.", motivo:"¿Qué no coincide?", boton:"Enviar pedido", nota:"Queda «Esperando permiso». El local no puede habilitarse solo.",
