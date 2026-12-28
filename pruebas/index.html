@@ -2212,7 +2212,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxTK4NO9hRo7WDeP6twNqo6
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.291.0";
+const FRONTEND_VERSION = "1.292.0";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -5097,6 +5097,8 @@ const LA_OPCIONES=[
  ["Escáner y kilos",[["kilos_reales","Kilos reales","Las vasquetas se cuentan en kilos en vez de unidades."],["kilos_conteo","Kilos solo en conteos","El día a día va por vasqueta; los kilos se cargan solo en los conteos."],["escaner","Escáner","Leer el rótulo de la vasqueta con el lector o la cámara."]]],
  ["Producción",[["produccion","Produce helado","Aparece la pantalla de Producción."],["ingreso_solo_produccion","Ingreso = Producción","Solo fabrica: no recibe remito."],["produce_vasquetas","Produce vasquetas","Se habilitan al prender «Produce helado»."],["produce_baldes","Produce baldes"],["produce_icepops","Produce icepops"],["produce_glutenfree","Produce gluten free"],["produce_chocolateria","Produce chocolatería"]]]
 ];
+/* Insumos secos todavía no va a producción: el interruptor solo se ve en el entorno de pruebas (Gabi 28/12/2026). */
+if(!document.getElementById("bannerPruebas")) LA_OPCIONES.forEach(g=>{ g[1]=g[1].filter(o=>o[0]!=="lleva_insumos") });
 const LA_DET={
  lleva_insumos:"<b>Qué hace:</b> prende el rubro Insumos (bolsas, cucuruchos, vasos, café…): aparece la pestaña «Insumos» en Stock, Ingreso e Historial, con su conteo y la comparación contra el conteo anterior. A diferencia de los otros rubros, <b>arranca apagado</b>: solo lo ven los locales donde se prende. Los insumos se cargan en Operaciones › Sabores.",
  activo:"<b>Qué hace:</b> el local puede entrar y operar. Al apagarlo (baja), nadie del local puede entrar. <b>Qué se conserva:</b> todos los movimientos y el historial. Se puede volver a dar de alta cuando quieras.",
