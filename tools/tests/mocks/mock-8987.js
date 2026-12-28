@@ -6,8 +6,10 @@ const locales=[{nombre:"Parque Arauco",grupo:"Franquicias",pais:"Chile"},{nombre
 const emps={"21":{id:"21",nombre:"Franquiciado Chile",rol:"encargado",local:"Alto Las Condes",locales:["Alto Las Condes","Parque Arauco","Planta"],tienePin:true},"22":{id:"22",nombre:"Resp Parque Arauco",rol:"encargado",local:"Parque Arauco",locales:["Parque Arauco","Planta"],tienePin:true},"24":{id:"24",nombre:"Colab Alto",rol:"colaborador",local:"Alto Las Condes",locales:["Alto Las Condes"],tienePin:true},"23":{id:"23",nombre:"Resp Alto",rol:"encargado",local:"Alto Las Condes",locales:["Alto Las Condes"],tienePin:true}};
 emps["1"]={id:"1",nombre:"Admin Prueba",rol:"admin",local:"",locales:["Alto Las Condes","Parque Arauco","Planta","Local Argentina"],tienePin:true};
 emps["25"]={id:"25",nombre:"Resp Argentina",rol:"encargado",local:"Local Argentina",locales:["Local Argentina"],tienePin:true};
+emps["28"]={id:"28",nombre:"Resp Inicial",rol:"encargado",local:"Local Inicial",locales:["Local Inicial"],tienePin:true};
 emps["26"]={id:"26",nombre:"Colab Argentina",rol:"colaborador",local:"Local Argentina",locales:["Local Argentina"],tienePin:true};
 emps["27"]={id:"27",nombre:"Prod Argentina",rol:"produccion",local:"Local Argentina",locales:["Local Argentina"],tienePin:true};
+locales.push({nombre:"Local Inicial",grupo:"Propios",pais:"Argentina"});
 const db={n:1,regs:[],traslados:[],ajustes:[]};
 const ajVivo=x=>x.estado==="pendiente"||(x.estado==="habilitado"&&x.hasta>Date.now());
 const T0=Date.now()-86400000;
@@ -27,6 +29,7 @@ function resp(b){
   if(a==="verificarClaveLocal") return b.clave==="op2024"?{ok:true}:{ok:false,error:"Contraseña incorrecta."};
   if(a==="empleadosGestion") return {ok:true,empleados:[emps["1"]]};
   if(a==="loginGestion") return b.pin==="1234"?{ok:true,token:"tk1",empleado:emps["1"]}:{ok:false,pidePin:true,error:"PIN incorrecto."};
+  if(a==="pedidoConteo") return {ok:true,pedido:(b.local==="Local Inicial")?{id:"p1",tipo:"inicial",estado:"pendiente",local:b.local,rubro:""}:null};
   if(a==="gruposConteo") return {ok:true,ultimo:[],grupos:[]};
   if(a==="controlStock") return {ok:true,ajustes:db.ajustes.filter(ajVivo),locales:locales.filter(x=>!x.operaciones).map(x=>({local:x.nombre,grupo:x.grupo,region:"Chile",estado:"sin_inicial",pedido:null,base:null,conteos:[],difKg:0,difU:0,pctKg:null,pctU:null}))};
   if(a==="pedirAjuste"){ if(["colaborador","produccion"].includes(emp.rol)) return {ok:false,error:"El ajuste lo pide un responsable."}; const x={id:String(db.n++),local:b.local,motivo:b.motivo,estado:"pendiente",pedidoPor:emp.nombre,pedidoTs:Date.now(),resueltoPor:"",respuesta:"",hasta:0}; db.ajustes.push(x); return {ok:true,ajuste:x}; }

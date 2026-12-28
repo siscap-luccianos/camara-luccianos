@@ -1,0 +1,31 @@
+// (1.290.0) «Ajustar la cámara» con un Conteo inicial pendiente abre SOLO el ajuste, sin el hub del Conteo inicial; y al revés.
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch(); let fallas = 0; const err = [];
+  const ok = (c, m) => { console.log((c ? "OK   " : "FALLA") + " " + m); if (!c) fallas++ };
+  const abrir = async (local, w) => { const p = await (await b.newContext({ viewport: { width: w, height: 900 } })).newPage(); p.on("pageerror", e => err.push(e.message)); await p.goto("http://localhost:8987/"); await p.waitForSelector("#authLocal"); await p.fill("#authLocal", local); await p.click("#authLocalOk"); return p };
+  const pin = async p => { await p.waitForSelector("[data-tecla]"); for (const d of "1234") await p.click(`[data-tecla="${d}"]`); await p.waitForSelector("header"); await p.waitForTimeout(700) };
+  const texto = p => p.evaluate(() => document.querySelector("main").innerText);
+  const L = await abrir("Local Inicial", 390);
+  await L.waitForSelector("[data-authemp]"); await L.click('[data-authemp="28"]'); await pin(L);
+  await L.evaluate(() => { S.tab = "stock"; renderApp() });
+  await L.waitForTimeout(300);
+  ok(await L.evaluate(() => S.pedidoConteo && S.pedidoConteo.tipo === "inicial"), "el local tiene un Conteo inicial pendiente");
+  await L.click("#ajPedir"); await L.fill("#ajMotivo", "Salidas sin cargar"); await L.click("#ajSi"); await L.waitForSelector("#ajOv", { state: "detached" });
+  await L.evaluate(async () => { const a = (await api("controlStock", {})).ajustes; for (const x of a) await api("decidirAjuste", { ajusteId: x.id, decision: "habilitar", pin: "1234" }); await cargarDatos(); renderApp() });
+  await L.waitForSelector("#ajCargar");
+  await L.click("#ajCargar"); await L.waitForTimeout(400);
+  let t = await texto(L);
+  ok(/Ajustar la cámara/i.test(t) && /Ajustá lo que no te cuadra/.test(t), "«Ajustar la cámara» abre la pantalla de ajuste");
+  ok(!/Contar la cámara|Paso 1|Solicitud de conteo inicial/i.test(t) && await L.evaluate(() => !S.hubInicial), "no se abre el Conteo inicial");
+  await L.screenshot({ path: "aj-inicial-390.png", fullPage: true });
+  await L.setViewportSize({ width: 1280, height: 900 }); await L.waitForTimeout(200); await L.screenshot({ path: "aj-inicial-1280.png", fullPage: true }); await L.setViewportSize({ width: 390, height: 900 });
+  await L.click("#ajVolver"); await L.waitForTimeout(200); t = await texto(L);
+  ok(await L.evaluate(() => !S.ajAbierto && !S.hubInicial) && !!(await L.$("#conteoInicialBtn")), "«Volver a Stock» vuelve a Stock");
+  await L.click("#conteoInicialBtn"); await L.waitForTimeout(300);
+  ok(await L.evaluate(() => S.hubInicial && !S.ajAbierto) && /Conteo inicial/.test(await texto(L)) && !/Ajustá lo que no te cuadra/.test(await texto(L)), "abrir el Conteo inicial no abre el ajuste");
+  await L.click("#hubVolver"); await L.waitForTimeout(200);
+  ok(await L.evaluate(() => !S.hubInicial && !S.ajAbierto), "«Volver a Stock» del hub vuelve a Stock");
+  ok(err.length === 0, "sin errores de consola " + err.join("|"));
+  await b.close(); console.log("FALLAS " + fallas); process.exit(fallas ? 1 : 0);
+})();
