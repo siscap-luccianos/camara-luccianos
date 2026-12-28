@@ -1,0 +1,36 @@
+Solicitar ajuste de cámara ⇒ Request a cold room adjustment
+Solo responsables ⇒ Managers only
+Pedir ⇒ Request
+Ajuste de cámara ⇒ Cold room adjustment
+Ajustar la cámara ⇒ Adjust the cold room
+Cámara ajustada ✓ ⇒ Cold room adjusted ✓
+¿Por qué necesitás ajustar? ⇒ Why do you need to adjust?
+Supervisión lo ve y te habilita. Escribí el motivo. ⇒ Supervision sees it and enables you. Write the reason.
+Queda «Esperando permiso». El local no puede habilitarse solo. ⇒ It stays "Waiting for permission". The store cannot enable itself.
+Habilitar el ajuste de cámara ⇒ Enable the cold room adjustment
+Rechazar el ajuste de cámara ⇒ Reject the cold room adjustment
+Ajustá lo que no te cuadra ⇒ Adjust what doesn't add up
+Cámara completa, con el stock actual. Tocá solo lo que está mal; lo demás queda igual. ⇒ Whole cold room, with the current stock. Tap only what is wrong; the rest stays the same.
+Habilitado hasta ⇒ Enabled until
+Stock actual: ⇒ Current stock:
+Revisar y guardar ⇒ Review and save
+Vasquetas por unidad: los kilos salen con el ⇒ Tubs by unit: the kilos come from the
+peso promedio ⇒ average weight
+del sabor, no se cargan. Lo que cambia queda marcado en naranja. ⇒ of the flavor, they are not entered. What changes is marked in orange.
+Se guarda como ajuste de cámara y cambia el stock vigente. Queda quién, cuándo y el motivo. ⇒ Saved as a cold room adjustment and it changes the current stock. Who, when and the reason are kept.
+Sabor ⇒ Flavor
+Había ⇒ Was
+Queda ⇒ Becomes
+Dif. ⇒ Diff.
+Total ⇒ Total
+kilos con peso promedio ⇒ kilos using average weight
+Guardar ajuste ⇒ Save adjustment
+Volver a ajustar ⇒ Back to adjusting
+Al guardar, el pedido se cierra solo. Si hace falta otro ajuste, se pide de nuevo. ⇒ On saving, the request closes by itself. If another adjustment is needed, request it again.
+Stock vigente ⇒ Current stock
+Ajustes de cámara ⇒ Cold room adjustments
+ajuste de cámara ⇒ cold room adjustment
+En Stock tocá ⇒ In Stock tap
+y escribí el motivo. ⇒ and write the reason.
+Ves la cámara completa con el stock actual: tocá solo los sabores que estén mal y revisá antes de guardar. Lo demás queda como está. ⇒ You see the whole cold room with the current stock: tap only the flavors that are wrong and review before saving. The rest stays as it is.
+Al guardar cambia el stock vigente y queda registrado quién, cuándo y por qué. ⇒ On saving the current stock changes and who, when and why are recorded.

@@ -1,0 +1,36 @@
+Solicitar ajuste de cámara ⇒ Demander un ajustement de la chambre froide
+Solo responsables ⇒ Responsables uniquement
+Pedir ⇒ Demander
+Ajuste de cámara ⇒ Ajustement de la chambre froide
+Ajustar la cámara ⇒ Ajuster la chambre froide
+Cámara ajustada ✓ ⇒ Chambre froide ajustée ✓
+¿Por qué necesitás ajustar? ⇒ Pourquoi devez-vous ajuster ?
+Supervisión lo ve y te habilita. Escribí el motivo. ⇒ La supervision le voit et vous autorise. Écrivez le motif.
+Queda «Esperando permiso». El local no puede habilitarse solo. ⇒ Il reste « En attente d'autorisation ». Le local ne peut pas s'autoriser seul.
+Habilitar el ajuste de cámara ⇒ Autoriser l'ajustement de la chambre froide
+Rechazar el ajuste de cámara ⇒ Refuser l'ajustement de la chambre froide
+Ajustá lo que no te cuadra ⇒ Ajustez ce qui ne correspond pas
+Cámara completa, con el stock actual. Tocá solo lo que está mal; lo demás queda igual. ⇒ Chambre froide complète, avec le stock actuel. Touchez seulement ce qui est faux ; le reste ne change pas.
+Habilitado hasta ⇒ Autorisé jusqu'à
+Stock actual: ⇒ Stock actuel :
+Revisar y guardar ⇒ Vérifier et enregistrer
+Vasquetas por unidad: los kilos salen con el ⇒ Bacs à l'unité : les kilos sont calculés avec le
+peso promedio ⇒ poids moyen
+del sabor, no se cargan. Lo que cambia queda marcado en naranja. ⇒ du parfum, on ne les saisit pas. Ce qui change est marqué en orange.
+Se guarda como ajuste de cámara y cambia el stock vigente. Queda quién, cuándo y el motivo. ⇒ Enregistré comme ajustement de la chambre froide : il modifie le stock en vigueur. On garde qui, quand et le motif.
+Sabor ⇒ Parfum
+Había ⇒ Il y avait
+Queda ⇒ Reste
+Dif. ⇒ Diff.
+Total ⇒ Total
+kilos con peso promedio ⇒ kilos avec le poids moyen
+Guardar ajuste ⇒ Enregistrer l'ajustement
+Volver a ajustar ⇒ Retourner ajuster
+Al guardar, el pedido se cierra solo. Si hace falta otro ajuste, se pide de nuevo. ⇒ À l'enregistrement, la demande se ferme toute seule. S'il faut un autre ajustement, on le redemande.
+Stock vigente ⇒ Stock en vigueur
+Ajustes de cámara ⇒ Ajustements de la chambre froide
+ajuste de cámara ⇒ ajustement de la chambre froide
+En Stock tocá ⇒ Dans Stock, touchez
+y escribí el motivo. ⇒ et écrivez le motif.
+Ves la cámara completa con el stock actual: tocá solo los sabores que estén mal y revisá antes de guardar. Lo demás queda como está. ⇒ Vous voyez toute la chambre froide avec le stock actuel : touchez seulement les parfums erronés et vérifiez avant d'enregistrer. Le reste ne change pas.
+Al guardar cambia el stock vigente y queda registrado quién, cuándo y por qué. ⇒ À l'enregistrement le stock en vigueur change et on garde qui, quand et pourquoi.

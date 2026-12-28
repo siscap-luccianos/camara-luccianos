@@ -10,7 +10,7 @@ const { chromium } = require("playwright");
   for (const d of "1234") await page.click(`[data-tecla="${d}"]`);
   await page.waitForSelector("header"); await page.waitForTimeout(900);
   const mirar = async prep => {
-    await page.evaluate(f => { S.pedidoConteo = null; S.paisLocal = "Chile"; S.tab = "stock"; S.hubInicial = false; S.conteo = null; eval(f); renderApp() }, prep);
+    await page.evaluate(f => { S.pedidoConteo = null; S.paisLocal = "Chile"; S.tab = "stock"; S.hubInicial = false; S.conteo = null; S.ajustesPedido = undefined; eval(f); renderApp() }, prep);
     return page.evaluate(() => ({ tarjeta: !!document.querySelector("#conteoInicialBtn"), ancho: !!document.querySelector(".stkAcc2.solo #verPedidoBtn"), linea: /Último conteo|Sin conteo todavía/.test(document.querySelector("main").innerText), temas: ayudaTemas().map(t => t.id) }));
   };
   const deConteo = r => ["inventario", "parcial", "conteo"].filter(t => r.temas.includes(t)).length;
@@ -25,7 +25,7 @@ const { chromium } = require("playwright");
   r = await mirar('S.paisLocal="Marruecos"; S.ajustesPedido=true; S.sabores.length||0');
   ok(!r.tarjeta && !r.linea && deConteo(r) === 0 && r.temas.includes("ajuste") && await page.evaluate(() => /Solicitar ajuste/.test(document.querySelector("main").innerText)), "otro país con la opción prendida: sin conteo inicial y con «Solicitar ajuste»");
   r = await mirar('S.paisLocal="Marruecos"; S.ajustesPedido=false');
-  ok(r.tarjeta && deConteo(r) === 3 && !r.temas.includes("ajuste"), "con la opción apagada: conteo inicial como siempre");
+  ok(r.tarjeta && deConteo(r) === 3 && r.temas.includes("ajuste"), "con la opción apagada: conteo inicial como siempre (y, desde 1.158.0, también «Solicitar ajuste de cámara»)");
   await page.evaluate(() => { S.ajustesPedido = undefined });
   await page.reload(); await page.waitForSelector("header"); await page.waitForTimeout(900);
   await page.evaluate(() => { S.tab = "stock"; renderApp() });

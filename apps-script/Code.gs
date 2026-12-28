@@ -31,7 +31,7 @@ const DIAS_HISTORIAL = 60; // igual que el podado que hacía el cliente contra l
  *  que "Implementar → Nueva implementación" realmente se hizo: pegar
  *  código en el editor NO alcanza, si no se crea una versión nueva el
  *  Web App sigue sirviendo la anterior. */
-const BACKEND_VERSION = "1.157.0";
+const BACKEND_VERSION = "1.158.0";
 
 function doPost(e) {
   let resultado;
@@ -153,7 +153,7 @@ function _despacharConSesion(accion, body, empleado) {
     case "traslados": return trasladosLista(body.local, empleado);
     case "pedirAjuste": return pedirAjuste(body.clienteId, body.local, body.motivo, empleado);
     case "decidirAjuste": return decidirAjuste(body.ajusteId, body.decision, body.motivo, body.pin, empleado);
-    case "guardarAjuste": return guardarAjuste(body.clienteId, body.ajusteId, body.local, body.items, empleado);
+    case "guardarAjuste": return guardarAjuste(body.clienteId, body.ajusteId, body.local, body.items, empleado, body.kilos);
     case "stockVecino": return stockVecino(body.local, body.otro, empleado);
     case "cambioSabor": return cambioSabor(body.clienteId, body.local, body.desde, body.hacia, body.cantidad, body.kilos, body.motivo, empleado);
     case "anular": return anular(body.registroId, body.motivo, empleado, body.pin);
@@ -1112,7 +1112,7 @@ function datos(local, empleado) {
     try { _cachePonerGrande(cache, key, JSON.stringify(base), DATOS_CACHE_SEGUNDOS); } catch (err) { /* no crítico */ }
   }
 
-  return { ok: true, ajustesPedido: _localUsaAjustes(local), ajuste: _ajusteDatos(local), traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), verStockDe: _verStockDe(local), registros: base.registros, stock: base.stock, sabores: base.sabores, insumos: _insumosParaRol(base.insumos, empleado), excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
+  return { ok: true, ajustesPedido: _localSinConteo(local), ajusteCamara: _localUsaAjustes(local), ajuste: _ajusteDatos(local), traslados: _trasladosDatos(local), deposito: _esDeposito(local), trasladoCon: _trasladoCon(local), eventoSalida: _eventoHabilitado(local), verStockDe: _verStockDe(local), registros: base.registros, stock: base.stock, sabores: base.sabores, insumos: _insumosParaRol(base.insumos, empleado), excluidos: base.excluidos, pais: base.pais || PAIS_DEFECTO, fueraDePais: base.fueraDePais || [], produccion: base.produccion, produccionRubros: base.produccionRubros, produccionSabores: base.produccionSabores || [], ingresoSoloProduccion: !!base.ingresoSoloProduccion, escanerPeso: !!base.escanerPeso, escanerSalida: !!base.escanerSalida, escanerConteo: !!base.escanerConteo, sinEscaner: !!base.sinEscaner, ventaDia: !!base.ventaDia, controlEquipos: !!base.controlEquipos, kilosReales: !!base.kilosReales, kilosSoloConteo: !!base.kilosSoloConteo, chocoLocal: base.chocoLocal || null, stockValorizado: (base.pais || PAIS_DEFECTO) === PAIS_DEFECTO && _ve_valorizado(base.stockValorizado, empleado), rol: empleado.rol };
 }
 
 /** Quién ve la solapa Gestión (stock valorizado): admin, supervisor y responsable de local. */
@@ -3700,7 +3700,7 @@ function _deberiaHaber(inicial, tsHasta, local, catalogo, regs) {
     if (String(r.local).trim() !== String(local).trim() || r.anulado_ts) return;
     const ts = Number(r.ts) || 0;
     if (ts <= t0 || ts > tsHasta) return;
-    if (r.tipo === "cambio" && String(r.subtipo) === "conteo_parcial") return; // el ajuste de un conteo no es un movimiento real
+    if (r.tipo === "cambio" && (String(r.subtipo) === "conteo_parcial" || String(r.subtipo) === "ajuste_camara")) return; // el ajuste de un conteo (o de cámara) no es un movimiento real: el de cámara va en su propia línea
     const signo = (r.tipo === "ingreso" || r.tipo === "cambio") ? 1 : r.tipo === "salida" ? -1 : 0;
     if (!signo) return;
     if (String(r.subtipo) === "merma_camara") { // merma en kilos de la cámara: resta kilos, no unidades
@@ -3730,13 +3730,27 @@ function _deberiaHaber(inicial, tsHasta, local, catalogo, regs) {
 /** Lo que mueve el Esperado entre el inicial y un conteo: ingresos y salidas del período (en kg de cámara y unidades de otros rubros), por semana las salidas, y los anulados. */
 function _movimientosPeriodo(inicial, tsHasta, local, catalogo, regs) {
   const t0 = Number(inicial.ts) || 0;
-  const ing = { n: 0, kg: 0, u: 0, lista: [] }, sal = { n: 0, kg: 0, u: 0, semanas: {} }, merma = { n: 0, kg: 0, u: 0, lista: [] }, anulados = [];
+  const ing = { n: 0, kg: 0, u: 0, lista: [] }, sal = { n: 0, kg: 0, u: 0, semanas: {} }, merma = { n: 0, kg: 0, u: 0, lista: [] }, ajustes = { n: 0, kg: 0, u: 0, lista: [] }, anulados = [];
   const promMov = _pesoPromedioConteo(inicial, tsHasta, local, catalogo, regs); // (1.135.0) «Kilos solo en conteos»: salidas estimadas con el peso promedio
   const pesoMov = (id, sab) => promMov[id] > 0 ? promMov[id] : (Number(sab.peso) || 0);
   (regs || _leerCrudo("Registros")).forEach((r) => {
     if (String(r.local).trim() !== String(local).trim()) return;
     const ts = Number(r.ts) || 0;
     if (ts <= t0 || ts > tsHasta) return;
+    if (_esAjusteReg(r) && !r.anulado_ts) { // (1.158.0) ajuste de cámara: línea aparte, no es ingreso ni salida
+      const ai = _jsonObj(r.items, {}), ak = _jsonObj(r.kilos, {});
+      let akg = 0, au = 0;
+      Object.keys(ai).forEach((id) => {
+        const sab = catalogo[id]; if (!sab) return;
+        const n = Number(ai[id]) || 0;
+        if (!_invEsKg(sab)) { au += n; return; }
+        if (String(sab.tipo || "") === "g") { akg += n / 1000; return; }
+        akg += (ak[id] !== undefined && ak[id] !== "") ? Number(ak[id]) || 0 : n * pesoMov(id, sab);
+      });
+      ajustes.n++; ajustes.kg += akg; ajustes.u += au;
+      ajustes.lista.push({ ts: ts, kg: Math.round(akg * 100) / 100, u: au, empleado: r.empleado || "", motivo: String(r.motivo || "").replace(/^Ajuste de (stock|cámara) habilitado por [^:]*: ?/, "") });
+      return;
+    }
     if (r.tipo !== "ingreso" && r.tipo !== "salida") return;
     if (String(r.subtipo) === "merma_camara" || String(r.subtipo) === "merma_local") { // merma en kilos: línea aparte, no es una salida
       if (r.anulado_ts) return;
@@ -3779,7 +3793,8 @@ function _movimientosPeriodo(inicial, tsHasta, local, catalogo, regs) {
   const semanas = Object.keys(sal.semanas).map((k) => { const w = sal.semanas[k]; return { ts: w.ts, n: w.n, kg: Math.round(w.kg * 100) / 100, u: w.u }; }).sort((a, b) => a.ts - b.ts);
   anulados.sort((a, b) => a.ts - b.ts);
   merma.kg = Math.round(merma.kg * 100) / 100; merma.lista.sort((a, b) => a.ts - b.ts); merma.lista = merma.lista.slice(-40);
-  return { ing: ing, sal: { n: sal.n, kg: sal.kg, u: sal.u, semanas: semanas }, merma: merma, anulados: anulados.slice(-20) };
+  ajustes.kg = Math.round(ajustes.kg * 100) / 100; ajustes.lista.sort((a, b) => a.ts - b.ts); ajustes.lista = ajustes.lista.slice(-20);
+  return { ing: ing, sal: { n: sal.n, kg: sal.kg, u: sal.u, semanas: semanas }, merma: merma, ajustes: ajustes, anulados: anulados.slice(-20) };
 }
 
 /** Lo que hay en la CÁMARA + el LOCAL según un conteo, por sabor (kilos en vasquetas/kilos, unidades en el resto). */
@@ -3812,7 +3827,7 @@ function _esperadoTotal(inicial, tsHasta, local, catalogo, regs) {
     if (String(r.local).trim() !== String(local).trim() || r.anulado_ts) return;
     const ts = Number(r.ts) || 0;
     if (ts <= t0 || ts > tsHasta) return;
-    if (r.tipo === "cambio" && String(r.subtipo) === "conteo_parcial") return;
+    if (r.tipo === "cambio" && (String(r.subtipo) === "conteo_parcial" || String(r.subtipo) === "ajuste_camara")) return;
     const kilos = _jsonObj(r.kilos, {});
     if (String(r.subtipo) === "merma_camara" || String(r.subtipo) === "merma_local") {
       Object.keys(kilos).forEach((id) => { const sab = catalogo[id]; if (!sab || !_invEsKg(sab)) return; const o = slot(id, sab); o.merma = red(o.merma + (Number(kilos[id]) || 0)); });
@@ -3885,7 +3900,7 @@ function _kgPromRetiro(local, items, tsHasta) {
   if (!ids.length) return {};
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const filaLoc = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
-  const sinConteo = _filaUsaAjustes(filaLoc); // sin conteo inicial: si hay uno viejo sirve de base; si no, se arranca de cero (remitos y lista de sabores)
+  const sinConteo = _filaSinConteo(filaLoc); // sin conteo inicial: si hay uno viejo sirve de base; si no, se arranca de cero (remitos y lista de sabores)
   const soloLista = !!filaLoc && _paisDeLocal(filaLoc) === "Chile"; // Chile: siempre el promedio de la lista
   const hayInv = !!ss.getSheetByName("Inventarios");
   if (!sinConteo && !hayInv) return {};
@@ -3923,7 +3938,7 @@ function _vasqCamaraEsperada(base, tsHasta, local, catalogo, regs) {
     if (String(r.local).trim() !== String(local).trim() || r.anulado_ts) return;
     const ts = Number(r.ts) || 0;
     if (ts <= t0 || ts > tsHasta) return;
-    if (r.tipo === "cambio" && String(r.subtipo) === "conteo_parcial") return;
+    if (r.tipo === "cambio" && (String(r.subtipo) === "conteo_parcial" || String(r.subtipo) === "ajuste_camara")) return;
     if (String(r.subtipo) === "merma_camara" || String(r.subtipo) === "merma_local") return;
     const signo = (r.tipo === "ingreso" || r.tipo === "cambio") ? 1 : r.tipo === "salida" ? -1 : 0;
     if (!signo) return;
@@ -5177,7 +5192,7 @@ function movimientosOperacion(p, empleado) {
     let kind = r.tipo, etiqueta = r.tipo;
     if (r.anPor) { kind = "anulado"; etiqueta = "anulado"; }
     else if (r.tipo === "conteo") { kind = "conteo"; etiqueta = "conteo"; }
-    else if (r.tipo === "cambio") { kind = r.sub === "conteo_parcial" ? "conteo" : "cambio"; etiqueta = r.sub === "conteo_parcial" ? "conteo parcial" : "cambio de sabor"; }
+    else if (r.tipo === "cambio") { kind = r.sub === "conteo_parcial" ? "conteo" : "cambio"; etiqueta = r.sub === "ajuste_camara" ? "ajuste de cámara" : r.sub === "conteo_parcial" ? "conteo parcial" : "cambio de sabor"; }
     else if (r.tipo === "ingreso") {
       if (r.sub === "devolucion") { kind = "ingreso"; etiqueta = "devolución"; } else if (r.sub === "produccion") { kind = "ingreso"; etiqueta = "producción"; }
       else if (r.sub === "transferencia") { kind = "ingreso"; etiqueta = "transferencia recibida"; } else { kind = "ingreso"; etiqueta = "ingreso"; }
@@ -5685,14 +5700,24 @@ function _ajustePublico(a) {
 
 function _ajusteAbierto(a) { return a.estado === "pendiente" || (a.estado === "habilitado" && Number(a.hasta) > Date.now()); }
 
-/** (1.151.0) Sin conteo inicial y con ajuste a pedido: siempre en Chile y en los locales con Locales.ajuste_stock=SI (salvo con kilos reales, donde el stock se corrige con un conteo). */
-function _filaUsaAjustes(f) {
+/** (1.151.0) Sin conteo inicial: siempre en Chile y en los locales con Locales.ajuste_stock=SI (salvo con kilos reales, donde el stock se corrige con un conteo).
+ *  (1.158.0) Esto YA NO decide si el local puede pedir un ajuste de cámara (eso es de todos): solo si trabaja sin conteo inicial. */
+function _filaSinConteo(f) {
   if (!f) return false;
   return _paisDeLocal(f) === "Chile" || (_esVerdadero(f.ajuste_stock) === true && _esVerdadero(f.kilos_reales) !== true);
 }
+function _localSinConteo(local) {
+  const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
+  return _filaSinConteo(f);
+}
+/** (1.158.0) «Solicitar ajuste de cámara»: lo puede pedir cualquier local real (con o sin conteo inicial, con o sin kilos reales). Operaciones no. */
 function _localUsaAjustes(local) {
   const f = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local || "").trim())[0];
-  return _filaUsaAjustes(f);
+  return !!f && _esVerdadero(f.operaciones) !== true;
+}
+/** (1.158.0) Un ajuste de cámara: movimiento «cambio» con subtipo ajuste_camara (o, los guardados antes de 1.158.0, conteo_parcial con motivo «Ajuste de stock…»). */
+function _esAjusteReg(r) {
+  return String(r.tipo) === "cambio" && (String(r.subtipo) === "ajuste_camara" || (String(r.subtipo) === "conteo_parcial" && /^Ajuste de (stock|cámara)/.test(String(r.motivo || ""))));
 }
 
 /** Lo que el local necesita ver: el pedido abierto o, durante 48 h, la respuesta si se lo rechazaron. */
@@ -5702,9 +5727,25 @@ function _ajusteDatos(local) {
     const mios = _leerAjustes().filter((a) => String(a.local).trim() === String(local).trim()).sort((a, b) => Number(b.pedido_ts) - Number(a.pedido_ts));
     const u = mios.filter(_ajusteAbierto)[0] || mios[0];
     if (!u) return null;
+    if (u.estado === "habilitado" && _ajusteAbierto(u)) { const pub = _ajustePublico(u); pub.prom = _promAjuste(local); return pub; }
     if (_ajusteAbierto(u) || (u.estado === "rechazado" && Date.now() - Number(u.resuelto_ts) < 48 * 3600000)) return _ajustePublico(u);
     return null;
   } catch (err) { return null; }
+}
+
+/** (1.158.0) Peso promedio por sabor (vasquetas y baldes) con el que se valoran los kilos de un ajuste: el del local (conteo inicial + remitos) o, si no hay, el del catálogo. */
+function _promAjuste(local) {
+  const out = {};
+  try {
+    const filaLoc = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === String(local).trim())[0];
+    if (!filaLoc) return out;
+    const pais = _paisDeLocal(filaLoc), ids = {}, cat = {};
+    _leerCrudo("Sabores").forEach((sb) => { if (_saborEnPais(sb, pais) && _esVqOBalde(sb)) { ids[String(sb.id)] = 1; cat[String(sb.id)] = sb; } });
+    let prom = {};
+    try { prom = _kgPromRetiro(local, ids, Date.now()); } catch (e) { prom = {}; }
+    Object.keys(ids).forEach((id) => { const v = prom[id] > 0 ? prom[id] : _pesoDeSabor(cat[id], pais); if (v > 0) out[id] = Math.round(v * 1000) / 1000; });
+  } catch (err) { /* sin promedio: la pantalla muestra solo unidades */ }
+  return out;
 }
 
 function _ajustesAbiertos() {
@@ -5755,13 +5796,12 @@ function decidirAjuste(ajusteId, decision, motivo, pin, empleado) {
 }
 
 /** items = {idSabor: lo que hay de verdad}. Solo se tocan esos sabores. Al guardar, el permiso se cierra. */
-function guardarAjuste(clienteId, ajusteId, local, items, empleado) {
+function guardarAjuste(clienteId, ajusteId, local, items, empleado, kilosCliente) {
   local = String(local || "").trim();
   if (AJUSTE_ROLES.indexOf(empleado.rol) === -1) return { ok: false, error: "El ajuste lo carga un responsable." };
   if (!local || !_puedeVerLocal(empleado, local)) return { ok: false, error: "No tenés acceso a ese local." };
   const filaLocal = _leerCrudo("Locales").filter((l) => String(l.nombre || "").trim() === local)[0];
   if (!filaLocal) return { ok: false, error: "No se encontró ese local." };
-  if (_esVerdadero(filaLocal.kilos_reales) === true) return { ok: false, error: "En un local con kilos reales el stock se corrige con un conteo." };
   const pais = _paisDeLocal(filaLocal), porId = {}, nuevos = {};
   _leerCrudo("Sabores").forEach((sab) => { if (_saborEnPais(sab, pais)) porId[String(sab.id)] = sab; });
   const ids = Object.keys(items || {});
@@ -5788,13 +5828,22 @@ function guardarAjuste(clienteId, ajusteId, local, items, empleado) {
     Object.keys(nuevos).forEach((id) => { const d = nuevos[id] - (Number(stock[id]) || 0); if (d !== 0) deltas[id] = d; });
     if (!Object.keys(deltas).length) return { ok: false, error: "Lo que cargaste es igual a lo que ya dice la app: no hay nada para ajustar." };
     const ts = Date.now();
+    // (1.158.0) Kilos con el PESO PROMEDIO del sabor (vasquetas y baldes por unidad: no se cargan kilos). Con kilos reales se acepta lo que mandó la pantalla
+    // (kilos de cámara ÷ unidades) mientras sea razonable (mismo signo, hasta 15 kg por unidad); si no, el promedio.
+    const kilosReales = _esVerdadero(filaLocal.kilos_reales) === true, prom = _promAjuste(local), kil = {}, kc = kilosCliente || {};
+    Object.keys(deltas).forEach((id) => {
+      if (!_esVqOBalde(porId[id])) return;
+      const d = deltas[id], kcl = Number(kc[id]);
+      if (kilosReales && isFinite(kcl) && kcl !== 0 && (kcl > 0) === (d > 0) && Math.abs(kcl) <= 15 * Math.abs(d)) { kil[id] = Math.round(kcl * 100) / 100; return; }
+      if (prom[id] > 0) kil[id] = Math.round(d * prom[id] * 100) / 100;
+    });
     const r = _escribirCrudo("Registros", {
       clienteId: clienteId || "", tipo: "cambio", local: local, empleadoId: empleado.id, empleado: empleado.nombre,
       items: JSON.stringify(deltas), total: Object.keys(deltas).reduce((x, id) => x + Math.abs(deltas[id]), 0), remito: "", ts: ts, anulado_por: "", anulado_ts: "",
-      motivo: "Ajuste de stock habilitado por " + a.resuelto_por + ": " + a.motivo, foto_remito: "", subtipo: "conteo_parcial", kilos: "", vencimientos: "", pesos: "", rotulos: "",
+      motivo: "Ajuste de cámara habilitado por " + a.resuelto_por + ": " + a.motivo, foto_remito: "", subtipo: "ajuste_camara", kilos: Object.keys(kil).length ? JSON.stringify(kil) : "", vencimientos: "", pesos: "", rotulos: "",
     });
     _actualizarCrudo("Ajustes", a.id, { estado: "hecho", hecho_por: empleado.nombre, hecho_ts: ts, registro_id: r.id });
-    _auditar("ajuste_stock", empleado.id, empleado.nombre, local + ": " + Object.keys(deltas).map((id) => porId[id].nombre + " " + (deltas[id] > 0 ? "+" : "") + deltas[id]).join(", ") + " · " + a.motivo);
+    _auditar("ajuste_stock", empleado.id, empleado.nombre, local + ": ajuste de cámara " + Object.keys(deltas).map((id) => porId[id].nombre + " " + (nuevos[id] - deltas[id]) + "→" + nuevos[id]).join(", ") + " · " + a.motivo);
     _invalidarCacheDatos(local);
     return { ok: true, id: r.id, ts: ts, cambios: Object.keys(deltas).length };
   } finally { lock.releaseLock(); }
