@@ -1,0 +1,13 @@
+{
+  "name": "camara-luccianos",
+  "private": true,
+  "description": "LogiStock Lucciano's",
+  "scripts": {
+    "test": "node tools/tests/run.js",
+    "test:backend": "node tools/tests/run.js gs-",
+    "build:pruebas": "node tools/build-pruebas.js"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

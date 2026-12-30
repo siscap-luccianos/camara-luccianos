@@ -2200,7 +2200,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw6xlN3nrDdJ4w-kVoNunOK
 // independiente de BACKEND_VERSION (que solo se mueve con cambios en Code.gs).
 // Sirve para confirmar a simple vista, mirando el header, que el dispositivo
 // ya cargó la última versión pusheada (útil por el caché del navegador/GitHub Pages).
-const FRONTEND_VERSION = "1.292.0";
+const FRONTEND_VERSION = "1.292.2";
 /** Nombre de un renglón del remito sin su encabezado de sección ("ICE POPS BAÑADOS - OLI KING" → "OLI KING"); no corta los " - " que son parte del producto. */
 function nombreSinSeccion(n){ const t=String(n||"").split(" - "); return t.length>1 && /^(sabores|sin gluten|ice pops?|cannolis?|mi villano|chocolates|alfajores|conitos|squares|envasado|lata carrusel|envases)/i.test(t[0].trim()) ? t.slice(1).join(" - ") : String(n||"") }
 const GRUPOS_PAD=["icepops","geladot","chocolateria","pasteleria","bolleria"]; // Salida/Desperdicio con pad de cantidad; va arriba porque el primer render de una sesión abierta ya lo usa
@@ -2234,6 +2234,7 @@ const ls={
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}},
 };
+function jsonLocal(k,d){try{const v=JSON.parse(ls.get(k,""));return v==null?d:v}catch(e){return d}}
 /* Tema de la app: "crema" (default) o "dorado" (negro y dorado). Es por equipo, no por persona. */
 function temaActual(){ return ls.get("tema","crema")==="dorado" ? "dorado" : "crema" }
 function aplicarTema(){ document.documentElement.dataset.tema = temaActual() }
@@ -2247,7 +2248,7 @@ function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeou
 const S = {
   deviceLocal: ls.get("deviceLocal","") || null, // local fijo de este dispositivo (tablet) o null (PC/gestión)
   token: ls.get("sesionToken","") || null,
-  empleado: JSON.parse(ls.get("sesionEmpleado","null")),
+  empleado: jsonLocal("sesionEmpleado",null),
   esGestion: ls.get("sesionEsGestion","")==="1", // entró por Operaciones (sin PIN propio) — el bloqueo por inactividad pide la clave de Operaciones, no un PIN
   gestionLocal: ls.get("sesionGestionLocal","") || null,
   sesionCodigo: ls.get("sesionCodigo","")==="1", // entró con el código de admin: se cierra sola a los 5 min sin tocar
@@ -2307,7 +2308,7 @@ const S = {
   calHist: null, // calendario de Historial abierto: {mes, d, h} (d/h = YYYY-MM-DD elegidos), null = cerrado
   rangoMenu: false, // menú de período de Historial (presets + Rango personalizado) abierto
   pedidoAdj: {},
-  cola: JSON.parse(ls.get("cola","[]")),
+  cola: (()=>{const v=jsonLocal("cola",[]);return Array.isArray(v)?v.filter(x=>x&&typeof x==="object"&&typeof x.accion==="string"&&x.payload&&typeof x.payload==="object"&&x.id):[]})(),
   busy: false, offline: false,
   inactTimer: null, pollTimer: null,
 };
@@ -2401,7 +2402,13 @@ async function api(accion, payload={}, timeoutMs=30000){
         body: JSON.stringify(Object.assign({accion, token:S.token}, payload)),
         signal: ctrl.signal,
       });
-      const data = await res.json();
+      if(!res.ok){
+        let detalle="";
+        try{ const error=await res.json(); detalle=String(error&&error.error||"").trim() }catch(e){}
+        return {ok:false,error:detalle||`El servidor respondió con un error (${res.status}).`,server:true};
+      }
+      let data;
+      try{ data=await res.json() }catch(e){ return {ok:false,error:"El servidor devolvió una respuesta inválida.",server:true} }
       S.offline = false;
       if(data && data.backendVersion) S.backendVersion = data.backendVersion;
       if(data && data.sesionInvalida){ if(S.empleado) credBorrar(S.empleado.id); cerrarSesion(true); }

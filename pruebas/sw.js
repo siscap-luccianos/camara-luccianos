@@ -9,7 +9,7 @@
 // Subir una versión nueva: cambiar CACHE_VERSION junto con FRONTEND_VERSION
 // en index.html (no hace falta que sea el mismo número, alcanza con que
 // cambie) — así el navegador descarta la caché vieja sola.
-const CACHE_VERSION = "logistock-pruebas-shell-v1.292.0";
+const CACHE_VERSION = "logistock-pruebas-shell-v1.292.2";
 const SHELL_KEY = "./";
 const PRECACHE = [
   "./",
@@ -68,7 +68,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(req, { cache: "no-cache" })
         .then((res) => {
-          caches.open(CACHE_VERSION).then((c) => c.put(clave, res.clone()));
+          if (res.ok) caches.open(CACHE_VERSION).then((c) => c.put(clave, res.clone()));
           return res;
         })
         .catch(async () => {

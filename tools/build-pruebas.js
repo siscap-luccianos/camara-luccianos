@@ -50,7 +50,7 @@ fs.writeFileSync(path.join(out, "index.html"), h);
 
 let sw = leer("sw.js");
 sw = sw.replace(/const CACHE_VERSION = "logistock-shell-([^"]*)";/, 'const CACHE_VERSION = "logistock-pruebas-shell-$1";');
-sw = reemplazar(sw, '  "icons/wordmark-dorado.png",\n', '  "../icons/wordmark-dorado.png",\n');
+sw = sw.replace(/(\s*)"icons\/wordmark-dorado\.png",\r?\n/, '$1"../icons/wordmark-dorado.png",\n');
 fs.writeFileSync(path.join(out, "sw.js"), sw);
 
 const m = JSON.parse(leer("manifest.json"));
